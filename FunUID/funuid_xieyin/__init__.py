@@ -30,7 +30,7 @@ from ..utils.xieyin import (
     end_challenge,
 )
 from ..utils.event_fields import is_private, sender_name
-from ..utils.msg import _image_msg, btn, no_btn_segments, panel, with_image
+from ..utils.msg import _image_msg, btn, no_btn_segments, panel, text_msg, with_image
 from ..utils.rank_card import send_rank
 
 sv_xieyin: SV = SV("FunUID 谐音梗", pm=6, priority=5)
@@ -140,10 +140,10 @@ async def xieyin_stats(bot: Bot, ev: Event) -> None:
 async def xieyin_sync_images(bot: Bot, ev: Event) -> None:
     """主人专用：把题库配图批量缓存到本地（仓库里不带图，首次需要拉一次）。"""
     if ev.user_pm != 0:
-        await bot.send("只有主人可以同步谐音梗图片。")
+        await bot.send(text_msg("只有主人可以同步谐音梗图片。"))
         return
 
-    await bot.send("开始同步谐音梗配图，请稍等……")
+    await bot.send(text_msg("开始同步谐音梗配图，请稍等……"))
     cached, downloaded, failed = await sync_images()
     await bot.send(
         panel(

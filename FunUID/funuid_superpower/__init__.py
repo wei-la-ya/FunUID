@@ -21,7 +21,7 @@ from gsuid_core.utils.message import send_msg_to_master
 from gsuid_core.message_models import Button
 
 from ..utils import superpower as sp
-from ..utils.msg import btn, panel
+from ..utils.msg import btn, panel, text_msg
 from ..funuid_config import cfg_str, cfg_bool
 from ..utils.event_fields import sender_avatar
 from ..utils.database.models import FunSuperpowerComment
@@ -66,12 +66,12 @@ async def superpower_show(bot: Bot, ev: Event) -> None:
 
     if "昨" in raw:
         # 昨日是只读视图，不给按钮（原版也只是回一段文字）
-        await bot.send(await sp.yesterday_text(bot_id))
+        await bot.send(text_msg(await sp.yesterday_text(bot_id)))
         return
 
     if refresh:
         await sp.refresh_day(bot_id, sp.day_key(1))
-    await bot.send(await sp.tomorrow_text(bot_id))
+    await bot.send(text_msg(await sp.tomorrow_text(bot_id)))
 
 
 @sv_superpower.on_fullmatch(("按下", "不按"))
@@ -103,25 +103,25 @@ async def superpower_comment(bot: Bot, ev: Event) -> None:
     bot_id = str(ev.bot_id)
 
     if sp.is_blacklisted(user_id):
-        await bot.send(sp.BLACKLISTED)
+        await bot.send(text_msg(sp.BLACKLISTED))
         return
 
     if sp.too_long(message):
-        await bot.send(sp.TOO_LONG)
+        await bot.send(text_msg(sp.TOO_LONG))
         return
 
     result = sp.moderate(message)
     if not result["allowed"]:
-        await bot.send(result["reply"])
+        await bot.send(text_msg(result["reply"]))
         return
 
     seq = await sp.add_review(bot_id, user_id, message, sender_avatar(ev))
     if seq is None:
-        await bot.send(sp.COMMIT_FAILED)
+        await bot.send(text_msg(sp.COMMIT_FAILED))
         return
 
     if not await _notify_master(seq, message):
-        await bot.send(sp.NO_MASTER)
+        await bot.send(text_msg(sp.NO_MASTER))
         return
 
     await bot.send(panel(sp.COMMIT_OK, [[btn("查看评论", "查看评论"), btn("今日超能力", "今日超能力")]]))
@@ -192,7 +192,7 @@ async def superpower_view(bot: Bot, ev: Event) -> None:
         return
 
     # 有评论但没出图（例如渲染异常）时给文本版
-    await bot.send(sp.fallback_text(approved))
+    await bot.send(text_msg(sp.fallback_text(approved)))
 
 
 @sv_superpower.on_command(("点赞评论", "点踩评论"), block=True)
@@ -203,7 +203,7 @@ async def superpower_react(bot: Bot, ev: Event) -> None:
 
     raw = ev.text.strip()
     if not raw.isdigit():
-        await bot.send("要{}哪一条呢?".format("点赞" if ev.command == "点赞评论" else "点踩"))
+        await bot.send(text_msg("要{}哪一条呢?".format("点赞" if ev.command == "点赞评论" else "点踩")))
         return
 
     kind = "like" if ev.command == "点赞评论" else "dislike"
@@ -211,10 +211,10 @@ async def superpower_react(bot: Bot, ev: Event) -> None:
     ok, total = await sp.add_like(str(ev.bot_id), int(raw), str(ev.user_id), kind)
 
     if total is None:
-        await bot.send(sp.NOT_FOUND)
+        await bot.send(text_msg(sp.NOT_FOUND))
         return
     if not ok:
-        await bot.send(f"已经对这条评论{op}过了~")
+        await bot.send(text_msg(f"已经对这条评论{op}过了~"))
         return
     await bot.send(panel(f"{op}成功~", [[btn("查看评论", "查看评论"), btn("今日超能力", "今日超能力")]]))
 
@@ -224,25 +224,25 @@ async def superpower_review(bot: Bot, ev: Event) -> None:
     """通过评论 <id> / 拒绝评论 <id>（主人）。"""
     raw = ev.text.strip()
     if not raw.isdigit():
-        await bot.send(f"{sp.NEED_ID}，例：{ev.command} 3")
+        await bot.send(text_msg(f"{sp.NEED_ID}，例：{ev.command} 3"))
         return
 
     status = "approved" if ev.command == "通过评论" else "rejected"
     row = await sp.review_comment(str(ev.bot_id), int(raw), status)
     if row is None:
-        await bot.send(sp.NOT_FOUND)
+        await bot.send(text_msg(sp.NOT_FOUND))
         return
     if row.status != status:
-        await bot.send(f"该评论已审核，结果：{row.status}")
+        await bot.send(text_msg(f"该评论已审核，结果：{row.status}"))
         return
-    await bot.send(f"已{'通过' if status == 'approved' else '拒绝'} #{raw}")
+    await bot.send(text_msg(f"已{'通过' if status == 'approved' else '拒绝'} #{raw}"))
 
 
 @sv_superpower_review.on_fullmatch("一键通过评论")
 async def superpower_pass_all(bot: Bot, ev: Event) -> None:
     """一键通过评论（主人）。"""
     count = await sp.pass_all(str(ev.bot_id))
-    await bot.send(f"已通过 {count} 条评论~")
+    await bot.send(text_msg(f"已通过 {count} 条评论~"))
 
 
 @sv_superpower_review.on_fullmatch("待审核评论")
@@ -270,18 +270,18 @@ async def superpower_review_pm(bot: Bot, ev: Event) -> None:
     """通过审核 <id> / 拒绝审核 <id>（原版私聊命令）。"""
     raw = ev.text.strip()
     if not raw.isdigit():
-        await bot.send("请带上评论 id，例：#通过审核 3")
+        await bot.send(text_msg("请带上评论 id，例：#通过审核 3"))
         return
 
     status = "approved" if ev.command == "通过审核" else "rejected"
     row = await sp.review_comment(str(ev.bot_id), int(raw), status)
     if row is None:
-        await bot.send(sp.NOT_FOUND)
+        await bot.send(text_msg(sp.NOT_FOUND))
         return
     if row.status != status:
-        await bot.send(f"该评论已审核，结果：{row.status}")
+        await bot.send(text_msg(f"该评论已审核，结果：{row.status}"))
         return
-    await bot.send(f"已{'通过' if status == 'approved' else '拒绝'} #{raw}")
+    await bot.send(text_msg(f"已{'通过' if status == 'approved' else '拒绝'} #{raw}"))
 
 
 @sv_superpower_review.on_fullmatch("查看待审核")

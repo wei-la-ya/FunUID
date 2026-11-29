@@ -64,11 +64,11 @@ async def _send(bot: Bot, delivery: PigDelivery) -> None:
 async def _ready(bot: Bot) -> bool:
     """资源没齐时给一句提示并触发后台同步，避免命令静默失败。"""
     if not cfg_bool("pig_enable"):
-        await bot.send("小猪功能未开启。")
+        await bot.send(text_msg("小猪功能未开启。"))
         return False
     if await ensure_ready():
         return True
-    await bot.send(SYNCING_HINT)
+    await bot.send(text_msg(SYNCING_HINT))
     return False
 
 
@@ -80,7 +80,7 @@ async def pig_today(bot: Bot, ev: Event) -> None:
 
     result = await today_pig(str(ev.user_id), str(ev.bot_id), str(ev.group_id))
     if result is None:
-        await bot.send("小猪图鉴暂时不可用，等会儿再来。")
+        await bot.send(text_msg("小猪图鉴暂时不可用，等会儿再来。"))
         return
     await _send(
         bot,
@@ -98,7 +98,7 @@ async def pig_random(bot: Bot, ev: Event) -> None:
 
     delivery = await random_panel()
     if delivery is None:
-        await bot.send("小猪图鉴暂时不可用，等会儿再来。")
+        await bot.send(text_msg("小猪图鉴暂时不可用，等会儿再来。"))
         return
     await _send(bot, delivery)
 
@@ -162,7 +162,7 @@ async def pig_yesterday(bot: Bot, ev: Event) -> None:
 async def pig_rank(bot: Bot, ev: Event) -> None:
     """本群今日：抽猪人数 + 被烤榜。"""
     if not cfg_bool("pig_enable"):
-        await bot.send("小猪功能未开启。")
+        await bot.send(text_msg("小猪功能未开启。"))
         return
     await _send(
         bot,
@@ -177,7 +177,7 @@ async def pig_lookup(bot: Bot, ev: Event) -> None:
     """按名字或 ID 查一只猪。"""
     keyword = ev.text.strip()
     if not keyword:
-        await bot.send("用法：小猪图鉴详情 <名字>")
+        await bot.send(text_msg("用法：小猪图鉴详情 <名字>"))
         return
     await _send(bot, await lookup_panel(keyword))
 
@@ -186,7 +186,7 @@ async def pig_lookup(bot: Bot, ev: Event) -> None:
 async def pig_sync(bot: Bot, ev: Event) -> None:
     """手动同步资源（仅主人）。原版是 SUPERUSER 才能跑。"""
     if ev.user_pm != 0:
-        await bot.send("只有主人可以同步小猪资源。")
+        await bot.send(text_msg("只有主人可以同步小猪资源。"))
         return
 
     result = await sync()
@@ -212,12 +212,14 @@ async def pig_sync(bot: Bot, ev: Event) -> None:
 async def pig_sync_force(bot: Bot, ev: Event) -> None:
     """忽略本地文件全量重下（仅主人）。"""
     if ev.user_pm != 0:
-        await bot.send("只有主人可以同步小猪资源。")
+        await bot.send(text_msg("只有主人可以同步小猪资源。"))
         return
 
-    await bot.send("开始全量重下小猪资源，请稍等……")
+    await bot.send(text_msg("开始全量重下小猪资源，请稍等……"))
     result = await sync(force=True)
     await bot.send(
-        f"同步完成：下载 {result['downloaded']} / 跳过 {result['skipped']} / "
-        f"失败 {result['failed']}，图鉴 {len(catalog())} 只。"
+        text_msg(
+            f"同步完成：下载 {result['downloaded']} / 跳过 {result['skipped']} / "
+            f"失败 {result['failed']}，图鉴 {len(catalog())} 只。"
+        )
     )
