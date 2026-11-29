@@ -1,0 +1,2257 @@
+"""FunUID 数据模型。
+
+原 Yunzai 版用扁平 JSON KV 存储，迁到 GsCore 后改成 SQLModel 表：
+一张表管一类数据，并把核心表注册到 WebConsole 便于管理员直接看/改。
+
+字段设计原则：
+- ``bot_id`` 由基类 ``BaseModel`` 提供，再配 ``group_id`` / ``user_id``
+  三键定位"谁在哪个群的哪份数据"。
+- 计数类字段一律给默认值，避免历史行读出 None。
+- 列表型字段（小时分布 / 高频词）序列化成字符串，避免 SQLModel 嵌 JSON 列的复杂度。
+"""
+
+import time
+import asyncio
+import contextlib
+from typing import Dict, List, Tuple, Optional
+
+from sqlmodel import Field, SQLModel, col
+from sqlalchemy import asc, desc, func, text, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gsuid_core.logger import logger
+from gsuid_core.server import on_core_start
+from gsuid_core.webconsole.mount_app import PageSchema, GsAdminModel, site
+from gsuid_core.utils.database.startup import exec_list
+from gsuid_core.utils.database.base_models import (
+    BaseModel,
+    engine,
+    async_maker,
+    with_session,
+    with_read_session,
+)
+
+
+class FunMerit(BaseModel, table=True):
+    """功德账本：木鱼 / 抢答 / 钓鱼 / 开箱共用的一本账。"""
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    nickname: str = Field(default="", title="昵称快照")
+    merit: int = Field(default=0, title="累计功德")
+    today_merit: int = Field(default=0, title="今日功德")
+    today_date: str = Field(default="", title="今日日期")
+    knocks: int = Field(default=0, title="敲击次数")
+    incense: int = Field(default=0, title="上香次数")
+    knock_today: int = Field(default=0, title="今日敲木鱼所得功德")
+    knock_date: str = Field(default="", title="敲木鱼计数日期")
+
+    @classmethod
+    @with_read_session
+    async def get_merit(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> Optional["FunMerit"]:
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        result = await session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    @classmethod
+    @with_session
+    async def add_merit(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        amount: int,
+        today_key: str,
+        knock_delta: int = 0,
+        incense_delta: int = 0,
+        nickname: str = "",
+    ) -> "FunMerit":
+        """加/扣功德，并维护今日功德（跨天自动归零）。
+
+        传负数就是扣；扣到 0 为止，不会出现负功德。
+
+        ``nickname`` 在每次写入时刷新快照：取不到名字（私聊 / 适配器没给）时传空串，
+        **不要**传 ``"None"``，否则功德榜上会出现一堆叫 None 的人。
+        """
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+
+        if row is None:
+            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id)
+            session.add(row)
+
+        if row.today_date != today_key:
+            row.today_date = today_key
+            row.today_merit = 0
+
+        row.merit = max(0, row.merit + amount)
+        row.today_merit = max(0, row.today_merit + amount)
+        row.knocks = max(0, row.knocks + knock_delta)
+        row.incense = max(0, row.incense + incense_delta)
+
+        # 只在拿到真名时刷新，空串不覆盖已有快照（避免"改名失败把好名字抹掉"）
+        if nickname:
+            row.nickname = nickname
+
+        return row
+
+    @classmethod
+    @with_session
+    async def add_knock_merit(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        amount: int,
+        today_key: str,
+        cap: int,
+        nickname: str = "",
+    ) -> tuple["FunMerit", int]:
+        """敲木鱼加功德，受**每日敲击上限**约束。
+
+        返回 ``(行, 实际到账功德)``；``cap <= 0`` 表示不限。
+        上限只约束「敲木鱼」这一种来源，钓鱼/开箱的功德不受影响。
+        """
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+
+        if row is None:
+            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id)
+            session.add(row)
+
+        if row.today_date != today_key:
+            row.today_date = today_key
+            row.today_merit = 0
+        if row.knock_date != today_key:
+            row.knock_date = today_key
+            row.knock_today = 0
+
+        allowed = amount if cap <= 0 else max(0, cap - row.knock_today)
+        gain = min(max(0, amount), allowed)
+
+        if gain > 0:
+            row.merit += gain
+            row.today_merit += gain
+            row.knock_today += gain
+        row.knocks += 1
+        if nickname:
+            row.nickname = nickname
+        return row, gain
+
+    @classmethod
+    @with_read_session
+    async def top_members(
+        cls, session: AsyncSession, bot_id: str, group_id: str, limit: int = 10
+    ) -> List["FunMerit"]:
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .where(cls.merit > 0)
+            .order_by(desc(col(cls.merit)))
+            .limit(limit)
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    @classmethod
+    @with_read_session
+    async def top_global(
+        cls, session: AsyncSession, bot_id: str, limit: int = 10
+    ) -> List[Tuple[str, str, int]]:
+        """全服功德榜：跨群按人汇总，返回 ``[(user_id, nickname, 总功德)]``。"""
+        stmt = (
+            select(
+                cls.user_id,
+                func.max(cls.nickname),
+                func.sum(cls.merit),
+            )
+            .where(cls.bot_id == bot_id)
+            .where(cls.merit > 0)
+            .group_by(cls.user_id)
+            .order_by(desc(func.sum(cls.merit)))
+            .limit(limit)
+        )
+        result = await session.execute(stmt)
+        return [(row[0], row[1] or "", int(row[2] or 0)) for row in result.all()]
+
+    @classmethod
+    @with_read_session
+    async def get_group_rows(
+        cls, session: AsyncSession, bot_id: str, group_id: str
+    ) -> List["FunMerit"]:
+        """整群所有成员的功德行（用于算群累计）。"""
+        stmt = select(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    @classmethod
+    @with_read_session
+    async def rank_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> int:
+        """本群功德名次；没有记录返回 0。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        if row is None:
+            return 0
+
+        higher = (
+            select(func.count())
+            .select_from(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .where(cls.merit > row.merit)
+        )
+        return int((await session.execute(higher)).scalar() or 0) + 1
+
+    @classmethod
+    @with_read_session
+    async def total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        """全服功德合计（跨群汇总）。"""
+        stmt = (
+            select(func.sum(cls.merit))
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+        )
+        return int((await session.execute(stmt)).scalar() or 0)
+
+    @classmethod
+    @with_read_session
+    async def rank_global_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str
+    ) -> int:
+        """全服功德名次（跨群汇总）；没有记录返回 0。"""
+        my_total = await cls.total_of(user_id, bot_id)
+        if my_total <= 0:
+            return 0
+
+        totals = (
+            select(cls.user_id, func.sum(cls.merit).label("total"))
+            .where(cls.bot_id == bot_id)
+            .group_by(cls.user_id)
+            .subquery()
+        )
+        higher = select(func.count()).select_from(totals).where(totals.c.total > my_total)
+        return int((await session.execute(higher)).scalar() or 0) + 1
+
+
+class FunFishRecord(BaseModel, table=True):
+    """钓鱼图鉴：每条鱼一行，按「群 + 人」隔离。"""
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    fish_id: str = Field(default="", title="鱼种 ID")
+    count: int = Field(default=0, title="钓到次数")
+    sold: int = Field(default=0, title="已出售数量")
+
+    @classmethod
+    @with_read_session
+    async def get_dex(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> List["FunFishRecord"]:
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    @classmethod
+    @with_session
+    async def add_catch(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, fish_id: str
+    ) -> "FunFishRecord":
+        """记录一次钓获，返回更新后的行（count 已累加）。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .where(cls.fish_id == fish_id)
+        )
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+
+        if row is None:
+            row = cls(
+                user_id=user_id, bot_id=bot_id, group_id=group_id, fish_id=fish_id, count=1
+            )
+            session.add(row)
+        else:
+            row.count += 1
+        return row
+
+
+    @classmethod
+    @with_read_session
+    async def warehouse(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> Dict[str, int]:
+        """可出售数量：``{fish_id: 存量}``（钓到次数 - 已卖出）。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        rows = (await session.execute(stmt)).scalars().all()
+        return {row.fish_id: row.count - row.sold for row in rows if row.count - row.sold > 0}
+
+    @classmethod
+    @with_session
+    async def sell(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        fish_id: str,
+        amount: int,
+    ) -> tuple[int, bool]:
+        """卖出若干条，返回 (实际卖出, 是否成功)。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .where(cls.fish_id == fish_id)
+        )
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        if row is None:
+            return 0, False
+
+        stock = row.count - row.sold
+        if stock <= 0:
+            return 0, False
+
+        sold = min(stock, max(1, amount))
+        row.sold += sold
+        return sold, True
+
+
+class FunFishStat(BaseModel, table=True):
+    """钓鱼统计：今日竿数 / 累计竿数 / 当前水域 / 稀有券。"""
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    today_casts: int = Field(default=0, title="今日竿数")
+    today_date: str = Field(default="", title="今日日期")
+    total_casts: int = Field(default=0, title="累计竿数")
+    water: str = Field(default="pond", title="当前钓点")
+    tickets: int = Field(default=0, title="稀有抛竿券")
+    bait: int = Field(default=0, title="鱼饵数量")
+    bait_date: str = Field(default="", title="鱼饵发放日期")
+
+    @classmethod
+    @with_session
+    async def get_or_create(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> "FunFishStat":
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+
+        if row is None:
+            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id)
+            session.add(row)
+        return row
+
+    @classmethod
+    @with_session
+    async def ensure_daily_bait(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        today_key: str,
+        daily: int,
+    ) -> "FunFishStat":
+        """每天补满鱼饵：跨天时把鱼饵重置为当天配额（不累积）。"""
+        row = await cls.get_or_create(user_id, bot_id, group_id)
+        if row.bait_date != today_key:
+            row.bait_date = today_key
+            row.bait = max(0, daily)
+        return row
+
+    @classmethod
+    @with_session
+    async def consume_bait(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        today_key: str,
+        daily: int,
+    ) -> tuple["FunFishStat", bool]:
+        """用掉一个鱼饵；返回 (行, 是否成功)。跨天先补满再扣。"""
+        row = await cls.ensure_daily_bait(
+            user_id, bot_id, group_id, today_key, daily
+        )
+        if row.bait <= 0:
+            return row, False
+        row.bait -= 1
+        return row, True
+
+    @classmethod
+    @with_session
+    async def add_bait(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        count: int,
+        today_key: str,
+        daily: int,
+    ) -> "FunFishStat":
+        """买鱼饵：先补当天配额，再加。"""
+        row = await cls.ensure_daily_bait(
+            user_id, bot_id, group_id, today_key, daily
+        )
+        row.bait = max(0, row.bait + count)
+        return row
+
+    @classmethod
+    @with_session
+    async def consume_cast(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        today_key: str,
+    ) -> "FunFishStat":
+        """消耗一竿：返回自增后的行，调用方据此判断是否用了券。"""
+        row = await cls.get_or_create(user_id, bot_id, group_id)
+        if row.today_date != today_key:
+            row.today_date = today_key
+            row.today_casts = 0
+        row.today_casts += 1
+        row.total_casts += 1
+        return row
+
+    @classmethod
+    @with_session
+    async def set_water(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, water: str
+    ) -> "FunFishStat":
+        """切换钓点。"""
+        row = await cls.get_or_create(user_id, bot_id, group_id)
+        row.water = water
+        return row
+
+    @classmethod
+    @with_session
+    async def add_tickets(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, count: int
+    ) -> "FunFishStat":
+        """增减稀有抛竿券（负数表示消耗）。"""
+        row = await cls.get_or_create(user_id, bot_id, group_id)
+        row.tickets = max(0, row.tickets + count)
+        return row
+
+
+class FunItem(BaseModel, table=True):
+    """通用背包：钥匙 / 稀有券都按「等级 + 数量」存在这里。
+
+    用一张表而不是给 FunKeybox 加一堆列，等级以后再扩也不用改表结构。
+    物品 id 形如 ``key_wood`` / ``ticket_gold``。
+    """
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    item: str = Field(default="", title="物品 id")
+    count: int = Field(default=0, title="数量")
+
+    @classmethod
+    @with_session
+    async def add(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        item: str,
+        delta: int,
+    ) -> int:
+        """增减物品，返回新数量（不会低于 0）。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .where(cls.item == item)
+        )
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        if row is None:
+            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id, item=item, count=0)
+            session.add(row)
+        row.count = max(0, row.count + delta)
+        return row.count
+
+    @classmethod
+    @with_session
+    async def spend(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        item: str,
+        amount: int,
+    ) -> tuple[int, bool]:
+        """扣物品；返回 (剩余, 是否成功)。不够就不扣。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .where(cls.item == item)
+        )
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        if row is None or row.count < amount:
+            return (row.count if row is not None else 0), False
+        row.count -= amount
+        return row.count, True
+
+    @classmethod
+    @with_read_session
+    async def get_count(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, item: str
+    ) -> int:
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .where(cls.item == item)
+        )
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        return row.count if row is not None else 0
+
+    @classmethod
+    @with_read_session
+    async def list_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> Dict[str, int]:
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        rows = (await session.execute(stmt)).scalars().all()
+        return {row.item: row.count for row in rows if row.count > 0}
+
+
+@site.register_admin
+class FunItemAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 背包", icon="fa fa-suitcase")  # type: ignore
+    model = FunItem
+
+
+class FunKeybox(BaseModel, table=True):
+    """钥匙：跨日累计碎片数 + 存着的钥匙数 + 累计开箱。"""
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    pieces: int = Field(default=0, title="累计碎片")
+    pieces_date: str = Field(default="", title="今日碎片日期")
+    last_drop: str = Field(default="", title="上次掉落日期")
+    keys: int = Field(default=0, title="持有钥匙")
+    opens: int = Field(default=0, title="累计开箱")
+
+    @classmethod
+    @with_session
+    async def get_or_create(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> "FunKeybox":
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+
+        if row is None:
+            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id)
+            session.add(row)
+        return row
+
+    @classmethod
+    @with_session
+    async def add_fragment(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        today_key: str,
+        need: int,
+    ) -> tuple["FunKeybox", bool, bool]:
+        """每天最多掉一片；返回 (行, 是否掉落, 是否合成钥匙)。"""
+        row = await cls.get_or_create(user_id, bot_id, group_id)
+        # 幂等检查必须在写事务内：同时敲木鱼/抛竿时也只能领一片。
+        if row.last_drop == today_key:
+            return row, False, False
+
+        if row.pieces_date != today_key:
+            row.pieces_date = today_key
+
+        row.pieces += 1
+        row.last_drop = today_key
+
+        if row.pieces >= max(1, need):
+            row.pieces = 0
+            row.keys += 1
+            return row, True, True
+        return row, True, False
+
+    @classmethod
+    @with_session
+    async def use_key(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> tuple["FunKeybox", bool]:
+        """消耗一把钥匙开箱。返回 (行, 是否成功)。"""
+        row = await cls.get_or_create(user_id, bot_id, group_id)
+        if row.keys <= 0:
+            return row, False
+        row.keys -= 1
+        row.opens += 1
+        return row, True
+
+    @classmethod
+    @with_session
+    async def add_open(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> "FunKeybox":
+        """开箱计数 +1（钥匙本身在 FunItem 里扣）。"""
+        row = await cls.get_or_create(user_id, bot_id, group_id)
+        row.opens += 1
+        return row
+
+    @classmethod
+    @with_session
+    async def add_pieces(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        count: int,
+        need: int = 3,
+    ) -> "FunKeybox":
+        """宝箱额外给的碎片：不受「每天一片」限制，够了就地合木头钥匙。"""
+        row = await cls.get_or_create(user_id, bot_id, group_id)
+        row.pieces += max(0, count)
+        per_key = max(1, need)
+        while row.pieces >= per_key:
+            row.pieces -= per_key
+            row.keys += 1
+        return row
+
+    @classmethod
+    @with_session
+    async def add_keys(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, count: int
+    ) -> "FunKeybox":
+        """买/奖励钥匙（不消耗、不计数开箱）。"""
+        row = await cls.get_or_create(user_id, bot_id, group_id)
+        row.keys = max(0, row.keys + count)
+        return row
+
+    @classmethod
+    @with_session
+    async def open_rewards(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        merit_amount: int,
+        today_key: str,
+        ticket_count: int,
+        nickname: str = "",
+        need: int = 3,
+        pieces: int = 0,
+        keys: int = 0,
+        points: int = 0,
+    ) -> tuple["FunKeybox", Optional["FunMerit"], Optional["FunFishStat"], bool]:
+        """原子消费钥匙并发放宝箱奖励。
+
+        奖励可以是：功德 / 稀有抛竿券 / 碎片 / 钥匙 / 积分，全部在同一个写事务里，
+        不会出现「钥匙扣了但奖励没发」。
+        """
+        box = await cls.get_or_create(user_id, bot_id, group_id)
+        if box.keys <= 0:
+            return box, None, None, False
+
+        box.keys -= 1
+        box.opens += 1
+
+        merit = await FunMerit.add_merit(
+            user_id, bot_id, group_id, merit_amount, today_key, nickname=nickname
+        )
+        stat = await FunFishStat.add_tickets(user_id, bot_id, group_id, ticket_count)
+
+        # 碎片进账，够了就自动合钥匙（不受「每天一片」的限制）
+        if pieces > 0:
+            box.pieces += pieces
+        if keys > 0:
+            box.keys += keys
+        per_key = max(1, need)
+        while box.pieces >= per_key:
+            box.pieces -= per_key
+            box.keys += 1
+
+        if points > 0:
+            await FunPoint.add_points(
+                user_id, bot_id, group_id, points, nickname
+            )
+
+        return box, merit, stat, True
+
+
+class FunSuperpower(BaseModel, table=True):
+    """今日超能力：每天一条题目记录。
+
+    与原版 ``today-superpower-plugin`` 一致：**一天一条**，
+    数据维度只有「日期」，不区分群 —— 原版就是全机器人共享一道题。
+    """
+
+    __table_args__ = {"extend_existing": True}
+
+    day: str = Field(default="", title="日期")
+    will: str = Field(default="", title="超能力")
+    but: str = Field(default="", title="代价")
+
+    @classmethod
+    @with_read_session
+    async def get_day(
+        cls, session: AsyncSession, bot_id: str, day: str
+    ) -> Optional["FunSuperpower"]:
+        stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
+        result = await session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    @classmethod
+    @with_session
+    async def put_day(
+        cls, session: AsyncSession, bot_id: str, day: str, will: str, but: str
+    ) -> "FunSuperpower":
+        """写入/覆盖某天的题（对应原版 ``db.set(today, data)``）。"""
+        row = await cls.get_day(bot_id, day)
+        if row is None:
+            row = cls(bot_id=bot_id, user_id="global", day=day, will=will, but=but)
+            session.add(row)
+        else:
+            row.will = will
+            row.but = but
+        return row
+
+
+class FunSuperpowerVote(BaseModel, table=True):
+    """超能力投票：每人每天一条，改主意就更新这条。
+
+    对应原版记录里的 ``user: {userId: 'press'|'notPress'}``；
+    ``press`` / ``notPress`` 两个计数由本表推导，避免原版手工 +1/-1 时的漂移。
+    """
+
+    __table_args__ = {"extend_existing": True}
+
+    # 老库（早期版本建的表）里 group_id 是 NOT NULL 且没有默认值，
+    # 模型必须带上这个字段，否则 INSERT 会撞 IntegrityError。
+    group_id: str = Field(default="", title="群号")
+    day: str = Field(default="", title="日期")
+    choice: str = Field(default="", title="press / notPress")
+
+    @classmethod
+    @with_read_session
+    async def get_choice(
+        cls, session: AsyncSession, bot_id: str, day: str, user_id: str
+    ) -> Optional[str]:
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.day == day)
+            .where(cls.user_id == user_id)
+        )
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+        return row.choice if row is not None else None
+
+    @classmethod
+    @with_session
+    async def set_choice(
+        cls, session: AsyncSession, bot_id: str, day: str, user_id: str, choice: str
+    ) -> None:
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.day == day)
+            .where(cls.user_id == user_id)
+        )
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+
+        if row is None:
+            row = cls(bot_id=bot_id, user_id=user_id, day=day, choice=choice)
+            session.add(row)
+        else:
+            row.choice = choice
+
+    @classmethod
+    @with_read_session
+    async def tally(cls, session: AsyncSession, bot_id: str, day: str) -> tuple[int, int]:
+        """返回 (按下数, 不按数)，等价于原版的 ``press`` / ``notPress`` 字段。"""
+        stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
+        result = await session.execute(stmt)
+        rows = list(result.scalars().all())
+        press = sum(1 for row in rows if row.choice == "press")
+        not_press = sum(1 for row in rows if row.choice == "notPress")
+        return press, not_press
+
+
+class FunSuperpowerComment(BaseModel, table=True):
+    """超能力评论 + 审核状态。
+
+    对应原版 ``review: [{id, userId, avatar, message, status, like, dislike, createdAt}]``：
+    - ``seq`` 是当天的显示编号，从 1 开始（原版 ``review.length + 1``）
+    - ``likes`` / ``dislikes`` 存逗号分隔的用户 ID，等价于原版 ``like: {userId: true}``
+    """
+
+    __table_args__ = {"extend_existing": True}
+
+    day: str = Field(default="", title="日期")
+    seq: int = Field(default=0, title="当天编号")
+    avatar: str = Field(default="", title="头像 URL")
+    message: str = Field(default="", title="内容")
+    status: str = Field(default="pending", title="pending/approved/rejected")
+    likes: str = Field(default="", title="点赞用户，逗号分隔")
+    dislikes: str = Field(default="", title="点踩用户，逗号分隔")
+    created_at: int = Field(default=0, title="创建时间戳")
+
+    @classmethod
+    @with_read_session
+    async def list_all(
+        cls, session: AsyncSession, bot_id: str, day: str
+    ) -> List["FunSuperpowerComment"]:
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.day == day)
+            .order_by(asc(col(cls.seq)))
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    @classmethod
+    @with_read_session
+    async def list_by_status(
+        cls, session: AsyncSession, bot_id: str, day: str, status: str
+    ) -> List["FunSuperpowerComment"]:
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.day == day)
+            .where(cls.status == status)
+            .order_by(asc(col(cls.seq)))
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    @classmethod
+    @with_session
+    async def add_comment(
+        cls,
+        session: AsyncSession,
+        bot_id: str,
+        day: str,
+        user_id: str,
+        avatar: str,
+        message: str,
+        status: str,
+        now_ts: int,
+    ) -> "FunSuperpowerComment":
+        """新增评论，``seq`` 取当天最大值 + 1（对应原版 ``review.length + 1``）。"""
+        existing = await cls.list_all(bot_id, day)
+        next_seq = max((row.seq for row in existing), default=0) + 1
+
+        row = cls(
+            bot_id=bot_id,
+            user_id=user_id,
+            day=day,
+            seq=next_seq,
+            avatar=avatar,
+            message=message,
+            status=status,
+            created_at=now_ts,
+        )
+        session.add(row)
+        return row
+
+    @classmethod
+    @with_read_session
+    async def get_by_seq(
+        cls, session: AsyncSession, bot_id: str, day: str, seq: int
+    ) -> Optional["FunSuperpowerComment"]:
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.day == day)
+            .where(cls.seq == seq)
+        )
+        result = await session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    @classmethod
+    @with_session
+    async def review_comment(
+        cls, session: AsyncSession, bot_id: str, day: str, seq: int, status: str
+    ) -> Optional["FunSuperpowerComment"]:
+        """审核：语义与原版 ``setStatus`` 一致。
+
+        - 找不到 → ``None``
+        - 已审核且目标状态不同 → **原样返回**（调用方据此提示「已审核」）
+        - 否则写入并返回
+        """
+        row = await cls.get_by_seq(bot_id, day, seq)
+        if row is None:
+            return None
+        if row.status != "pending" and row.status != status:
+            return row
+        row.status = status
+        return row
+
+    @classmethod
+    @with_session
+    async def pass_all(cls, session: AsyncSession, bot_id: str, day: str) -> int:
+        """一键通过当天所有待审，返回处理条数（对应原版 ``passAll``）。"""
+        rows = await cls.list_all(bot_id, day)
+        count = 0
+        for row in rows:
+            if row.status == "pending":
+                row.status = "approved"
+                count += 1
+        return count
+
+    @classmethod
+    @with_session
+    async def toggle_like(
+        cls, session: AsyncSession, bot_id: str, day: str, seq: int, user_id: str, kind: str
+    ) -> tuple[bool, Optional["FunSuperpowerComment"]]:
+        """点赞 / 点踩。
+
+        对应原版 ``addLike``：**同一人重复点同一项返回 False**（不取消）。
+        """
+        row = await cls.get_by_seq(bot_id, day, seq)
+        if row is None:
+            return False, None
+
+        raw = row.likes if kind == "like" else row.dislikes
+        users = [item for item in raw.split(",") if item]
+        if user_id in users:
+            return False, row
+
+        users.append(user_id)
+        joined = ",".join(users)
+        if kind == "like":
+            row.likes = joined
+        else:
+            row.dislikes = joined
+        return True, row
+
+
+def like_count(row: FunSuperpowerComment) -> int:
+    """点赞数（原版 ``Object.keys(like).length``）。"""
+    return len([item for item in row.likes.split(",") if item])
+
+
+def dislike_count(row: FunSuperpowerComment) -> int:
+    """点踩数。"""
+    return len([item for item in row.dislikes.split(",") if item])
+
+
+class FunXieyinScore(BaseModel, table=True):
+    """谐音梗战绩（字段对齐 xyg-plugin 的 ``scores`` 表）。
+
+    xyg 用一张全局表记 ``correct_count`` / ``rob_count`` / ``robbed_count`` /
+    ``fail_count``；这里保留 ``group_id``（一行 = 某人在某群），
+    排行榜与「我的战绩」按用户汇总，语义与它一致。
+    """
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    nickname: str = Field(default="", title="昵称快照")
+    score: int = Field(default=0, title="答对次数")
+    solved: int = Field(default=0, title="抢答成功次数（与答对同步）")
+    robbed: int = Field(default=0, title="被抢答次数")
+    failed: int = Field(default=0, title="答错次数")
+
+    @classmethod
+    async def _get_or_create(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        nickname: str = "",
+    ) -> "FunXieyinScore":
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+        if row is not None:
+            if nickname:
+                row.nickname = nickname
+            return row
+
+        row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id, nickname=nickname)
+        session.add(row)
+        return row
+
+    @classmethod
+    @with_session
+    async def add_correct(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        nickname: str = "",
+    ) -> "FunXieyinScore":
+        """抢答成功：答对 +1、抢答成功 +1（xyg 里 correct_count 与 rob_count 同步加）。"""
+        row = await cls._get_or_create(session, user_id, bot_id, group_id, nickname)
+        row.score += 1
+        row.solved += 1
+        return row
+
+    @classmethod
+    @with_session
+    async def add_stat(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        field: str,
+        nickname: str = "",
+    ) -> "FunXieyinScore":
+        """加一项统计：``robbed``（被抢答）或 ``failed``（答错）。"""
+        row = await cls._get_or_create(session, user_id, bot_id, group_id, nickname)
+        if field == "robbed":
+            row.robbed += 1
+        elif field == "failed":
+            row.failed += 1
+        return row
+
+    @classmethod
+    @with_read_session
+    async def get_score(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> Optional["FunXieyinScore"]:
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        result = await session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    @classmethod
+    @with_read_session
+    async def stats_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str
+    ) -> Tuple[int, int, int, int]:
+        """某人跨群的合计战绩：``(答对, 抢答成功, 被抢答, 答错)``。"""
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        result = await session.execute(stmt)
+        rows = list(result.scalars().all())
+        return (
+            sum(row.score for row in rows),
+            sum(row.solved for row in rows),
+            sum(row.robbed for row in rows),
+            sum(row.failed for row in rows),
+        )
+
+    @classmethod
+    @with_read_session
+    async def top(
+        cls, session: AsyncSession, bot_id: str, limit: int = 10
+    ) -> List[Tuple[str, str, int, int]]:
+        """全局排行（跨群汇总）：``[(user_id, nickname, 答对, 抢答成功)]``。"""
+        stmt = select(cls).where(cls.bot_id == bot_id).where(cls.score > 0)
+        result = await session.execute(stmt)
+        rows = list(result.scalars().all())
+
+        totals: Dict[str, List[int]] = {}
+        names: Dict[str, str] = {}
+        for row in rows:
+            bucket = totals.setdefault(row.user_id, [0, 0])
+            bucket[0] += row.score
+            bucket[1] += row.solved
+            if row.nickname:
+                names[row.user_id] = row.nickname
+
+        # 排行只看答对次数（答题命令本身就是抢答，solved 与 score 同源，不参与排序）
+        ranked = sorted(totals.items(), key=lambda item: (-item[1][0], item[0]))
+        return [
+            (user_id, names.get(user_id, ""), score, solved)
+            for user_id, (score, solved) in ranked[:limit]
+        ]
+
+
+    @classmethod
+    @with_read_session
+    async def top_group(
+        cls, session: AsyncSession, bot_id: str, group_id: str, limit: int = 10
+    ) -> List["FunXieyinScore"]:
+        """本群排行：按答对数降序。"""
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .where(cls.score > 0)
+            .order_by(desc(col(cls.score)), asc(col(cls.user_id)))
+            .limit(limit)
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+
+class FunPigDaily(BaseModel, table=True):
+    """今日小猪：每人每天一只，抽出来就不再变（原版 rollpig 的 daily roll）。"""
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    date: str = Field(default="", title="日期 YYYY-MM-DD")
+    pig_id: str = Field(default="", title="小猪 ID")
+    is_new: bool = Field(default=False, title="是否首次收藏")
+    copies_after: int = Field(default=0, title="抽完后的累计次数")
+    growth: int = Field(default=0, title="本次成长 EX 等级")
+    makeup: bool = Field(default=False, title="是否补签")
+
+    @classmethod
+    @with_read_session
+    async def get_daily(
+        cls, session: AsyncSession, user_id: str, bot_id: str, date: str
+    ) -> Optional["FunPigDaily"]:
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.date == date)
+        )
+        result = await session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    @classmethod
+    @with_session
+    async def create_daily(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        date: str,
+        pig_id: str,
+        group_id: str = "",
+        is_new: bool = False,
+        copies_after: int = 1,
+        growth: int = 0,
+        makeup: bool = False,
+    ) -> "FunPigDaily":
+        """写一条当日记录；同一天已存在时原样返回（并发下以先写入者为准）。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.date == date)
+        )
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+        if row is not None:
+            return row
+
+        row = cls(
+            user_id=user_id,
+            bot_id=bot_id,
+            date=date,
+            pig_id=pig_id,
+            group_id=group_id,
+            is_new=is_new,
+            copies_after=copies_after,
+            growth=growth,
+            makeup=makeup,
+        )
+        session.add(row)
+        return row
+
+    @classmethod
+    @with_read_session
+    async def list_recent(
+        cls, session: AsyncSession, user_id: str, bot_id: str, limit: int = 7
+    ) -> List["FunPigDaily"]:
+        """最近几次抽取（新的在前），用于昨日回顾与连续重复统计。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .order_by(desc(cls.date))
+            .limit(limit)
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    @classmethod
+    @with_read_session
+    async def list_group_date(
+        cls, session: AsyncSession, bot_id: str, group_id: str, date: str
+    ) -> List["FunPigDaily"]:
+        """某群某天所有抽猪记录（用于群排行与活跃人数）。"""
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .where(cls.date == date)
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+
+class FunPigCollection(BaseModel, table=True):
+    """猪圈图鉴：一只猪一行。
+
+    ``copies`` 是真实抽到次数，``growth_bonus`` 是「烤猪加餐」额外加的成长；
+    两者分开存，本命猪才能按真实次数排，EX 等级则按 ``copies - 1 + bonus`` 算
+    （与原版 ``expert_level_from_copies`` 一致，上限 5）。
+    """
+
+    __table_args__ = {"extend_existing": True}
+
+    pig_id: str = Field(default="", title="小猪 ID")
+    copies: int = Field(default=0, title="抽到次数")
+    growth_bonus: int = Field(default=0, title="加餐成长")
+    first_date: str = Field(default="", title="首次获得日期")
+
+    @classmethod
+    @with_read_session
+    async def get_one(
+        cls, session: AsyncSession, user_id: str, bot_id: str, pig_id: str
+    ) -> Optional["FunPigCollection"]:
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.pig_id == pig_id)
+        )
+        result = await session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    @classmethod
+    @with_read_session
+    async def list_all(
+        cls, session: AsyncSession, user_id: str, bot_id: str
+    ) -> List["FunPigCollection"]:
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .order_by(desc(cls.copies), asc(cls.pig_id))
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    @classmethod
+    @with_session
+    async def add_copy(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        pig_id: str,
+        date: str,
+    ) -> "FunPigCollection":
+        """抽到一只：次数 +1；第一次收藏时记下日期。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.pig_id == pig_id)
+        )
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+
+        if row is None:
+            row = cls(
+                user_id=user_id,
+                bot_id=bot_id,
+                pig_id=pig_id,
+                copies=1,
+                growth_bonus=0,
+                first_date=date,
+            )
+            session.add(row)
+        else:
+            row.copies += 1
+        return row
+
+    @classmethod
+    @with_session
+    async def add_growth(
+        cls, session: AsyncSession, user_id: str, bot_id: str, pig_id: str
+    ) -> Optional["FunPigCollection"]:
+        """烤猪加餐：成长 +1（不增加 copies）。未收藏则返回 None。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.pig_id == pig_id)
+        )
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+        if row is None:
+            return None
+        row.growth_bonus += 1
+        return row
+
+
+class FunPigRoast(BaseModel, table=True):
+    """烤猪 / 烤群友流水：既是排行榜依据，也是「昨日被烤次数」的来源。"""
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    target_id: str = Field(default="", title="目标用户 ID（自己烤自己是自己）")
+    target_name: str = Field(default="", title="目标昵称快照")
+    date: str = Field(default="", title="日期 YYYY-MM-DD")
+    result: str = Field(default="", title="结果 success/escape/backfire")
+    kind: str = Field(default="", title="类型 self/other/urgent")
+    created_at: int = Field(default=0, title="时间戳（秒）")
+
+    @classmethod
+    @with_session
+    async def add_roast(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        target_id: str,
+        target_name: str,
+        date: str,
+        result: str,
+        kind: str,
+        created_at: int,
+    ) -> "FunPigRoast":
+        row = cls(
+            user_id=user_id,
+            bot_id=bot_id,
+            group_id=group_id,
+            target_id=target_id,
+            target_name=target_name,
+            date=date,
+            result=result,
+            kind=kind,
+            created_at=created_at,
+        )
+        session.add(row)
+        return row
+
+    @classmethod
+    @with_read_session
+    async def list_by_date(
+        cls, session: AsyncSession, bot_id: str, group_id: str, date: str
+    ) -> List["FunPigRoast"]:
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .where(cls.date == date)
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    @classmethod
+    @with_read_session
+    async def list_user_date(
+        cls, session: AsyncSession, user_id: str, bot_id: str, date: str
+    ) -> List["FunPigRoast"]:
+        """某人某天参与的烤猪流水（含出手与被烤）。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.date == date)
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+
+class FunPigCharge(BaseModel, table=True):
+    """烤群友配额：默认 2 次，每 8 小时自然恢复 1 次。
+
+    ``updated_at`` 是「上次结算时间」的 Unix 秒；读取时按经过时间补算，
+    这样既不需要定时任务，也不会因为重启丢进度。
+    """
+
+    __table_args__ = {"extend_existing": True}
+
+    charges: int = Field(default=0, title="剩余次数")
+    updated_at: int = Field(default=0, title="上次结算时间戳")
+
+    @classmethod
+    @with_read_session
+    async def get_charge(
+        cls, session: AsyncSession, user_id: str, bot_id: str
+    ) -> Optional["FunPigCharge"]:
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        result = await session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    @classmethod
+    @with_session
+    async def save_charge(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        charges: int,
+        updated_at: int,
+    ) -> "FunPigCharge":
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+        if row is None:
+            row = cls(user_id=user_id, bot_id=bot_id, charges=charges, updated_at=updated_at)
+            session.add(row)
+        else:
+            row.charges = charges
+            row.updated_at = updated_at
+        return row
+
+
+class FunSchulteRecord(BaseModel, table=True):
+    """舒尔特方格成绩（一行 = 一次完成）。
+
+    原版（elaina-plugins-schulte）把成绩写进插件目录的 ``data/ShuErTe.db``，
+    排行取「每人最快一次」；这里一行一次，最快成绩与排行都由查询算出来。
+    """
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    nickname: str = Field(default="", title="昵称快照")
+    duration_ms: int = Field(default=0, title="用时（毫秒）")
+    created_at: int = Field(default=0, title="完成时间戳（秒）")
+
+    @classmethod
+    @with_session
+    async def add_record(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        nickname: str,
+        duration_ms: int,
+        created_at: int,
+    ) -> "FunSchulteRecord":
+        row = cls(
+            user_id=user_id,
+            bot_id=bot_id,
+            group_id=group_id,
+            nickname=nickname,
+            duration_ms=duration_ms,
+            created_at=created_at,
+        )
+        session.add(row)
+        return row
+
+    @classmethod
+    @with_read_session
+    async def best_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str
+    ) -> Optional["FunSchulteRecord"]:
+        """个人最快一次（跨群）。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.duration_ms > 0)
+            .order_by(asc(cls.duration_ms))
+            .limit(1)
+        )
+        result = await session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    @classmethod
+    @with_read_session
+    async def top(
+        cls, session: AsyncSession, bot_id: str, limit: int = 10
+    ) -> List["FunSchulteRecord"]:
+        """全服排行：每人只留最快一次，按用时升序。"""
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.duration_ms > 0)
+            .order_by(asc(cls.duration_ms))
+        )
+        result = await session.execute(stmt)
+        rows = list(result.scalars().all())
+
+        best: Dict[str, "FunSchulteRecord"] = {}
+        for row in rows:
+            current = best.get(row.user_id)
+            if current is None or row.duration_ms < current.duration_ms:
+                best[row.user_id] = row
+
+        ranked = sorted(best.values(), key=lambda item: (item.duration_ms, item.user_id))
+        return ranked[:limit]
+
+    @classmethod
+    @with_read_session
+    async def top_group(
+        cls, session: AsyncSession, bot_id: str, group_id: str, limit: int = 10
+    ) -> List["FunSchulteRecord"]:
+        """本群排行：每人只留本群最快一次，按用时升序。"""
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .where(cls.duration_ms > 0)
+            .order_by(asc(cls.duration_ms))
+        )
+        result = await session.execute(stmt)
+        rows = list(result.scalars().all())
+
+        best: Dict[str, "FunSchulteRecord"] = {}
+        for row in rows:
+            current = best.get(row.user_id)
+            if current is None or row.duration_ms < current.duration_ms:
+                best[row.user_id] = row
+
+        ranked = sorted(best.values(), key=lambda item: (item.duration_ms, item.user_id))
+        return ranked[:limit]
+
+    @classmethod
+    @with_read_session
+    async def count_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str
+    ) -> int:
+        """完成次数（个人）。"""
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        result = await session.execute(stmt)
+        return len(list(result.scalars().all()))
+
+
+class FunPoint(BaseModel, table=True):
+    """统一积分账本（**与功德完全独立**）。
+
+    功德（``FunMerit``）是木鱼 / 钓鱼 / 抢答 / 开箱那一套；
+    积分（本表）是移植玩法（谐音梗 / 舒尔特 / 找守岸人 / 今日小猪）那一套。
+    两套货币互不兑换、互不加成，钱包页分开显示。
+
+    ``score`` 是可用积分（可被 ``spend`` 扣），``earned`` / ``spent`` 是累计流水，
+    ``last_at`` 记最后一次变动时间，方便做「最近活跃」。
+    """
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    nickname: str = Field(default="", title="昵称快照")
+    score: int = Field(default=0, title="可用积分")
+    earned: int = Field(default=0, title="累计获得")
+    spent: int = Field(default=0, title="累计消耗")
+    last_at: int = Field(default=0, title="最后变动时间戳")
+
+    @classmethod
+    @with_session
+    async def add_points(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        amount: int,
+        nickname: str = "",
+    ) -> "FunPoint":
+        """加/扣积分：``amount`` 为负就是扣，扣到 0 为止。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+
+        if row is None:
+            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id)
+            session.add(row)
+
+        if amount >= 0:
+            row.score += amount
+            row.earned += amount
+        else:
+            spend = min(row.score, -amount)
+            row.score -= spend
+            row.spent += spend
+
+        if nickname:
+            row.nickname = nickname
+        row.last_at = int(time.time())
+        return row
+
+    @classmethod
+    @with_session
+    async def spend_points(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        amount: int,
+    ) -> int:
+        """原子扣除积分，返回实际扣除量。"""
+        if amount <= 0:
+            return 0
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+        if row is None:
+            return 0
+        spent = min(row.score, amount)
+        if spent:
+            row.score -= spent
+            row.spent += spent
+            row.last_at = int(time.time())
+        return spent
+
+    @classmethod
+    @with_read_session
+    async def get_points(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> Optional["FunPoint"]:
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        result = await session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    @classmethod
+    @with_read_session
+    async def top(
+        cls, session: AsyncSession, bot_id: str, limit: int = 10
+    ) -> List[Tuple[str, str, int]]:
+        """全服积分榜：跨群按人汇总，返回 ``[(user_id, nickname, 总积分)]``。"""
+        stmt = (
+            select(
+                cls.user_id,
+                func.max(cls.nickname),
+                func.sum(cls.score),
+            )
+            .where(cls.bot_id == bot_id)
+            .where(cls.score > 0)
+            .group_by(cls.user_id)
+            .order_by(desc(func.sum(cls.score)))
+            .limit(limit)
+        )
+        result = await session.execute(stmt)
+        return [(row[0], row[1] or "", int(row[2] or 0)) for row in result.all()]
+
+    @classmethod
+    @with_read_session
+    async def top_group(
+        cls, session: AsyncSession, bot_id: str, group_id: str, limit: int = 10
+    ) -> List["FunPoint"]:
+        """本群积分榜。"""
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .where(cls.score > 0)
+            .order_by(desc(col(cls.score)))
+            .limit(limit)
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    @classmethod
+    @with_read_session
+    async def rank_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> int:
+        """本群积分名次；没有记录返回 0。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        if row is None:
+            return 0
+
+        higher = (
+            select(func.count())
+            .select_from(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .where(cls.score > row.score)
+        )
+        return int((await session.execute(higher)).scalar() or 0) + 1
+
+    @classmethod
+    @with_read_session
+    async def total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        """全服积分合计（跨群汇总）。"""
+        stmt = (
+            select(func.sum(cls.score))
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+        )
+        return int((await session.execute(stmt)).scalar() or 0)
+
+    @classmethod
+    @with_read_session
+    async def rank_global_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str
+    ) -> int:
+        """全服积分名次（跨群汇总）；没有记录返回 0。"""
+        my_total = await cls.total_of(user_id, bot_id)
+        if my_total <= 0:
+            return 0
+
+        totals = (
+            select(cls.user_id, func.sum(cls.score).label("total"))
+            .where(cls.bot_id == bot_id)
+            .group_by(cls.user_id)
+            .subquery()
+        )
+        higher = select(func.count()).select_from(totals).where(totals.c.total > my_total)
+        return int((await session.execute(higher)).scalar() or 0) + 1
+
+
+class FunShoreScore(BaseModel, table=True):
+    """找守岸人积分与战绩（一行 = 一个人）。
+
+    对应参考玩法里的「积分」：成功 +5、失败 -1（不低于 0），
+    ``last_at`` 记上次开局时间，用来算 60 秒冷却。
+    """
+
+    __table_args__ = {"extend_existing": True}
+
+    nickname: str = Field(default="", title="昵称快照")
+    score: int = Field(default=0, title="积分")
+    success: int = Field(default=0, title="成功次数")
+    failed: int = Field(default=0, title="失败次数")
+    best_ms: int = Field(default=0, title="最快成功（毫秒，0=无）")
+    last_at: int = Field(default=0, title="上次开局时间戳")
+
+    @classmethod
+    @with_session
+    async def settle(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        nickname: str,
+        win: bool,
+        elapsed_ms: int,
+        reward: int,
+        penalty: int,
+        now: int,
+    ) -> "FunShoreScore":
+        """结算一次：成功加分并刷新最快，失败扣分（不低于 0）。"""
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+
+        if row is None:
+            row = cls(user_id=user_id, bot_id=bot_id, nickname=nickname)
+            session.add(row)
+
+        if nickname:
+            row.nickname = nickname
+
+        if win:
+            row.success += 1
+            row.score += max(0, reward)
+            if elapsed_ms > 0 and (row.best_ms <= 0 or elapsed_ms < row.best_ms):
+                row.best_ms = elapsed_ms
+        else:
+            row.failed += 1
+            row.score = max(0, row.score - max(0, penalty))
+
+        row.last_at = now
+        return row
+
+    @classmethod
+    @with_read_session
+    async def top_success(
+        cls, session: AsyncSession, bot_id: str, limit: int = 10
+    ) -> List["FunShoreScore"]:
+        """成功次数榜：成功多的在前（同次数由展示层再按最快用时细分）。"""
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.success > 0)
+            .order_by(desc(col(cls.success)), desc(col(cls.score)))
+            .limit(limit)
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    @classmethod
+    @with_read_session
+    async def success_rank_of(
+        cls, session: AsyncSession, bot_id: str, user_id: str
+    ) -> int:
+        """某人的成功次数名次（未上榜返回 0）。"""
+        rows = await cls.top_success(bot_id, 1000)
+        for index, row in enumerate(rows, start=1):
+            if row.user_id == user_id:
+                return index
+        return 0
+
+    @classmethod
+    @with_read_session
+    async def get_score(
+        cls, session: AsyncSession, user_id: str, bot_id: str
+    ) -> Optional["FunShoreScore"]:
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        result = await session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    @classmethod
+    @with_session
+    async def clear_cooldown(
+        cls, session: AsyncSession, user_id: str, bot_id: str
+    ) -> None:
+        """静默超时用：把冷却清零，让玩家可以立刻重开一局。"""
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+        if row is not None:
+            row.last_at = 0
+
+    @classmethod
+    @with_session
+    async def mark_start(
+        cls, session: AsyncSession, user_id: str, bot_id: str, nickname: str, now: int
+    ) -> "FunShoreScore":
+        """开局只刷新时间戳与昵称（冷却从这一刻算）。"""
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        result = await session.execute(stmt)
+        row = result.scalar_one_or_none()
+        if row is None:
+            row = cls(user_id=user_id, bot_id=bot_id, nickname=nickname)
+            session.add(row)
+        elif nickname:
+            row.nickname = nickname
+        row.last_at = now
+        return row
+
+
+# ---- WebConsole 注册（管理员可在后台直接看/改）----
+
+
+class FunUserProfile(BaseModel, table=True):
+    """用户档案：缓存头像 URL 与昵称，出图时直接用，不用再去猜/去查。
+
+    榜单图要给 50 个人拉头像，如果每次都靠 ``q1.qlogo.cn`` 猜号，遇到
+    openid 这类非 QQ 号就必然失败。这里把适配器上报过的 ``sender.avatar``
+    存下来，渲染时优先用它。
+    """
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="最近出现的群")
+    nickname: str = Field(default="", title="昵称快照")
+    avatar_url: str = Field(default="", title="头像 URL")
+    updated_at: int = Field(default=0, title="更新时间戳")
+
+    @classmethod
+    @with_session
+    async def touch(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str = "",
+        nickname: str = "",
+        avatar_url: str = "",
+    ) -> Optional["FunUserProfile"]:
+        """记录/刷新一个用户的头像与昵称；没有可写内容时不动库。"""
+        if not avatar_url and not nickname:
+            return None
+
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        row = (await session.execute(stmt)).scalar_one_or_none()
+
+        if row is None:
+            row = cls(
+                user_id=user_id,
+                bot_id=bot_id,
+                group_id=group_id,
+                nickname=nickname,
+                avatar_url=avatar_url,
+                updated_at=int(time.time()),
+            )
+            session.add(row)
+            return row
+
+        changed = False
+        if avatar_url and row.avatar_url != avatar_url:
+            row.avatar_url = avatar_url
+            changed = True
+        if nickname and row.nickname != nickname:
+            row.nickname = nickname
+            changed = True
+        if group_id and row.group_id != group_id:
+            row.group_id = group_id
+            changed = True
+        if changed:
+            row.updated_at = int(time.time())
+        return row
+
+    @classmethod
+    @with_read_session
+    async def avatar_map(
+        cls, session: AsyncSession, bot_id: str, user_ids: List[str]
+    ) -> Dict[str, str]:
+        """批量取头像 URL：``{user_id: url}``（没有的就不在字典里）。"""
+        if not user_ids:
+            return {}
+        stmt = (
+            select(cls.user_id, cls.avatar_url)
+            .where(cls.bot_id == bot_id)
+            .where(col(cls.user_id).in_(list(user_ids)))
+            .where(cls.avatar_url != "")
+        )
+        rows = (await session.execute(stmt)).all()
+        return {str(user_id): str(url) for user_id, url in rows}
+
+    @classmethod
+    @with_read_session
+    async def profile_map(
+        cls, session: AsyncSession, bot_id: str, user_ids: List[str]
+    ) -> Dict[str, tuple[str, str]]:
+        """批量取档案：``{user_id: (avatar_url, nickname)}``。"""
+        if not user_ids:
+            return {}
+        stmt = (
+            select(cls.user_id, cls.avatar_url, cls.nickname)
+            .where(cls.bot_id == bot_id)
+            .where(col(cls.user_id).in_(list(user_ids)))
+        )
+        rows = (await session.execute(stmt)).all()
+        return {
+            str(user_id): (str(url or ""), str(nickname or ""))
+            for user_id, url, nickname in rows
+        }
+
+    @classmethod
+    @with_read_session
+    async def get_profile(
+        cls, session: AsyncSession, user_id: str, bot_id: str
+    ) -> Optional["FunUserProfile"]:
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        return (await session.execute(stmt)).scalar_one_or_none()
+
+
+class FunSignIn(BaseModel, table=True):
+    """每日签到：一行 = 一个人（跨群共用一个签到周期）。"""
+
+    __table_args__ = {"extend_existing": True}
+
+    last_date: str = Field(default="", title="上次签到日期")
+    streak: int = Field(default=0, title="连续天数")
+    best_streak: int = Field(default=0, title="最长连续")
+    total_days: int = Field(default=0, title="累计签到天数")
+
+    @classmethod
+    @with_session
+    async def check_in(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        today: str,
+        yesterday: str,
+    ) -> tuple["FunSignIn", bool, int]:
+        """签到一次，返回 (行, 是否新签到, 连续天数)。"""
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        row = (await session.execute(stmt)).scalar_one_or_none()
+
+        if row is None:
+            row = cls(
+                user_id=user_id,
+                bot_id=bot_id,
+                last_date=today,
+                streak=1,
+                best_streak=1,
+                total_days=1,
+            )
+            session.add(row)
+            return row, True, 1
+
+        if row.last_date == today:
+            return row, False, row.streak
+
+        row.streak = row.streak + 1 if row.last_date == yesterday else 1
+        row.last_date = today
+        row.total_days += 1
+        row.best_streak = max(row.best_streak, row.streak)
+        return row, True, row.streak
+
+    @classmethod
+    @with_read_session
+    async def get_row(
+        cls, session: AsyncSession, user_id: str, bot_id: str
+    ) -> Optional["FunSignIn"]:
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        return (await session.execute(stmt)).scalar_one_or_none()
+
+
+@site.register_admin
+class FunSignInAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 签到", icon="fa fa-calendar-check-o")  # type: ignore
+    model = FunSignIn
+
+
+@site.register_admin
+class FunUserProfileAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 用户档案", icon="fa fa-id-card")  # type: ignore
+    model = FunUserProfile
+
+
+@site.register_admin
+class FunMeritAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 功德账本", icon="fa fa-hand-o-up")  # type: ignore
+    model = FunMerit
+
+
+@site.register_admin
+class FunFishRecordAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 钓鱼图鉴", icon="fa fa-book")  # type: ignore
+    model = FunFishRecord
+
+
+@site.register_admin
+class FunKeyboxAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 钥匙宝箱", icon="fa fa-key")  # type: ignore
+    model = FunKeybox
+
+
+@site.register_admin
+class FunSuperpowerCommentAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 超能力评论", icon="fa fa-comments")  # type: ignore
+    model = FunSuperpowerComment
+
+
+@site.register_admin
+class FunPointAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 积分", icon="fa fa-star")  # type: ignore
+    model = FunPoint
+
+
+@site.register_admin
+class FunShoreScoreAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 找守岸人", icon="fa fa-eye")  # type: ignore
+    model = FunShoreScore
+
+
+@site.register_admin
+class FunSchulteRecordAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 舒尔特成绩", icon="fa fa-clock-o")  # type: ignore
+    model = FunSchulteRecord
+
+
+@site.register_admin
+class FunXieyinScoreAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 谐音梗积分", icon="fa fa-trophy")  # type: ignore
+    model = FunXieyinScore
+
+
+@site.register_admin
+class FunPigDailyAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 今日小猪", icon="fa fa-calendar-check-o")  # type: ignore
+    model = FunPigDaily
+
+
+@site.register_admin
+class FunPigCollectionAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 猪圈图鉴", icon="fa fa-paw")  # type: ignore
+    model = FunPigCollection
+
+
+@site.register_admin
+class FunPigRoastAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 烤猪流水", icon="fa fa-fire")  # type: ignore
+    model = FunPigRoast
+
+
+@site.register_admin
+class FunPigChargeAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 烤群友配额", icon="fa fa-battery-half")  # type: ignore
+    model = FunPigCharge
+
+
+# ---- Schema 迁移 ----
+# 已部署的库不会自动加列，这里在 on_core_start_before 阶段补齐。
+# 列已存在时 ALTER 会失败，框架捕获后继续，不影响启动。
+exec_list.extend(
+    [
+        'ALTER TABLE FunMerit ADD COLUMN nickname TEXT DEFAULT ""',
+        'ALTER TABLE FunSuperpowerComment ADD COLUMN seq INTEGER DEFAULT 0',
+        'ALTER TABLE FunSuperpowerComment ADD COLUMN avatar TEXT DEFAULT ""',
+        'ALTER TABLE FunSuperpowerComment ADD COLUMN created_at INTEGER DEFAULT 0',
+        'ALTER TABLE FunXieyinScore ADD COLUMN robbed INTEGER DEFAULT 0',
+        'ALTER TABLE FunXieyinScore ADD COLUMN failed INTEGER DEFAULT 0',
+    ]
+)
+
+
+# ---- 插件自建 schema ----
+# core 的 create_all 在插件 import 之前就跑完了，插件的表/新列只能自己补。
+# 插件 import 发生在 core 的异步 main 里，所以这里能拿到运行中的 loop。
+
+_FUNUID_SCHEMA_PATCHES = [
+    "ALTER TABLE funxieyinscore ADD COLUMN robbed INTEGER DEFAULT 0",
+    "ALTER TABLE funxieyinscore ADD COLUMN failed INTEGER DEFAULT 0",
+    "ALTER TABLE funsuperpowervote ADD COLUMN group_id TEXT NOT NULL DEFAULT ''",
+    # 木鱼每日上限 / 钓鱼鱼饵：老库补列
+    "ALTER TABLE funmerit ADD COLUMN knock_today INTEGER DEFAULT 0",
+    "ALTER TABLE funmerit ADD COLUMN knock_date TEXT DEFAULT ''",
+    "ALTER TABLE funfishstat ADD COLUMN bait INTEGER DEFAULT 0",
+    "ALTER TABLE funfishstat ADD COLUMN bait_date TEXT DEFAULT ''",
+    "ALTER TABLE funfishrecord ADD COLUMN sold INTEGER DEFAULT 0",
+]
+
+
+async def _apply_schema_patch(statement: str) -> Optional[str]:
+    """执行一条 ALTER；列已存在时把错误信息返回给调用方，不抛异常。"""
+    async with async_maker() as session:
+        result = (await asyncio.gather(session.execute(text(statement)), return_exceptions=True))[0]
+        if isinstance(result, BaseException):
+            await session.rollback()
+            return str(result)
+        await session.commit()
+        return None
+
+
+async def _ensure_funuid_schema() -> None:
+    """建表 + 给老库补列（幂等；已存在会报错，忽略即可）。"""
+    # 测试 / 未初始化环境里 engine 可能还是个占位字符串，直接跳过
+    if not hasattr(engine, "begin"):
+        return
+
+    async with engine.begin() as conn:
+        await conn.run_sync(SQLModel.metadata.create_all)
+
+    results = await asyncio.gather(
+        *(_apply_schema_patch(statement) for statement in _FUNUID_SCHEMA_PATCHES),
+        return_exceptions=True,
+    )
+    for statement, result in zip(_FUNUID_SCHEMA_PATCHES, results):
+        if isinstance(result, BaseException):
+            logger.debug(f"[FunUID] schema patch 失败: {statement} -> {result}")
+        elif result:
+            logger.debug(f"[FunUID] schema patch 跳过（已存在）: {result}")
+
+
+def _schedule_schema_patch() -> None:
+    coro = _ensure_funuid_schema()
+    scheduled = False
+    # import 时可能没有事件循环（测试 / 离线脚本）：那时不排任务，交给 on_core_start 兜底
+    with contextlib.suppress(RuntimeError):
+        asyncio.create_task(coro)
+        scheduled = True
+    if not scheduled:
+        coro.close()
+        logger.debug("[FunUID] 无运行中事件循环，schema 自检交给 on_core_start")
+
+
+@on_core_start(priority=-60)
+async def _ensure_schema_on_start() -> None:
+    """兜底：万一 import 阶段没排上任务，Core 启动时再补一次（幂等）。"""
+    await _ensure_funuid_schema()
+
+
+_schedule_schema_patch()
+
+logger.debug("[FunUID] 数据模型已定义")

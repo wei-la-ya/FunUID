@@ -1,0 +1,9 @@
+__pycache__/
+.ruff_cache/
+.vscode/
+*.pyc
+
+# 本地测试与开发自检脚本：不进版本库
+test/
+tools/
+.preview/

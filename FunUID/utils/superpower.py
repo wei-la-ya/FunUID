@@ -1,0 +1,527 @@
+"""FunUID 今日超能力 —— 严格对齐 ``today-superpower-plugin``。
+
+本模块是原版 ``models/todaySuperPower/index.js`` + ``moderation.js`` 的逐函数移植，
+**行为与文案保持一字不差**，只在存储层换成 SQLModel、渲染层换成 PIL。
+
+对照表（原版 → 本模块）：
+
+| 原版 | 这里 |
+| --- | --- |
+| ``randomSuperPower()`` | :func:`random_super_power` |
+| ``getMsg(sp, select)`` | :func:`build_question_text` |
+| ``refreshToday()`` / ``refreshTomorrow()`` | :func:`refresh_day` |
+| ``getTodayMsg/…`` | :func:`today_text` / :func:`yesterday_text` / :func:`tomorrow_text` |
+| ``setAction()`` | :func:`set_action` |
+| ``addReview()`` | :func:`add_review` |
+| ``setStatus()`` | :meth:`FunSuperpowerComment.review_comment` |
+| ``addLike()`` | :meth:`FunSuperpowerComment.toggle_like` |
+| ``passAll()`` | :meth:`FunSuperpowerComment.pass_all` |
+| ``listByStatus()`` | :meth:`FunSuperpowerComment.list_by_status` |
+| ``moderate()`` | :func:`moderate` |
+| ``getReviewImg()`` | :func:`get_review_img` |
+
+唯一一处有意偏离：原版 ``urlExtraPatterns`` 是**正则**，这里改成**子串关键词**。
+原因是插件代码红线禁止 try/except，而校验运营手填的正则必须捕获 ``re.error``。
+该配置项默认空数组，默认行为与原版完全一致。
+"""
+
+import re
+import json
+import time
+import random
+from typing import List, Tuple, Optional, TypedDict
+from datetime import datetime, timezone, timedelta
+
+from PIL import Image, ImageDraw, ImageFont
+
+from gsuid_core.logger import logger
+from gsuid_core.utils.fonts.fonts import core_font
+from gsuid_core.utils.image.convert import convert_img
+from gsuid_core.utils.image.image_tools import get_qq_avatar
+
+from ..funuid_config import cfg_int, cfg_str, cfg_bool, cfg_list
+from ..utils.database.models import (
+    FunSuperpower,
+    FunSuperpowerVote,
+    FunSuperpowerComment,
+    like_count,
+    dislike_count,
+)
+from ..utils.resource.RESOURCE_PATH import SEED_PATH, SUPERPOWER_PATH
+
+# +8 时区，与原版 getTime() 完全一致
+TZ = timezone(timedelta(hours=8))
+
+# 原版文案，逐字保留
+YESTERDAY_EMPTY = "昨日没有超能力哦~"
+TOO_LONG = "评论内容过长,请重新输入~"
+BLACKLISTED = "你已被管理员禁止评论。"
+COMMIT_FAILED = "评论失败，请稍后重试~"
+COMMIT_OK = "评论已提交，等待审核~"
+NO_MASTER = "评论失败：未配置主人 QQ。"
+NO_COMMENT = "还没有评论哦~"
+NOT_FOUND = "没有这条评论~"
+NEED_ID = "请带上评论 id"
+
+# 内置违禁词，与原版 BUILTIN_BAN_WORDS 完全一致
+BUILTIN_BAN_WORDS = [
+    "色情", "黄片", "裸聊", "约炮", "一夜情", "援交",
+    "porn", "sex", "nude",
+    "赌博", "博彩", "百家乐", "澳门威尼斯", "网赌",
+    "casino", "gambling",
+    "毒品", "冰毒", "海洛因", "大麻", "k粉",
+    "drug", "cocaine", "heroin",
+    "反动", "法轮", "藏独", "台独",
+    "操你妈", "草泥马",
+]
+
+# 常见顶级域，与原版 TLD_REGEX 完全一致
+TLD_PATTERN = (
+    r"\b[a-z0-9-]+(\.[a-z0-9-]+)*\."
+    r"(com|cn|net|org|io|tv|xyz|top|me|info|biz|gov|edu|app|dev|co|uk|jp|tw|hk|kr|"
+    r"de|fr|ru|br|in|au|ca|us|cc|ws|name|pro|museum|coop|aero|asia|tel|local|lan|"
+    r"internal|test|example|invalid|localhost)\b"
+)
+
+# 原版第一条 URL 规则：http(s) 链接，遇空白或中文即停
+HTTP_PATTERN = r"https?:\/\/[^\s\u4e00-\u9fa5]+"
+
+
+class Question(TypedDict):
+    """题库里的一条题目。"""
+
+    will: str
+    but: str
+
+
+def day_key(offset: int = 0) -> str:
+    """取日期字符串（+8 时区），对应原版 ``getTime(d)``。"""
+    return (datetime.now(TZ) + timedelta(days=offset)).strftime("%Y-%m-%d")
+
+
+# ---------------- 题库（对应 randomSuperPower） ----------------
+
+
+def _as_question(item: object) -> Optional[Question]:
+    """把题库里的一项规范成 Question；结构不对就丢掉，不让坏数据进主流程。"""
+    if not isinstance(item, dict):
+        return None
+    if "will" not in item or "but" not in item:
+        return None
+    will = item["will"]
+    but = item["but"]
+    if not isinstance(will, str) or not isinstance(but, str):
+        return None
+    return {"will": will, "but": but}
+
+
+def _load_bank() -> Tuple[List[Question], List[Question]]:
+    """读取抽牌状态，返回 ``(unused, used)``。
+
+    首次运行（或题库文件损坏/为空）时从 ``resources/superpower_seed.json`` 重新灌入，
+    这样即使运行期文件被清空，也不会永久废掉超能力功能。
+    """
+    if SUPERPOWER_PATH.exists():
+        unused, used = _parse_bank(SUPERPOWER_PATH.read_text(encoding="utf-8"))
+        if unused or used:
+            return unused, used
+
+    if SEED_PATH.exists():
+        SUPERPOWER_PATH.parent.mkdir(parents=True, exist_ok=True)
+        seed_text = SEED_PATH.read_text(encoding="utf-8")
+        SUPERPOWER_PATH.write_text(seed_text, encoding="utf-8")
+        return _parse_bank(seed_text)
+
+    SUPERPOWER_PATH.parent.mkdir(parents=True, exist_ok=True)
+    SUPERPOWER_PATH.write_text(
+        json.dumps({"unused": [], "used": []}, ensure_ascii=False), encoding="utf-8"
+    )
+    return [], []
+
+
+def _parse_bank(raw_text: str) -> Tuple[List[Question], List[Question]]:
+    """把题库 JSON 文本解析成 (unused, used)，坏数据直接过滤掉。"""
+    raw = json.loads(raw_text)
+    if not isinstance(raw, dict):
+        return [], []
+
+    def collect(key: str) -> List[Question]:
+        if key not in raw:
+            return []
+        value = raw[key]
+        if not isinstance(value, list):
+            return []
+        return [question for question in map(_as_question, value) if question is not None]
+
+    return collect("unused"), collect("used")
+
+
+def _save_bank(unused: List[Question], used: List[Question]) -> None:
+    SUPERPOWER_PATH.write_text(
+        json.dumps({"unused": unused, "used": used}, ensure_ascii=False), encoding="utf-8"
+    )
+
+
+def random_super_power() -> Question:
+    """抽一道题并落盘（对应 ``randomSuperPower``）。
+
+    unused 里随机取一条挪到 used；抽空了就把 used 洗回 unused。
+    """
+    unused, used = _load_bank()
+
+    if not unused:
+        unused = list(used)
+        used = []
+
+    if not unused:
+        logger.warning("[FunUID] 超能力题库为空，请检查 resources/superpower_seed.json")
+        return {"will": "题库为空", "but": "请检查插件 resources/superpower_seed.json"}
+
+    index = random.randrange(len(unused))
+    question = unused.pop(index)
+    used.append(question)
+    _save_bank(unused, used)
+    return question
+
+
+# ---------------- 每日题目（对应 refreshToday / refreshTomorrow） ----------------
+
+
+async def ensure_day(bot_id: str, day: str) -> FunSuperpower:
+    """确保某天有题；没有就抽一道落库。"""
+    existing = await FunSuperpower.get_day(bot_id, day)
+    if existing is not None:
+        return existing
+
+    question = random_super_power()
+    return await FunSuperpower.put_day(bot_id, day, question["will"], question["but"])
+
+
+async def refresh_day(bot_id: str, day: str) -> FunSuperpower:
+    """强制换题（对应 ``refreshToday(true)``）。"""
+    question = random_super_power()
+    return await FunSuperpower.put_day(bot_id, day, question["will"], question["but"])
+
+
+async def today_record(bot_id: str) -> FunSuperpower:
+    return await ensure_day(bot_id, day_key(0))
+
+
+async def tomorrow_record(bot_id: str) -> FunSuperpower:
+    """明日题目：提前抽好。"""
+    return await ensure_day(bot_id, day_key(1))
+
+
+# ---------------- 文案（对应 getMsg） ----------------
+
+
+def build_question_text(
+    will: str, but: str, press: int, not_press: int, select: str = ""
+) -> str:
+    """题目正文，版式对齐参考截图。
+
+    原版模板（``getMsg()``）::
+
+        #你会按下这个按钮吗?
+        {will}
+
+        #但是:
+        {but}
+
+        {tip}>已有{press}人选择按下,{notPress}人选择不按
+
+    本插件按截图改成::
+
+        #❓你会按下按钮吗?
+        {will}
+
+        #❗但是:
+        {but}
+
+        >你选择了{select}
+
+        >已有{press}人按下,已有{not_press}人不按
+
+        >仅供娱乐，请勿实践!
+
+    问句与副作用两行都用**标题语法**（``#`` 前缀、``#`` 后不空格），
+    与截图里 ``#❗但是:`` 的写法保持同一种排版。
+
+    选择、票数、声明三段各自独立成**引用块**：引用之间必须留空行，
+    否则 QQ 会把连续几行 ``>`` 合并成同一个引用块。
+    """
+    tip = f">你选择了{select}\n\n" if select else ""
+    return (
+        f"#❓你会按下按钮吗?\n{will}\n\n"
+        f"#❗但是:\n{but}\n\n"
+        f"{tip}>已有{press}人按下,已有{not_press}人不按\n\n"
+        f">仅供娱乐，请勿实践!"
+    )
+
+
+async def text_of_day(bot_id: str, day: str, select: str = "", empty: str = "") -> str:
+    """取某天的题目正文；没有记录时返回 ``empty``（原版昨日提示）。"""
+    record = await FunSuperpower.get_day(bot_id, day)
+    if record is None:
+        return empty if empty else YESTERDAY_EMPTY
+
+    press, not_press = await FunSuperpowerVote.tally(bot_id, day)
+    return build_question_text(record.will, record.but, press, not_press, select)
+
+
+async def today_text(bot_id: str, select: str = "") -> str:
+    """今日题目正文（对应 ``getTodayMsg``）。"""
+    await today_record(bot_id)
+    return await text_of_day(bot_id, day_key(0), select)
+
+
+async def yesterday_text(bot_id: str) -> str:
+    """昨日题目正文（对应 ``getYesterdayMsg``）。"""
+    return await text_of_day(bot_id, day_key(-1))
+
+
+async def tomorrow_text(bot_id: str) -> str:
+    """明日题目正文（对应 ``getTomorrowMsg``）。"""
+    await tomorrow_record(bot_id)
+    return await text_of_day(bot_id, day_key(1))
+
+
+# ---------------- 投票（对应 setAction） ----------------
+
+
+async def set_action(bot_id: str, user_id: str, action: str) -> str:
+    """按下 / 不按，返回给用户看的选择文案（对应 ``setAction`` 返回值）。"""
+    await today_record(bot_id)
+    await FunSuperpowerVote.set_choice(bot_id, day_key(0), user_id, action)
+    return "按下" if action == "press" else "不按"
+
+
+async def my_choice(bot_id: str, user_id: str) -> Optional[str]:
+    """我当前的选择（``press`` / ``notPress``）。"""
+    return await FunSuperpowerVote.get_choice(bot_id, day_key(0), user_id)
+
+
+# ---------------- 内容审核（对应 moderation.js） ----------------
+
+
+def detect_ban_words(text: str, builtin: List[str], user_words: List[str]) -> bool:
+    """命中违禁词返回 True（大小写不敏感，与原版一致）。"""
+    lowered = text.lower()
+    for word in builtin + user_words:
+        if word and word.lower() in lowered:
+            return True
+    return False
+
+
+def detect_url(text: str, short_links: List[str], extra_words: List[str]) -> bool:
+    """命中链接返回 True。
+
+    与原版 ``detectUrl`` 的三条规则一致（http(s)、常见 TLD、短链域名），
+    第四条「额外正则」改为同语义的子串关键词。
+    """
+    if re.search(HTTP_PATTERN, text, re.IGNORECASE):
+        return True
+    if re.search(TLD_PATTERN, text, re.IGNORECASE):
+        return True
+
+    lowered = text.lower()
+    for domain in short_links:
+        if domain and domain.lower() in lowered:
+            return True
+    for word in extra_words:
+        if word and word.lower() in lowered:
+            return True
+    return False
+
+
+class ModerationResult(TypedDict):
+    """审核结果，字段与原版 ``moderate()`` 的返回对象一致。"""
+
+    allowed: bool
+    reason: str
+    reply: str
+
+
+def moderate(text: str) -> ModerationResult:
+    """内容审核。顺序与原版一致：**先违禁词，再链接**。
+
+    :return: ``{"allowed", "reason", "reply"}``，``reason`` 取 ``ban`` / ``url`` / ``""``
+    """
+    builtin = list(BUILTIN_BAN_WORDS) if cfg_bool("superpower_builtin") else []
+    user_words = cfg_list("superpower_banwords")
+
+    if detect_ban_words(text, builtin, user_words):
+        return {"allowed": False, "reason": "ban", "reply": cfg_str("superpower_ban_reply")}
+
+    if cfg_bool("superpower_url_enable"):
+        if detect_url(text, cfg_list("superpower_shorts"), cfg_list("superpower_url_patterns")):
+            return {"allowed": False, "reason": "url", "reply": cfg_str("superpower_url_reply")}
+
+    return {"allowed": True, "reason": "", "reply": ""}
+
+
+def is_blacklisted(user_id: str) -> bool:
+    """黑名单（对应原版 ``blacklist.id``）。"""
+    return user_id in cfg_list("superpower_blacklist")
+
+
+def too_long(text: str) -> bool:
+    """长度限制（对应 ``reviewLengthLimit``）。"""
+    limit = cfg_int("superpower_length")
+    return limit > 0 and len(text) > limit
+
+
+# ---------------- 评论（对应 addReview / setStatus / addLike / passAll） ----------------
+
+
+async def add_review(
+    bot_id: str, user_id: str, message: str, avatar: str = "", status: str = ""
+) -> Optional[int]:
+    """落一条评论，返回**当天编号**（对应 ``addReview`` 的 id）；失败返回 None。"""
+    await today_record(bot_id)
+
+    final_status = status if status else cfg_str("superpower_default_status")
+    if final_status not in ("pending", "approved", "rejected"):
+        final_status = "pending"
+
+    row = await FunSuperpowerComment.add_comment(
+        bot_id, day_key(0), user_id, avatar, message, final_status, int(time.time())
+    )
+    return row.seq if row is not None else None
+
+
+async def list_approved(bot_id: str) -> List[FunSuperpowerComment]:
+    return await FunSuperpowerComment.list_by_status(bot_id, day_key(0), "approved")
+
+
+async def list_pending(bot_id: str) -> List[FunSuperpowerComment]:
+    return await FunSuperpowerComment.list_by_status(bot_id, day_key(0), "pending")
+
+
+async def review_comment(bot_id: str, seq: int, status: str) -> Optional[FunSuperpowerComment]:
+    return await FunSuperpowerComment.review_comment(bot_id, day_key(0), seq, status)
+
+
+async def pass_all(bot_id: str) -> int:
+    return await FunSuperpowerComment.pass_all(bot_id, day_key(0))
+
+
+async def add_like(
+    bot_id: str, seq: int, user_id: str, kind: str
+) -> Tuple[bool, Optional[int]]:
+    """点赞/点踩，返回 ``(是否成功, 该项最新计数)``；重复点返回 False。"""
+    ok, row = await FunSuperpowerComment.toggle_like(bot_id, day_key(0), seq, user_id, kind)
+    if row is None:
+        return ok, None
+    return ok, like_count(row) if kind == "like" else dislike_count(row)
+
+
+def pending_text(rows: List[FunSuperpowerComment]) -> str:
+    """待审列表文案（对应 ``list.map(r => `#${r.id}  ${r.message}`).join()``）。"""
+    return "\n".join(f"#{row.seq}  {row.message}" for row in rows)
+
+
+def fallback_text(rows: List[FunSuperpowerComment]) -> str:
+    """出图失败时退化成文本列表（对应原版 catch 分支 ``#id: message``）。"""
+    return "\n".join(f"#{row.seq}: {row.message}" for row in rows)
+
+
+# ---------------- 评论出图（对应 getReviewImg） ----------------
+
+CARD_W = 620
+CARD_H = 132
+PAD = 16
+AVATAR_SIZE = 68
+LINE_H = 34
+
+
+async def get_review_img(bot_id: str) -> Optional[bytes]:
+    """把「已通过」的评论渲染成图片；没有可展示的评论时返回 None。
+
+    原版是 puppeteer + HTML 模板。按 skill §9 的优先级改用 **PIL**（首选档，
+    无外部依赖、跨平台稳定），视觉上保留原版结构：
+    每张卡片显示「编号 / TA的选择 / 赞踩数 / 头像 / 内容」。
+    """
+    approved = await list_approved(bot_id)
+    if not approved:
+        return None
+    return await draw_review_cards(approved)
+
+
+def _fit_lines(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font: ImageFont.FreeTypeFont,
+    max_width: int,
+    max_lines: int,
+) -> List[str]:
+    """按像素宽度折行，最多 ``max_lines`` 行；超出部分截断并加省略号。"""
+    all_lines: List[str] = []
+    current = ""
+    for char in text.replace("\n", " "):
+        candidate = f"{current}{char}"
+        if current and draw.textlength(candidate, font=font) > max_width:
+            all_lines.append(current)
+            current = char
+        else:
+            current = candidate
+    if current:
+        all_lines.append(current)
+
+    if len(all_lines) <= max_lines:
+        return all_lines
+
+    kept = all_lines[:max_lines]
+    while kept[-1] and draw.textlength(f"{kept[-1]}…", font=font) > max_width:
+        kept[-1] = kept[-1][:-1]
+    kept[-1] = f"{kept[-1]}…"
+    return kept
+
+
+async def draw_review_cards(rows: List[FunSuperpowerComment]) -> bytes:
+    """PIL 画评论卡片列表。"""
+    total_h = PAD * 2 + CARD_H * len(rows) + PAD * (len(rows) - 1)
+    img = Image.new("RGB", (CARD_W + PAD * 2, total_h), (245, 246, 248))
+    draw = ImageDraw.Draw(img)
+
+    meta_font = core_font(22)
+    body_font = core_font(26)
+
+    for index, row in enumerate(rows):
+        top = PAD + index * (CARD_H + PAD)
+
+        draw.rounded_rectangle(
+            (PAD, top, PAD + CARD_W, top + CARD_H), radius=14, fill=(255, 255, 255)
+        )
+
+        header = f"#{row.seq}    TA的选择为: 查看"
+        draw.text((PAD + 18, top + 14), header, font=meta_font, fill=(120, 124, 132))
+
+        # 用文字而不是 👍👎：core_font 用的 MiSans 没有彩色 emoji 字形，
+        # 画 emoji 会变成豆腐块。原版是内联 SVG 图标 + 数字，这里用等义文字。
+        likes = f"赞 {like_count(row)}   踩 {dislike_count(row)}"
+        draw.text(
+            (PAD + CARD_W - 168, top + 14), likes, font=meta_font, fill=(86, 132, 214)
+        )
+
+        ax, ay = PAD + 18, top + 48
+        avatar_img = await get_qq_avatar(avatar_url=row.avatar) if row.avatar else None
+        if avatar_img is not None:
+            thumb = avatar_img.convert("RGB").resize((AVATAR_SIZE, AVATAR_SIZE))
+            mask = Image.new("L", (AVATAR_SIZE, AVATAR_SIZE), 0)
+            ImageDraw.Draw(mask).ellipse(
+                (0, 0, AVATAR_SIZE - 1, AVATAR_SIZE - 1), fill=255
+            )
+            img.paste(thumb, (ax, ay), mask)
+        else:
+            draw.ellipse((ax, ay, ax + AVATAR_SIZE, ay + AVATAR_SIZE), fill=(214, 218, 224))
+
+        text_x = ax + AVATAR_SIZE + 16
+        for offset, line in enumerate(
+            _fit_lines(draw, row.message, body_font, CARD_W - AVATAR_SIZE - 68, 2)
+        ):
+            draw.text(
+                (text_x, top + 56 + offset * LINE_H), line, font=body_font, fill=(38, 40, 44)
+            )
+
+    return await convert_img(img)

@@ -1,0 +1,8 @@
+[project]
+name = "FunUID"
+version = "1.0.0"
+description = "GsCore 群聊娱乐插件：钓鱼 / 木鱼 / 抢答 / 群报告 / 今日超能力"
+authors = [{ name = "weila" }]
+dependencies = ["aiofiles>=23.0.0"]
+requires-python = ">=3.11"
+readme = "README.md"

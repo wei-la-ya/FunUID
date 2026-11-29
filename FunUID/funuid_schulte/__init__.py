@@ -1,0 +1,95 @@
+"""FunUID 舒尔特方格命令（移植自 elaina-plugins-schulte）。
+
+| 命令 | 行为 |
+| --- | --- |
+| `#开始训练` | 生成 5×5 方格（25 个数字按钮） |
+| `#结束训练` | 放弃当前局 |
+| `#舒尔特排行` | 全服 TOP10 + 你的最佳 |
+| `st|sid|num` | 点格子的内部回调（按钮 data 变成消息后进正则） |
+"""
+
+from gsuid_core.sv import SV
+from gsuid_core.bot import Bot
+from gsuid_core.models import Event
+
+from ..utils.schulte import rank_view, stop, click, start
+from ..utils.rank_card import send_rank
+from ..utils.msg import _image_msg, btn, no_btn_segments, panel
+from ..utils.event_fields import is_private, sender_name
+
+sv_schulte: SV = SV("FunUID 舒尔特", pm=6, priority=5)
+
+# 按钮 data 形如 st|a1b2c3d4|7
+CLICK_PATTERN = r"^#?st\|([0-9a-f]+)\|([0-9a-f]+)\|(\d+)$"
+
+
+@sv_schulte.on_fullmatch(("开始训练", "舒尔特训练", "舒尔特方格"), block=True)
+async def schulte_start(bot: Bot, ev: Event) -> None:
+    """开始一局：25 个数字按钮正好占满 5 行。"""
+    await bot.send(
+        await start(
+            str(ev.user_id),
+            sender_name(ev),
+            str(ev.bot_id),
+            str(ev.group_id),
+            group_chat=not is_private(ev),
+            bot=bot,
+        )
+    )
+
+
+@sv_schulte.on_regex(r"^#?st\|([0-9a-f]+)\|([0-9a-f]+)\|(\d+)$", block=True)
+async def schulte_click(bot: Bot, ev: Event) -> None:
+    """点格子：正则分组取 sid 与数字。
+
+    点对了中间不回复（否则 25 次点击会刷屏），只在出错 / 完成时说话。
+    """
+    if len(ev.regex_group) < 3:
+        return
+
+    sid = ev.regex_group[0]
+    nonce = ev.regex_group[1]
+    raw_num = ev.regex_group[2]
+    if not raw_num.isdigit():
+        return
+
+    image, messages = await click(
+        sid,
+        nonce,
+        int(raw_num),
+        str(ev.user_id),
+        str(ev.bot_id),
+        enforce_owner=not is_private(ev),
+    )
+    if image is not None:
+        await bot.send([_image_msg(image), *no_btn_segments()])
+    if messages:
+        await bot.send(messages)
+
+
+@sv_schulte.on_fullmatch(("结束训练", "放弃训练"), block=True)
+async def schulte_stop(bot: Bot, ev: Event) -> None:
+    """放弃当前局。"""
+    await bot.send(await stop(str(ev.user_id), str(ev.bot_id)))
+
+
+@sv_schulte.on_fullmatch(("舒尔特排行", "舒尔特排行榜"), block=True)
+async def schulte_rank(bot: Bot, ev: Event) -> None:
+    """全服排行：每人跨群最快一次。"""
+    await send_rank(bot, await rank_view(str(ev.bot_id), str(ev.user_id)))
+
+
+@sv_schulte.on_fullmatch(("本群舒尔特排行", "本群舒尔特排行榜"), block=True)
+async def schulte_rank_group(bot: Bot, ev: Event) -> None:
+    """本群排行：私聊没有群维度，只提示去看全服榜。"""
+    if is_private(ev):
+        await bot.send(
+            panel(
+                "私聊没有本群排行，发 `#舒尔特排行` 看全服榜。",
+                [[btn("全服排行", "舒尔特排行"), btn("开始训练", "开始训练")]],
+            )
+        )
+        return
+    await send_rank(
+        bot, await rank_view(str(ev.bot_id), str(ev.user_id), str(ev.group_id))
+    )

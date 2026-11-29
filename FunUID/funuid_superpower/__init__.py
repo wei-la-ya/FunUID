@@ -1,0 +1,262 @@
+"""FunUID 今日超能力命令 —— 命令词与语义严格对齐 ``today-superpower-plugin``。
+
+原版（``apps/todaySuperPower.js`` + ``apps/reviewPm.js``）：
+  ``#今日超能力`` / ``#昨日超能力`` / ``#明日超能力``（可加「刷新」，主人限定）
+  ``#按下`` / ``#不按``
+  ``#评论 <内容>``
+  ``#查看评论`` / ``#点赞评论 <id>`` / ``#点踩评论 <id>``
+  ``#通过评论 <id>`` / ``#一键通过评论`` / ``#拒绝评论 <id>``（主人）
+  ``#待审核评论``（主人）
+  私聊别名：``#通过审核 <id>`` / ``#拒绝审核 <id>`` / ``#查看待审核``（主人）
+"""
+
+from typing import List, Optional
+
+from gsuid_core.sv import SV
+from gsuid_core.bot import Bot
+from gsuid_core.config import core_config
+from gsuid_core.logger import logger
+from gsuid_core.models import Event, Message
+from gsuid_core.utils.message import send_msg_to_master
+from gsuid_core.message_models import Button
+
+from ..utils import superpower as sp
+from ..utils.msg import btn, panel
+from ..funuid_config import cfg_str, cfg_bool
+from ..utils.event_fields import sender_avatar
+from ..utils.database.models import FunSuperpowerComment
+
+# 所有人可用
+sv_superpower: SV = SV("FunUID 超能力", pm=6, priority=5)
+# 审核类命令：仅主人（pm=0）
+sv_superpower_review: SV = SV("FunUID 超能力审核", pm=0, priority=5)
+
+
+def _question_buttons() -> List[List[Button]]:
+    """题目下方的按钮，版式对齐截图：按下 / 评论 / 不按，再一行查看评论。"""
+    return [
+        [btn("✅ 按下", "按下"), btn("📝 评论", "评论"), btn("❌ 不按", "不按")],
+        [btn("📖 查看评论", "查看评论")],
+    ]
+
+
+def _panel(text: str, rows: Optional[List[List[Button]]] = None) -> List[Message]:
+    return panel(text, rows if rows is not None else _question_buttons())
+
+
+@sv_superpower.on_regex(r"(刷新)?[今昨明][日天]超能力$", block=True)
+async def superpower_show(bot: Bot, ev: Event) -> None:
+    """今日 / 昨日 / 明日超能力；带「刷新」时主人可强制换题。"""
+    if not cfg_bool("superpower_enable"):
+        return
+
+    raw = ev.raw_text.strip()
+    bot_id = str(ev.bot_id)
+    refresh = "刷新" in raw
+
+    # 原版：只有主人能刷新
+    if refresh and ev.user_pm != 0:
+        refresh = False
+
+    if "今" in raw:
+        if refresh:
+            await sp.refresh_day(bot_id, sp.day_key(0))
+        await bot.send(_panel(await sp.today_text(bot_id)))
+        return
+
+    if "昨" in raw:
+        # 昨日是只读视图，不给按钮（原版也只是回一段文字）
+        await bot.send(await sp.yesterday_text(bot_id))
+        return
+
+    if refresh:
+        await sp.refresh_day(bot_id, sp.day_key(1))
+    await bot.send(await sp.tomorrow_text(bot_id))
+
+
+@sv_superpower.on_fullmatch(("按下", "不按"))
+async def superpower_action(bot: Bot, ev: Event) -> None:
+    """按下 / 不按。回复里带「你选择了 X」（原版 getMsg(select) 的效果）。"""
+    if not cfg_bool("superpower_enable"):
+        return
+
+    action = "press" if ev.command == "按下" else "notPress"
+    select = await sp.set_action(str(ev.bot_id), str(ev.user_id), action)
+    await bot.send(_panel(await sp.today_text(str(ev.bot_id), select)))
+
+
+@sv_superpower.on_command("评论", block=True)
+async def superpower_comment(bot: Bot, ev: Event) -> None:
+    """提交评论。
+
+    顺序与原版完全一致：空内容静默返回 → 黑名单 → 长度 → 内容审核 →
+    落库 → 私聊主人 → 「评论已提交，等待审核~」。
+    """
+    if not cfg_bool("superpower_enable"):
+        return
+
+    message = ev.text.strip()
+    if not message:
+        return
+
+    user_id = str(ev.user_id)
+    bot_id = str(ev.bot_id)
+
+    if sp.is_blacklisted(user_id):
+        await bot.send(sp.BLACKLISTED)
+        return
+
+    if sp.too_long(message):
+        await bot.send(sp.TOO_LONG)
+        return
+
+    result = sp.moderate(message)
+    if not result["allowed"]:
+        await bot.send(result["reply"])
+        return
+
+    seq = await sp.add_review(bot_id, user_id, message, sender_avatar(ev))
+    if seq is None:
+        await bot.send(sp.COMMIT_FAILED)
+        return
+
+    if not await _notify_master(seq, message):
+        await bot.send(sp.NO_MASTER)
+        return
+
+    await bot.send(panel(sp.COMMIT_OK, [[btn("查看评论", "查看评论"), btn("今日超能力", "今日超能力")]]))
+
+
+async def _notify_master(seq: int, message: str) -> bool:
+    """私聊主人待审通知。
+
+    与原版一致：**没有配置主人时**，看 ``allowPendingWhenNoMaster`` 决定是
+    照常收下（只 warn）还是回「评论失败：未配置主人 QQ。」。
+    返回 True 表示调用方可以继续回「评论已提交，等待审核~」。
+    """
+    if not cfg_bool("superpower_pm_enable"):
+        return True
+
+    template = cfg_str("superpower_pm_template")
+    text = template.replace("{id}", str(seq)).replace("{msg}", message)
+
+    masters = core_config.get_config("masters")
+    if not masters:
+        logger.warning("[FunUID] 未配置主人，超能力评论已入待审但无人可审")
+        return cfg_bool("superpower_allow_no_master")
+
+    await send_msg_to_master(text)
+    return True
+
+
+@sv_superpower.on_fullmatch("查看评论")
+async def superpower_view(bot: Bot, ev: Event) -> None:
+    """查看已通过的评论（原版是出图，失败时退化成文本）。"""
+    if not cfg_bool("superpower_enable"):
+        return
+
+    bot_id = str(ev.bot_id)
+    image = await sp.get_review_img(bot_id)
+    if image is not None:
+        await bot.send(image)
+        return
+
+    approved = await sp.list_approved(bot_id)
+    if not approved:
+        await bot.send(panel(sp.NO_COMMENT, [[btn("今日超能力", "今日超能力"), btn("评论", "评论")]]))
+        return
+
+    # 有评论但没出图（例如渲染异常）时给文本版
+    await bot.send(sp.fallback_text(approved))
+
+
+@sv_superpower.on_command(("点赞评论", "点踩评论"), block=True)
+async def superpower_react(bot: Bot, ev: Event) -> None:
+    """点赞评论 <id> / 点踩评论 <id>。"""
+    if not cfg_bool("superpower_enable"):
+        return
+
+    raw = ev.text.strip()
+    if not raw.isdigit():
+        await bot.send("要{}哪一条呢?".format("点赞" if ev.command == "点赞评论" else "点踩"))
+        return
+
+    kind = "like" if ev.command == "点赞评论" else "dislike"
+    op = "点赞" if kind == "like" else "点踩"
+    ok, total = await sp.add_like(str(ev.bot_id), int(raw), str(ev.user_id), kind)
+
+    if total is None:
+        await bot.send(sp.NOT_FOUND)
+        return
+    if not ok:
+        await bot.send(f"已经对这条评论{op}过了~")
+        return
+    await bot.send(panel(f"{op}成功~", [[btn("查看评论", "查看评论"), btn("今日超能力", "今日超能力")]]))
+
+
+@sv_superpower_review.on_command(("通过评论", "拒绝评论"), block=True)
+async def superpower_review(bot: Bot, ev: Event) -> None:
+    """通过评论 <id> / 拒绝评论 <id>（主人）。"""
+    raw = ev.text.strip()
+    if not raw.isdigit():
+        await bot.send(f"{sp.NEED_ID}，例：{ev.command} 3")
+        return
+
+    status = "approved" if ev.command == "通过评论" else "rejected"
+    row = await sp.review_comment(str(ev.bot_id), int(raw), status)
+    if row is None:
+        await bot.send(sp.NOT_FOUND)
+        return
+    if row.status != status:
+        await bot.send(f"该评论已审核，结果：{row.status}")
+        return
+    await bot.send(f"已{'通过' if status == 'approved' else '拒绝'} #{raw}")
+
+
+@sv_superpower_review.on_fullmatch("一键通过评论")
+async def superpower_pass_all(bot: Bot, ev: Event) -> None:
+    """一键通过评论（主人）。"""
+    count = await sp.pass_all(str(ev.bot_id))
+    await bot.send(f"已通过 {count} 条评论~")
+
+
+@sv_superpower_review.on_fullmatch("待审核评论")
+async def superpower_pending(bot: Bot, ev: Event) -> None:
+    """待审核评论（主人）。"""
+    rows = await sp.list_pending(str(ev.bot_id))
+    if not rows:
+        await bot.send("没有待审核评论哦~")
+        return
+    await bot.send(f"待审核评论：\n{sp.pending_text(rows)}")
+
+
+# ---- 私聊别名（原版 apps/reviewPm.js）----
+
+
+@sv_superpower_review.on_command(("通过审核", "拒绝审核"), block=True)
+async def superpower_review_pm(bot: Bot, ev: Event) -> None:
+    """通过审核 <id> / 拒绝审核 <id>（原版私聊命令）。"""
+    raw = ev.text.strip()
+    if not raw.isdigit():
+        await bot.send("请带上评论 id，例：#通过审核 3")
+        return
+
+    status = "approved" if ev.command == "通过审核" else "rejected"
+    row = await sp.review_comment(str(ev.bot_id), int(raw), status)
+    if row is None:
+        await bot.send(sp.NOT_FOUND)
+        return
+    if row.status != status:
+        await bot.send(f"该评论已审核，结果：{row.status}")
+        return
+    await bot.send(f"已{'通过' if status == 'approved' else '拒绝'} #{raw}")
+
+
+@sv_superpower_review.on_fullmatch("查看待审核")
+async def superpower_pending_pm(bot: Bot, ev: Event) -> None:
+    """查看待审核（原版私聊命令）。"""
+    rows: List[FunSuperpowerComment] = await sp.list_pending(str(ev.bot_id))
+    if not rows:
+        await bot.send("没有待审核评论~")
+        return
+    await bot.send(f"待审核：\n{sp.pending_text(rows)}")
