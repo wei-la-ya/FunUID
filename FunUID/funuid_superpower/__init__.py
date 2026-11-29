@@ -138,15 +138,40 @@ async def _notify_master(seq: int, message: str) -> bool:
         return True
 
     template = cfg_str("superpower_pm_template")
-    text = template.replace("{id}", str(seq)).replace("{msg}", message)
+    content = template.replace("{id}", str(seq)).replace("{msg}", message)
 
     masters = core_config.get_config("masters")
     if not masters:
         logger.warning("[FunUID] 未配置主人，超能力评论已入待审但无人可审")
         return cfg_bool("superpower_allow_no_master")
 
-    await send_msg_to_master(text)
+    # 带按钮：点一下就直接发「#通过评论 N」，不用手打编号
+    await send_msg_to_master(
+        panel(content, _review_rows([seq]))
+    )
     return True
+
+
+def _review_rows(segs: List[int]) -> List[List[Button]]:
+    """每条待审评论给「通过 / 拒绝」两个按钮。
+
+    QQ 键盘最多 5 行，所以：≤4 条时逐条排 + 一行操作；>4 条时排前 3 条，
+    余下并成一个跳转「全部待审」的按钮。
+    """
+    rows: List[List[Button]] = []
+    shown = segs if len(segs) <= 4 else segs[:3]
+    for seq in shown:
+        rows.append(
+            [
+                btn(f"✅ 通过 #{seq}", f"通过评论 {seq}"),
+                btn(f"❌ 拒绝 #{seq}", f"拒绝评论 {seq}"),
+            ]
+        )
+    rest = len(segs) - len(shown)
+    if rest > 0:
+        rows.append([btn(f"…还有 {rest} 条", "待审核评论")])
+    rows.append([btn("📋 全部待审", "待审核评论"), btn("✅ 一键通过", "一键通过评论")])
+    return rows[:5]
 
 
 @sv_superpower.on_fullmatch("查看评论")
@@ -225,9 +250,16 @@ async def superpower_pending(bot: Bot, ev: Event) -> None:
     """待审核评论（主人）。"""
     rows = await sp.list_pending(str(ev.bot_id))
     if not rows:
-        await bot.send("没有待审核评论哦~")
+        await bot.send(
+            panel("没有待审核评论哦~", [[btn("今日超能力", "今日超能力")]])
+        )
         return
-    await bot.send(f"待审核评论：\n{sp.pending_text(rows)}")
+    await bot.send(
+        panel(
+            f"待审核评论：\n{sp.pending_text(rows)}",
+            _review_rows([row.seq for row in rows]),
+        )
+    )
 
 
 # ---- 私聊别名（原版 apps/reviewPm.js）----
@@ -257,6 +289,11 @@ async def superpower_pending_pm(bot: Bot, ev: Event) -> None:
     """查看待审核（原版私聊命令）。"""
     rows: List[FunSuperpowerComment] = await sp.list_pending(str(ev.bot_id))
     if not rows:
-        await bot.send("没有待审核评论~")
+        await bot.send(panel("没有待审核评论~", [[btn("今日超能力", "今日超能力")]]))
         return
-    await bot.send(f"待审核：\n{sp.pending_text(rows)}")
+    await bot.send(
+        panel(
+            f"待审核：\n{sp.pending_text(rows)}",
+            _review_rows([row.seq for row in rows]),
+        )
+    )
