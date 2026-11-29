@@ -1,0 +1,557 @@
+{
+  "钓鱼": {
+    "desc": "7 个钓点、850 条图鉴（鱼 + 物品，含珍品）；每天送 5 个鱼饵",
+    "data": [
+      {
+        "name": "钓鱼",
+        "eg": "#钓鱼",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "抛竿",
+        "eg": "#抛竿",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "钓点",
+        "eg": "#钓点",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "切水域",
+        "eg": "#切河湾",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "图鉴",
+        "eg": "#图鉴",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "温泉",
+        "eg": "#切温泉",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "雾泽",
+        "eg": "#切雾泽",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "深渊",
+        "eg": "#切深渊",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "买鱼饵",
+        "eg": "#买鱼饵 3",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "买鱼饵（功德）",
+        "eg": "#买鱼饵 功德",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "图鉴 · 单水域",
+        "eg": "#图鉴 池塘",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "用稀有券",
+        "eg": "#用券",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "我的仓库",
+        "eg": "#仓库",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "出售",
+        "eg": "#出售 鲫鱼 2",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "一键清仓",
+        "eg": "#出售 全部",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "钥匙宝箱": {
+    "desc": "5 级钥匙/宝箱（木头→秘银）；3 把低级钥匙合成 1 把高级；也可用积分/功德买",
+    "data": [
+      {
+        "name": "钥匙面板",
+        "eg": "#钥匙",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "开宝箱（默认木头）",
+        "eg": "#开宝箱",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "开铁宝箱",
+        "eg": "#开宝箱 铁",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "合成钥匙",
+        "eg": "#合成钥匙 木头",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "买钥匙（积分）",
+        "eg": "#买钥匙 铁 2",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "买钥匙（功德）",
+        "eg": "#买钥匙 铁 2 功德",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "电子木鱼": {
+    "desc": "一键一响，功德是全局唯一货币",
+    "data": [
+      {
+        "name": "木鱼",
+        "eg": "#木鱼",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "敲",
+        "eg": "#敲",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "连敲十下",
+        "eg": "#连敲十下",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "上香",
+        "eg": "#上香",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "功德榜",
+        "eg": "#功德榜",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "功德全服榜",
+        "eg": "#功德全服榜",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "今日超能力": {
+    "desc": "每日一题，投票 + 评论",
+    "data": [
+      {
+        "name": "今日超能力",
+        "eg": "#今日超能力",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "评论",
+        "eg": "#评论 我肯定按",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "谐音梗猜谜": {
+    "desc": "看两张图猜词，100 秒限时，答对立刻换题（玩法对齐 xyg-plugin）",
+    "data": [
+      {
+        "name": "谐音梗挑战",
+        "eg": "#谐音梗挑战",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "抢答",
+        "eg": "#抢答 好久不见",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "查看答案",
+        "eg": "#查看答案",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "排行榜",
+        "eg": "#谐音梗排行榜",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "我的战绩",
+        "eg": "#我的战绩",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "结束挑战",
+        "eg": "#结束挑战",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "本群排行",
+        "eg": "#本群谐音梗排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "同步配图（主人）",
+        "eg": "#同步谐音梗图",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
+      }
+    ]
+  },
+  "今日小猪": {
+    "desc": "每天一只小猪，养图鉴、烤群友（移植自 rollpig-plus）",
+    "data": [
+      {
+        "name": "今日小猪",
+        "eg": "#今日小猪",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "随机小猪",
+        "eg": "#随机小猪",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "猪圈",
+        "eg": "#猪圈",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "烤猪",
+        "eg": "#烤猪",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "烤群友",
+        "eg": "#烤群友 @某人",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "加急生火",
+        "eg": "#加急生火 @某人",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "昨日小猪",
+        "eg": "#昨日小猪",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "小猪排行",
+        "eg": "#小猪排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "同步资源",
+        "eg": "#同步小猪资源",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
+      }
+    ]
+  },
+  "舒尔特方格": {
+    "desc": "5×5 数字按 1→25 顺序点；100 秒内没点完作废，不计入排行",
+    "data": [
+      {
+        "name": "开始训练",
+        "eg": "#开始训练",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "结束训练",
+        "eg": "#结束训练",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "排行",
+        "eg": "#舒尔特排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "本群排行",
+        "eg": "#本群舒尔特排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "找守岸人": {
+    "desc": "0～7 秒内冒出 9 个角色，在 1500～2000ms 内点到守岸人（+5 积分 / -1 积分）",
+    "data": [
+      {
+        "name": "找守岸人",
+        "eg": "#找守岸人",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "战绩",
+        "eg": "#守岸人战绩",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "排行榜（按成功次数）",
+        "eg": "#守岸人排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "主页": {
+    "desc": "总入口、功德与积分余额、娱乐菜单",
+    "data": [
+      {
+        "name": "娱乐菜单（按钮版）",
+        "eg": "#娱乐菜单",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "首页",
+        "eg": "#首页",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "钱包",
+        "eg": "#钱包",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "积分榜",
+        "eg": "#积分榜",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "我的积分",
+        "eg": "#我的积分",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "帮助",
+        "eg": "#娱乐帮助",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "本群积分榜",
+        "eg": "#本群积分榜",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "世界事件",
+        "eg": "#世界事件",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "管理员": {
+    "desc": "审核超能力评论",
+    "data": [
+      {
+        "name": "待审",
+        "eg": "#待审核评论",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
+      },
+      {
+        "name": "通过",
+        "eg": "#通过评论 3",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
+      },
+      {
+        "name": "拒绝",
+        "eg": "#拒绝评论 3",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
+      }
+    ]
+  },
+  "今天吃什么": {
+    "desc": "370 道菜 / 10 个分类随机推荐，带材料与做法（移植自 chi-plugin）",
+    "data": [
+      {
+        "name": "随机菜谱",
+        "eg": "#吃什么",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "按分类",
+        "eg": "#吃什么 肉菜",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "菜谱分类",
+        "eg": "#吃什么 分类",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "每日密码": {
+    "desc": "三角洲行动每日密码（数据来自 sjz-mrmm.api.xt-url.com）",
+    "data": [
+      {
+        "name": "每日密码",
+        "eg": "#每日密码",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "每日签到": {
+    "desc": "一天一次，+5 积分；连签 10/20/30 天额外 +10/+30/+50",
+    "data": [
+      {
+        "name": "签到",
+        "eg": "#签到",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "打卡（别名）",
+        "eg": "#打卡",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  }
+}

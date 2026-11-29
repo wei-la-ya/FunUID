@@ -1,0 +1,174 @@
+"""FunUID 谐音梗命令（玩法对齐 xyg-plugin）。
+
+| 命令 | 行为 |
+| --- | --- |
+| `#谐音梗挑战` | 出新题（覆盖旧题，100 秒限时） |
+| `抢答 <答案>` | 抢答：答错不结束，答对立刻出下一题 |
+| `猜 <答案>` | `抢答` 的兼容别名 |
+| `#查看答案` | 公布答案并自动开下一题 |
+| `#谐音梗排行榜` | 全局 TOP10 |
+| `#我的战绩` / `#游玩次数` | 答对 / 抢答 / 被抢答 / 答错 |
+| `#结束挑战` | 关闭当前题 |
+
+**注意 `抢答` 的写法**：谐音梗只认 ``抢答 <答案>``（带空格才算答题），
+裸 `抢答` 不触发任何玩法，避免误触。
+"""
+
+from gsuid_core.sv import SV
+from gsuid_core.bot import Bot
+from gsuid_core.models import Event
+
+from ..utils.xieyin import (
+    Delivery,
+    rank_view,
+    sync_images,
+    rank,
+    guess,
+    reveal,
+    my_stats,
+    new_question,
+    end_challenge,
+)
+from ..utils.event_fields import is_private, sender_name
+from ..utils.msg import _image_msg, btn, no_btn_segments, panel, with_image
+from ..utils.rank_card import send_rank
+
+sv_xieyin: SV = SV("FunUID 谐音梗", pm=6, priority=5)
+
+# xyg 的抢答正则：抢答 + 至少一个空白 + 答案
+ANSWER_PATTERN = r"^抢答\s*(.+)$"
+
+
+async def _send_all(bot: Bot, deliveries: list[Delivery]) -> None:
+    """按顺序发多条（结果 + 下一题），每条都是「可选图 + 面板」。"""
+    for delivery in deliveries:
+        if delivery.image is not None:
+            await bot.send([_image_msg(delivery.image), *no_btn_segments()])
+        await bot.send(delivery.messages)
+
+
+@sv_xieyin.on_fullmatch(("谐音梗挑战", "谐音梗", "谐音梗出题"), block=True)
+async def xieyin_new(bot: Bot, ev: Event) -> None:
+    """出一题：图片是单独一条消息，正文再跟一条（官方 Markdown 只认外链图）。"""
+    delivery = await new_question(
+        bot, str(ev.bot_id), str(ev.group_id), starter_id=str(ev.user_id)
+    )
+    if delivery.image is not None:
+        await bot.send([_image_msg(delivery.image), *no_btn_segments()])
+    await bot.send(delivery.messages)
+
+
+@sv_xieyin.on_regex(ANSWER_PATTERN, block=True)
+async def xieyin_rob(bot: Bot, ev: Event) -> None:
+    """`抢答 <答案>`：正则带分组，答案从 regex_group 取。"""
+    text = ev.regex_group[0] if ev.regex_group else ev.text
+    await _send_all(
+        bot,
+        await guess(
+            bot,
+            str(ev.user_id),
+            sender_name(ev),
+            str(ev.bot_id),
+            str(ev.group_id),
+            text,
+        ),
+    )
+
+
+@sv_xieyin.on_command("猜", block=True)
+async def xieyin_guess(bot: Bot, ev: Event) -> None:
+    """`猜 <答案>`：老命令，保留兼容。"""
+    text = ev.text.strip()
+    if text.startswith("谐音梗"):
+        text = text[len("谐音梗") :].strip()
+    await _send_all(
+        bot,
+        await guess(
+            bot,
+            str(ev.user_id),
+            sender_name(ev),
+            str(ev.bot_id),
+            str(ev.group_id),
+            text,
+        ),
+    )
+
+
+@sv_xieyin.on_fullmatch(("查看答案", "#查看答案", "谐音梗答案"), block=True)
+async def xieyin_answer(bot: Bot, ev: Event) -> None:
+    """公布答案并自动开下一题。"""
+    await _send_all(bot, await reveal(bot, str(ev.bot_id), str(ev.group_id)))
+
+
+@sv_xieyin.on_fullmatch(("谐音梗排行榜", "谐音梗排行", "谐音梗榜"), block=True)
+async def xieyin_rank(bot: Bot, ev: Event) -> None:
+    """全服排行（出图，跨群按人汇总）。"""
+    await send_rank(
+        bot,
+        await rank_view(str(ev.bot_id), str(ev.user_id), nickname=sender_name(ev)),
+    )
+
+
+@sv_xieyin.on_fullmatch(("本群谐音梗排行", "本群谐音梗榜"), block=True)
+async def xieyin_rank_group(bot: Bot, ev: Event) -> None:
+    """本群排行：私聊没有群维度，只提示去看全服榜。"""
+    if is_private(ev):
+        await bot.send(
+            panel(
+                "私聊没有本群排行，发 `#谐音梗排行榜` 看全服榜。",
+                [[btn("全服排行", "谐音梗排行榜"), btn("谐音梗挑战", "谐音梗挑战")]],
+            )
+        )
+        return
+    await send_rank(
+        bot,
+        await rank_view(
+            str(ev.bot_id), str(ev.user_id), str(ev.group_id), sender_name(ev)
+        ),
+    )
+
+
+@sv_xieyin.on_fullmatch(("我的战绩", "游玩次数", "谐音梗战绩"), block=True)
+async def xieyin_stats(bot: Bot, ev: Event) -> None:
+    """我的战绩。"""
+    await bot.send(
+        await my_stats(str(ev.user_id), str(ev.bot_id), sender_name(ev))
+    )
+
+
+@sv_xieyin.on_fullmatch(("同步谐音梗图", "同步谐音梗图片"), block=True)
+async def xieyin_sync_images(bot: Bot, ev: Event) -> None:
+    """主人专用：把题库配图批量缓存到本地（仓库里不带图，首次需要拉一次）。"""
+    if ev.user_pm != 0:
+        await bot.send("只有主人可以同步谐音梗图片。")
+        return
+
+    await bot.send("开始同步谐音梗配图，请稍等……")
+    cached, downloaded, failed = await sync_images()
+    await bot.send(
+        panel(
+            "\n".join(
+                [
+                    "## 🖼️ 谐音梗配图同步",
+                    "",
+                    f"> 已缓存 **{cached}** 张　新下载 **{downloaded}** 张　失败 **{failed}** 张",
+                    "",
+                    "> 之后再出题会优先用本地图，不用每次联网。",
+                ]
+            ),
+            [[btn("谐音梗挑战", "谐音梗挑战"), btn("回首页", "首页")]],
+        )
+    )
+
+
+@sv_xieyin.on_fullmatch(("结束挑战", "谐音梗结束"), block=True)
+async def xieyin_end(bot: Bot, ev: Event) -> None:
+    """结束当前题。"""
+    await bot.send(
+        await end_challenge(
+            str(ev.bot_id),
+            str(ev.group_id),
+            str(ev.user_id),
+            group_chat=not is_private(ev),
+        )
+    )

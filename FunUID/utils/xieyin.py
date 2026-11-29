@@ -1,0 +1,819 @@
+"""FunUID 谐音梗猜谜（玩法对齐 baiyifei61-cmd/xyg-plugin）。
+
+**规则（与 xyg 一致）**
+
+- `#谐音梗挑战`：出新题，**直接覆盖**当前题；每题 **100 秒**
+- `抢答 <答案>`：答案去空格比较，原词或谐音后词都算对
+  - 答对：关闭本题 → 答对 +1、抢答成功 +1 → 本轮其他参与者「被抢答」+1
+    → 播报耗时 → **立刻发下一题**
+  - 答错：答错 +1，把答题者记进本轮参与者，回「答案不对」+ 剩余秒数
+- `#查看答案`：公布答案 → 关闭本题 → 立刻发下一题
+- `#谐音梗排行榜`：**全局** TOP10（跨群按人汇总答对数）
+- `#我的战绩` / `#游玩次数`：答对 / 抢答 / 被抢答 / 答错
+- `#结束挑战`：关闭当前题
+
+**工程实现（沿用本插件做法）**
+
+- 局内状态（题目 / 参与者 / 计时）放进程内存，重启即作废
+- 战绩落 ``FunXieyinScore``（字段对齐 xyg 的 ``scores`` 表）
+- 图片优先本地图包，缺图按 ``resources/xieyin_image_urls.json`` 远程兜底
+- 100 秒到点由后台任务公布答案（xyg 只在有人抢答时才发现超时，这里更主动）
+"""
+
+import json
+import time
+import base64
+import random
+import asyncio
+from typing import Set, Dict, List, Tuple, Optional, TypedDict
+from pathlib import Path
+from dataclasses import field, dataclass
+
+import httpx
+
+from gsuid_core.bot import Bot
+from gsuid_core.models import Message
+
+from ..utils.card import ACCENT_XIEYIN, result_card
+from ..utils.msg import hr, btn, panel, buttons_message, text_msg
+from ..utils.logic import medal, md_table, today_key
+from ..utils.points import point_line, award_points
+from ..utils.rank_card import (
+    RANK_LIMIT,
+    RankDelivery,
+    RankRow,
+    my_rank_line,
+    rank_card,
+)
+from ..funuid_config import cfg_int, cfg_str, cfg_bool
+from ..utils.event_fields import short_uid
+from ..utils.database.models import FunXieyinScore
+from ..utils.resource.RESOURCE_PATH import MAIN_PATH, PLUGIN_ROOT
+
+
+class Level(TypedDict):
+    """题库里的一道题（字段名沿用原版，减少对照成本）。"""
+
+    id: int
+    answer: str
+    pun_word: str
+    punned: str
+    category: str
+
+
+@dataclass
+class Round:
+    """进行中的一局。"""
+
+    level: Level
+    started_at: float
+    bot: Optional[Bot]
+    # 本轮参与过抢答的人（答错才会进这里），用于「被抢答」结算
+    participants: Dict[str, str] = field(default_factory=dict)
+    solved: bool = False
+    # 出题人：群聊里只有他能「结束挑战」
+    starter_id: str = ""
+
+
+@dataclass
+class Delivery:
+    """一次要发的东西：可选的双格图 + 文字面板。"""
+
+    image: Optional[bytes]
+    messages: List[Message]
+
+
+LEVELS_PATH: Path = PLUGIN_ROOT / "resources" / "xieyin_levels.json"
+URLS_PATH: Path = PLUGIN_ROOT / "resources" / "xieyin_image_urls.json"
+DEFAULT_IMAGE_DIR: Path = PLUGIN_ROOT / "resources" / "xieyin_images"
+# 题面配的横幅（回答正确 / 答案揭晓），随插件发布
+BANNER_DIR: Path = PLUGIN_ROOT / "resources" / "xieyin_banner"
+# 远程兜底图下载到这里，之后直接复用
+REMOTE_DIR: Path = MAIN_PATH / "xieyin_remote"
+USER_AGENT = "FunUID (+gsuid_core plugin)"
+IMAGE_BUCKETS = (
+    "1-1000",
+    "1001-2000",
+    "2001-3000",
+    "3001-4000",
+    "4001-5000",
+    "5001-6000",
+    "6001-7000",
+    "7001-8000",
+)
+
+# 群 key -> 进行中的一局
+ROUNDS: Dict[str, Round] = {}
+# 群 key -> 上次出题时间（monotonic）
+COOLDOWN: Dict[str, float] = {}
+# 后台任务（超时公布）必须持有引用，否则可能被 GC
+TASKS: Set[asyncio.Task] = set()
+
+_LEVELS: List[Level] = []
+_LEVELS_LOADED = False
+_IMAGES: Dict[int, Dict[int, Path]] = {}
+_IMAGES_LOADED = False
+_URLS: Dict[int, Tuple[str, str]] = {}
+_URLS_LOADED = False
+
+
+# ---------------- 题库与图片 ----------------
+
+
+def _as_level(item: object) -> Optional[Level]:
+    """把题库里的一项规范成 ``Level``；结构不对就丢掉。"""
+    if not isinstance(item, dict):
+        return None
+
+    raw_id = item.get("id")
+    answer = item.get("original_phrase")
+    if not isinstance(raw_id, int) or not isinstance(answer, str) or not answer.strip():
+        return None
+
+    pun_word = item.get("pun_word")
+    punned = item.get("punned_phrase")
+    category = item.get("category")
+    return {
+        "id": raw_id,
+        "answer": answer.strip(),
+        "pun_word": pun_word.strip() if isinstance(pun_word, str) else "",
+        "punned": punned.strip() if isinstance(punned, str) else "",
+        "category": category.strip() if isinstance(category, str) else "",
+    }
+
+
+def levels() -> List[Level]:
+    """读取题库（首次调用时加载，之后走内存）。"""
+    global _LEVELS, _LEVELS_LOADED
+    if _LEVELS_LOADED:
+        return _LEVELS
+
+    _LEVELS_LOADED = True
+    if not LEVELS_PATH.exists():
+        return _LEVELS
+
+    raw = json.loads(LEVELS_PATH.read_text(encoding="utf-8"))
+    if not isinstance(raw, list):
+        return _LEVELS
+    _LEVELS = [level for level in map(_as_level, raw) if level is not None]
+    return _LEVELS
+
+
+# 图包已离线压成 360px JPEG（仓库里只放这份，避免每次出题现缩）
+IMAGE_SUFFIXES: Tuple[str, ...] = (".jpg", ".png")
+
+
+def _scan_images(base: Path) -> Dict[int, Dict[int, Path]]:
+    """扫 ``w{id}-1.jpg`` / ``w{id}-2.jpg``，还原原版的 imageMap。
+
+    ``.jpg`` 优先（体积小、免现缩），``.png`` 作为兼容回退。
+    """
+    found: Dict[int, Dict[int, Path]] = {}
+    for bucket in IMAGE_BUCKETS:
+        folder = base / bucket
+        if not folder.is_dir():
+            continue
+        for file in sorted(folder.iterdir()):
+            name = file.name
+            suffix = file.suffix.lower()
+            if not name.startswith("w") or suffix not in IMAGE_SUFFIXES:
+                continue
+            head, _, tail = name[1 : -len(suffix)].partition("-")
+            if not head.isdigit() or not tail.isdigit():
+                continue
+            index, part = int(head), int(tail)
+            current = found.setdefault(index, {})
+            # .jpg 覆盖 .png
+            if part not in current or suffix == ".jpg":
+                current[part] = file
+    return found
+
+
+async def image_map() -> Dict[int, Dict[int, Path]]:
+    """图片映射（目录扫描丢到线程里，避免卡事件循环）。"""
+    global _IMAGES, _IMAGES_LOADED
+    if _IMAGES_LOADED:
+        return _IMAGES
+
+    _IMAGES_LOADED = True
+    configured = cfg_str("xieyin_image_dir").strip()
+    base = Path(configured) if configured else DEFAULT_IMAGE_DIR
+    if not base.is_dir():
+        return _IMAGES
+
+    _IMAGES = await asyncio.to_thread(_scan_images, base)
+    return _IMAGES
+
+
+def image_urls() -> Dict[int, Tuple[str, str]]:
+    """题库自带的图片 URL（xyg-plugin 的 ``levels.db`` 导出，只作兜底）。"""
+    global _URLS, _URLS_LOADED
+    if _URLS_LOADED:
+        return _URLS
+
+    _URLS_LOADED = True
+    if not URLS_PATH.exists():
+        return _URLS
+
+    raw = json.loads(URLS_PATH.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        return _URLS
+
+    for key, value in raw.items():
+        if not key.isdigit() or not isinstance(value, list) or len(value) != 2:
+            continue
+        first, second = value[0], value[1]
+        if not isinstance(first, str) or not isinstance(second, str):
+            continue
+        if not first.startswith("http") or not second.startswith("http"):
+            continue
+        _URLS[int(key)] = (first, second)
+    return _URLS
+
+
+async def _fetch(client: httpx.AsyncClient, url: str) -> httpx.Response:
+    return await client.get(url)
+
+
+async def _download(url: str, target: Path) -> bool:
+    """下一张图到缓存目录；校验 PNG 头，坏数据不落盘。"""
+    async with httpx.AsyncClient(
+        timeout=20.0, follow_redirects=True, headers={"User-Agent": USER_AGENT}
+    ) as client:
+        (response,) = await asyncio.gather(_fetch(client, url), return_exceptions=True)
+
+    if isinstance(response, BaseException) or response.status_code != 200:
+        return False
+    payload = response.content
+    if not payload.startswith(b"\x89PNG"):
+        return False
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(payload)
+    return True
+
+
+async def remote_pair(level_id: int) -> Optional[Dict[int, Path]]:
+    """本地没图时的远程兜底：下载过就缓存，之后离线也能用。"""
+    if not cfg_bool("xieyin_remote_image"):
+        return None
+
+    urls = image_urls().get(level_id)
+    if urls is None:
+        return None
+
+    paths: Dict[int, Path] = {}
+    for index, url in ((1, urls[0]), (2, urls[1])):
+        target = REMOTE_DIR / f"w{level_id}-{index}.png"
+        if not target.exists() and not await _download(url, target):
+            return None
+        paths[index] = target
+    return paths
+
+
+async def sync_images(limit: int = 0) -> tuple[int, int, int]:
+    """把题库里的图批量下载到本地缓存。
+
+    返回 ``(已缓存, 新下载, 失败)``。``limit > 0`` 时只处理前 N 道题。
+    """
+    urls = image_urls()
+    levels_ = levels()[: limit if limit > 0 else len(levels())]
+    cached = downloaded = failed = 0
+
+    for level in levels_:
+        pair = urls.get(level["id"])
+        if pair is None:
+            continue
+        ok = True
+        for index, url in ((1, pair[0]), (2, pair[1])):
+            target = REMOTE_DIR / f"w{level['id']}-{index}.png"
+            if target.exists():
+                cached += 1
+                continue
+            if await _download(url, target):
+                downloaded += 1
+            else:
+                ok = False
+                failed += 1
+        if not ok:
+            continue
+
+    return cached, downloaded, failed
+
+
+# ---------------- 工具 ----------------
+
+
+def _key(bot_id: str, group_id: str) -> str:
+    return f"{bot_id}:{group_id}"
+
+
+def _limit_seconds() -> int:
+    """每题限时（秒），xyg 默认 100。"""
+    return max(20, cfg_int("xieyin_expire"))
+
+
+def _cooldown_seconds() -> int:
+    return max(0, cfg_int("xieyin_cooldown"))
+
+
+def blanks(answer: str) -> str:
+    """答案的空白位，原版 ``answer.split('').map(() => '_').join(' ')``。"""
+    return " ".join("_" for _ in answer)
+
+
+def _normalize(text: str) -> str:
+    """xyg 的比较口径：去掉所有空白再比。"""
+    return "".join(text.split())
+
+
+def _retire(task: asyncio.Task) -> None:
+    """任务收尾：移出集合，并把异常标记成「已取出」，避免无人消费的告警。"""
+    TASKS.discard(task)
+    if not task.cancelled():
+        task.exception()
+
+
+def _schedule(coro) -> None:
+    task = asyncio.create_task(coro)
+    TASKS.add(task)
+    task.add_done_callback(_retire)
+
+
+def _remaining(running: Round) -> int:
+    return max(0, _limit_seconds() - int(time.monotonic() - running.started_at))
+
+
+def _answers_of(level: Level) -> List[str]:
+    """可接受的答案：谐音后词 + 原词（xyg ``get_answers`` 的等价物）。"""
+    answers: List[str] = []
+    for item in (level["punned"], level["answer"]):
+        if item and item not in answers:
+            answers.append(item)
+    return answers
+
+
+# ---------------- 题目图片与文案 ----------------
+
+
+_BANNERS: Dict[str, bytes] = {}
+
+
+def _banner(name: str) -> Optional[bytes]:
+    """读横幅图（``answer_correct`` / ``answer_reveal``），读不到返回 None。"""
+    if name in _BANNERS:
+        return _BANNERS[name]
+
+    path = BANNER_DIR / f"{name}.jpg"
+    if not path.is_file():
+        return None
+    data = path.read_bytes()
+    _BANNERS[name] = data
+    return data
+
+
+def _resize_width() -> int:
+    """题面图的目标宽度（0 = 原图）。"""
+    return max(0, min(1200, cfg_int("xieyin_image_width")))
+
+
+def _shrink(raw: bytes, width: int) -> bytes:
+    """按宽度等比缩小；缩完不比原图小就返回原图。"""
+    if width <= 0:
+        return raw
+    from io import BytesIO
+
+    from PIL import Image
+
+    with Image.open(BytesIO(raw)) as image:
+        if image.width <= width:
+            return raw
+        height = max(1, round(image.height * width / image.width))
+        resized = image.resize((width, height), Image.LANCZOS)
+        buffer = BytesIO()
+        resized.save(buffer, format="PNG", optimize=True)
+        out = buffer.getvalue()
+    return out if len(out) < len(raw) else raw
+
+
+async def _data_uri(path: Path) -> str:
+    """本地图片读成 ``base64://`` 段数据（桥接端会转成图片段，md 模式再内嵌）。
+
+    题面是上下两张双格图，原图 588×400 叠起来太高，所以按配置宽度等比缩小。
+    """
+    raw = await asyncio.to_thread(path.read_bytes)
+    payload = await asyncio.to_thread(_shrink, raw, _resize_width())
+    return f"base64://{base64.b64encode(payload).decode()}"
+
+
+async def _question_messages(
+    level: Level, error: str = "", remaining: int = 0
+) -> List[Message]:
+    """题面按原版排版：文字与两张图交替，图用**本地图包**（缺了再走远程兜底）。
+
+    不做合成图：图片作为独立消息段发出，桥接端（QQBotfork 的 md 模式）会把它
+    上传并内嵌进同一条 Markdown，观感与原版一致。
+    """
+    images = await image_map()
+    pair = images.get(level["id"])
+    if pair is None or 1 not in pair or 2 not in pair:
+        pair = await remote_pair(level["id"])
+
+    messages: List[Message] = [text_msg("🎯 挑战谐音梗\n\n")]
+    if pair is not None:
+        messages.append(Message(type="image", data=await _data_uri(pair[1])))
+    messages.append(text_msg(f"这是 **{level['pun_word'] or '?'}**\n"))
+    if pair is not None:
+        messages.append(Message(type="image", data=await _data_uri(pair[2])))
+    messages.append(text_msg(f"这是 {blanks(level['answer'])}\n\n"))
+    if error:
+        messages.append(text_msg(f"❌ {error}"))
+        messages.append(
+            text_msg((
+                    f"> 提示：题面类型为 **{level['category'] or '词语'}**\n"
+                    f"> 当前剩余时间：**{remaining} 秒**"
+                ),
+            )
+        )
+        messages.append(
+            Message(
+                type="buttons",
+                data=[
+                    [btn("查看答案", "查看答案"), btn("结束挑战", "结束挑战")],
+                ],
+            )
+        )
+        return messages
+
+    messages.append(
+        text_msg((
+                f"> 提示：题面类型为 **{level['category'] or '词语'}**\n"
+                f"> 答题限时：**{_limit_seconds()} 秒**"
+            ),
+        )
+    )
+    messages.append(
+        buttons_message(
+            [
+                # 「抢答」是命令按钮但不自动发送：点了只把 `#抢答 ` 填进输入框
+                [
+                    btn("抢答", "抢答 ", action=2, enter=False),
+                    btn("查看答案", "查看答案"),
+                    btn("排行榜", "谐音梗排行榜"),
+                ],
+                [btn("本群排行", "本群谐音梗排行"), btn("结束挑战", "结束挑战")],
+            ]
+        )
+    )
+    return messages
+
+
+async def _pick_level() -> Optional[Level]:
+    """随机选题；有图片 URL 的题优先（Markdown 只能嵌 http 图片）。"""
+    pool = levels()
+    if not pool:
+        return None
+
+    available = set(await image_map())
+    if cfg_bool("xieyin_remote_image"):
+        available |= set(image_urls())
+    if available:
+        with_image = [level for level in pool if level["id"] in available]
+        if with_image:
+            return random.choice(with_image)
+    return random.choice(pool)
+
+
+def _answer_text(level: Level) -> str:
+    answers = _answers_of(level)
+    body = f"答案是 **{' / '.join(answers)}**"
+    if level["punned"] and level["pun_word"]:
+        body += f"\n谐音梗：{level['pun_word']} → {level['punned']}"
+    return body
+
+
+async def _announce_timeout(bot: Bot, key: str, running: Round) -> None:
+    """到点：同一题还在就公布答案并关闭（不自动开新题）。"""
+    await asyncio.sleep(_limit_seconds())
+
+    current = ROUNDS.get(key)
+    if current is not running or current.solved:
+        return
+
+    ROUNDS.pop(key, None)
+    await bot.send(
+        panel(
+            f"⏰ 答题时间到！\n\n{_answer_text(current.level)}\n\n{hr()}\n发送 `#谐音梗挑战` 再来一局。",
+            [[btn("继续挑战", "谐音梗挑战"), btn("排行榜", "谐音梗排行榜")]],
+        )
+    )
+
+
+# ---------------- 出题 ----------------
+
+
+async def _start_level(
+    bot: Optional[Bot], bot_id: str, group_id: str, starter_id: str = ""
+) -> Delivery:
+    """抽一道题并登记为本群当前题（覆盖旧题，与 xyg 一致）。"""
+    key = _key(bot_id, group_id)
+    level = await _pick_level()
+    if level is None:
+        return Delivery(None, [text_msg("题库为空，暂时出不了题。")])
+
+    now = time.monotonic()
+    ROUNDS[key] = Round(level=level, started_at=now, bot=bot, starter_id=starter_id)
+    COOLDOWN[key] = now
+    if bot is not None:
+        _schedule(_announce_timeout(bot, key, ROUNDS[key]))
+
+    return Delivery(None, await _question_messages(level))
+
+
+async def new_question(
+    bot: Optional[Bot],
+    bot_id: str,
+    group_id: str,
+    force: bool = False,
+    starter_id: str = "",
+) -> Delivery:
+    """`#谐音梗挑战`：出题；有旧题直接覆盖。"""
+    if not cfg_bool("xieyin_enable"):
+        return Delivery(None, [text_msg("谐音梗功能未开启。")])
+
+    if not force:
+        key = _key(bot_id, group_id)
+        left = _cooldown_seconds() - (time.monotonic() - COOLDOWN.get(key, 0.0))
+        if left > 0:
+            return Delivery(None, [text_msg(f"出题太快了，{int(left) + 1} 秒后再来。")])
+
+    return await _start_level(bot, bot_id, group_id, starter_id)
+
+
+# ---------------- 抢答 ----------------
+
+
+def _no_question() -> List[Message]:
+    return panel(
+        "当前没有进行中的题目，先发 `#谐音梗挑战`。",
+        [[btn("谐音梗挑战", "谐音梗挑战"), btn("排行榜", "谐音梗排行榜")]],
+    )
+
+
+async def guess(
+    bot: Optional[Bot],
+    user_id: str,
+    nickname: str,
+    bot_id: str,
+    group_id: str,
+    text: str,
+) -> List[Delivery]:
+    """`抢答 <答案>`：答错不结束，答对立刻出下一题。"""
+    if not cfg_bool("xieyin_enable"):
+        return [Delivery(None, [text_msg("谐音梗功能未开启。")])]
+
+    key = _key(bot_id, group_id)
+    running = ROUNDS.get(key)
+    if running is None or running.solved:
+        return [Delivery(None, _no_question())]
+
+    if _remaining(running) <= 0:
+        ROUNDS.pop(key, None)
+        return [
+            Delivery(
+                None,
+                [text_msg(f"⏰ 答题时间已到！\n{_answer_text(running.level)}")],
+            )
+        ]
+
+    level = running.level
+    answer = _normalize(text)
+    if len(answer) < 2:
+        return [
+            Delivery(
+                None,
+                [text_msg("🏃 请输入：`抢答 你的答案`")],
+            )
+        ]
+
+    correct = answer in {_normalize(item) for item in _answers_of(level)}
+    name = nickname or short_uid(user_id, "选手")
+
+    if not correct:
+        await FunXieyinScore.add_stat(user_id, bot_id, group_id, "failed", nickname)
+        running.participants[user_id] = name
+        # 跟原版一样：把整张题面（含两张图）重发一遍，再补错误与剩余时间
+        return [
+            Delivery(
+                None,
+                await _question_messages(
+                    level,
+                    error=f"**{name}** 答案不对，再猜猜看！",
+                    remaining=_remaining(running),
+                ),
+            )
+        ]
+
+    # 抢答成功：先结算，再立刻发下一题
+    running.solved = True
+    ROUNDS.pop(key, None)
+    COOLDOWN.pop(key, None)
+
+    elapsed = max(0, int(time.monotonic() - running.started_at))
+    row = await FunXieyinScore.add_correct(user_id, bot_id, group_id, nickname)
+    robbed_names: List[str] = []
+    for other_id, other_name in running.participants.items():
+        if other_id == user_id:
+            continue
+        await FunXieyinScore.add_stat(other_id, bot_id, group_id, "robbed", other_name)
+        robbed_names.append(other_name)
+
+    # 只靠「一题一题来」做频率限制，积分本身不设日上限
+    point_gain, point_total = await award_points(
+        user_id, bot_id, group_id, cfg_int("point_xieyin"), nickname
+    )
+
+    # 横幅随插件发布（resources/xieyin_banner），读不到就只发文字
+    card = _banner("answer_correct")
+
+    result = panel(
+        "\n".join(
+            [
+                "🎉 **抢答成功！**",
+                "",
+                f"> @{name}",
+                "",
+                _answer_text(level),
+                "",
+                f"> 泰强啦，仅耗时 **{elapsed} 秒**，请收下我的夸夸！",
+                f"> {point_line(point_gain, point_total)}",
+                f"> 累计答对 **{row.score}** 题",
+                *([f"> 💨 本轮被抢答：{'、'.join(robbed_names)}"] if robbed_names else []),
+            ]
+        ),
+        [
+            [btn("下一题", "谐音梗挑战"), btn("大神排行榜", "谐音梗排行榜")],
+            [btn("本群排行", "本群谐音梗排行"), btn("回首页", "首页")],
+        ],
+    )
+    # 答对只结算本题，不自动开下一题（由玩家自己点「下一题」）
+    return [Delivery(card, result)]
+
+
+# ---------------- 查看答案 / 结束 ----------------
+
+
+async def reveal(bot: Optional[Bot], bot_id: str, group_id: str) -> List[Delivery]:
+    """`#查看答案`：公布答案，关闭本题，立刻发下一题。"""
+    if not cfg_bool("xieyin_enable"):
+        return [Delivery(None, [text_msg("谐音梗功能未开启。")])]
+
+    key = _key(bot_id, group_id)
+    running = ROUNDS.get(key)
+    if running is None or running.solved:
+        return [Delivery(None, _no_question())]
+
+    running.solved = True
+    ROUNDS.pop(key, None)
+    COOLDOWN.pop(key, None)
+
+    result = panel(
+        "\n".join(
+            [
+                "## 📖 答案揭晓",
+                "",
+                _answer_text(running.level),
+                "",
+                "> 本轮已结束，想继续就点下面的「再来一题」。",
+            ]
+        ),
+        [
+            [btn("再来一题", "谐音梗挑战"), btn("排行榜", "谐音梗排行榜")],
+            [btn("本群排行", "本群谐音梗排行"), btn("回首页", "首页")],
+        ],
+    )
+    return [Delivery(_banner("answer_reveal"), result)]
+
+
+async def end_challenge(
+    bot_id: str, group_id: str, user_id: str = "", group_chat: bool = True
+) -> List[Message]:
+    """`#结束挑战`：关闭当前题。
+
+    群聊里**只有出题人能关**（其他人可以正常抢答，但不能替人结束本题）；
+    私聊不校验。``starter_id`` 为空（老数据 / 进程重启前的题）也不拦。
+    """
+    key = _key(bot_id, group_id)
+    running = ROUNDS.get(key)
+    if group_chat and running is not None and running.starter_id and user_id:
+        if running.starter_id != user_id:
+            return panel(
+                f"⚠️ 这道题是 **{short_uid(running.starter_id, '出题人')}** 出的，"
+                "只有出题人能结束。你可以直接 `#抢答 <答案>`。",
+                [[btn("抢答", "抢答 ", action=2, enter=False), btn("查看答案", "查看答案")]],
+            )
+
+    running = ROUNDS.pop(key, None)
+    COOLDOWN.pop(key, None)
+    if running is None:
+        return panel(
+            "❌ 当前没有活跃的题目",
+            [[btn("来一题", "谐音梗挑战"), btn("排行榜", "谐音梗排行榜")]],
+        )
+    return panel(
+        f"✅ 当前题目已结束\n{_answer_text(running.level)}",
+        [[btn("再来一题", "谐音梗挑战"), btn("排行榜", "谐音梗排行榜")]],
+    )
+
+
+# ---------------- 排行榜 / 战绩 ----------------
+
+
+async def rank_view(
+    bot_id: str, user_id: str = "", group_id: str = "", nickname: str = ""
+) -> RankDelivery:
+    """谐音梗排行（出图）：``group_id`` 为空 = 全服，否则本群。"""
+    if group_id:
+        rows_db = await FunXieyinScore.top_group(bot_id, group_id, RANK_LIMIT)
+        rows = [
+            RankRow(row.user_id, row.nickname or short_uid(row.user_id, "选手"), row.score)
+            for row in rows_db
+        ]
+        title = "🏆 本群谐音梗排行"
+        subtitle = f"本群 Top {len(rows)}（按答对次数）"
+    else:
+        rows_raw = await FunXieyinScore.top(bot_id, RANK_LIMIT)
+        rows = [
+            RankRow(uid, name or short_uid(uid, "选手"), score)
+            for uid, name, score, _solved in rows_raw
+        ]
+        title = "🏆 谐音梗全服排行"
+        subtitle = f"全服 Top {len(rows)}（按答对次数）"
+
+    if not rows:
+        where = "本群" if group_id else "全服"
+        return RankDelivery(
+            None,
+            panel(
+                f"{where}还没有谐音梗战绩，发 `#谐音梗挑战` 来一局吧~",
+                [
+                    [btn("谐音梗挑战", "谐音梗挑战"), btn("全服排行", "谐音梗排行榜")],
+                    [btn("本群排行", "本群谐音梗排行"), btn("回首页", "首页")],
+                ],
+            ),
+        )
+
+    image = await rank_card(title, subtitle, rows, bot_id)
+
+    my_value = 0
+    if user_id:
+        if group_id:
+            my_row = await FunXieyinScore.get_score(user_id, bot_id, group_id)
+            my_value = my_row.score if my_row is not None else 0
+        else:
+            totals = [score for uid, _n, score, _s in await FunXieyinScore.top(bot_id, 10**6) if uid == user_id]
+            my_value = totals[0] if totals else 0
+
+    my_rank = 0
+    if user_id and my_value > 0:
+        my_rank = next(
+            (index + 1 for index, row in enumerate(rows) if row.user_id == user_id),
+            0,
+        )
+
+    return RankDelivery(
+        image,
+        panel(
+            my_rank_line(my_rank, my_value, "题"),
+            [
+                [btn("谐音梗挑战", "谐音梗挑战"), btn("我的战绩", "我的战绩")],
+                [btn("全服排行", "谐音梗排行榜"), btn("本群排行", "本群谐音梗排行")],
+                [btn("回首页", "首页")],
+            ],
+        ),
+    )
+
+
+async def rank(bot_id: str, group_id: str = "") -> List[Message]:
+    """文字版排行（兼容旧调用）。"""
+    delivery = await rank_view(bot_id, "", group_id)
+    return delivery.messages
+
+
+async def my_stats(user_id: str, bot_id: str, nickname: str) -> List[Message]:
+    """`#我的战绩`：答对 / 抢答成功 / 被抢答 / 答错。"""
+    correct, robbed_count, robbed, failed = await FunXieyinScore.stats_of(user_id, bot_id)
+    name = nickname or short_uid(user_id, "选手")
+    content = "\n".join(
+        [
+            f"## 📊 {name} 的游玩战绩",
+            "",
+            f"> ✅ 累计答对：**{correct}** 题",
+            f"> 💨 被抢答：**{robbed}** 次",
+            f"> ❌ 答错：**{failed}** 次",
+            f"> ❌ 失败次数：**{failed}** 次",
+            "",
+            "继续加油，冲击排行榜！",
+        ]
+    )
+    return panel(content, [[btn("谐音梗挑战", "谐音梗挑战"), btn("排行榜", "谐音梗排行榜")]])
