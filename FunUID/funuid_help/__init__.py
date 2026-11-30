@@ -18,6 +18,8 @@ from gsuid_core.models import Event
 from gsuid_core.help.model import PluginHelp
 from gsuid_core.help.utils import register_help
 
+from ..utils.adapter import is_rich
+from ..utils.help_text import chunked
 from ..utils.menu import menu_messages
 
 HELP_PATH = Path(__file__).parent / "help.json"
@@ -39,7 +41,15 @@ async def get_help_data() -> Dict[str, PluginHelp]:
 
 @sv_help.on_fullmatch(HELP_KEYWORDS, block=True)
 async def funuid_menu(bot: Bot, ev: Event) -> None:
-    """娱乐菜单：一个玩法一个按钮，点一下直接开玩。"""
+    """娱乐菜单。
+
+    - QQ Bot：按钮面板，点一下直接发命令
+    - OneBot 等没有按钮的适配器：发分段纯文本帮助（带说明和〔主人〕标记）
+    """
+    if not is_rich(str(ev.bot_id)):
+        for piece in chunked():
+            await bot.send(piece)
+        return
     await bot.send(menu_messages())
 
 

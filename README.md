@@ -401,6 +401,21 @@ data/FunUID/
 | `answer_correct.jpg` | `#抢答` 答对后的「回答正确」卡 |
 | `answer_reveal.jpg` | `#查看答案` 的「答案揭晓」卡 |
 
+## 适配器
+
+同一套代码按触发来源自动切换发送形态：
+
+| 适配器 | 发送形态 |
+| --- | --- |
+| QQ 官方机器人（`qqgroup` / `qqguild` / `qqchannel` / `qqbot`） | markdown 正文 + 键盘按钮 |
+| OneBot / Telegram / KOOK 等 | 纯文本正文 +「可用命令」提示，不带按钮 |
+
+实现见 `utils/adapter.py` + `utils/botfilter.py`：前者负责降级规则（markdown→text、
+buttons→命令提示），后者在 `SV.on_*` 与 `Bot.send` 上各包一层，命令层零改动。
+
+`#娱乐菜单` 在无按钮适配器上会输出**分段纯文本帮助**：每个命令带说明，
+主人专属命令标 〔主人〕（`utils/help_text.py`，按 help.json 生成）。
+
 ## 适配器全局按钮
 
 QQBotfork 会给每条消息注入全局按钮。想按条关掉，打开配置 `no_global_button`：

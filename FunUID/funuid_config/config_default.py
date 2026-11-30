@@ -13,11 +13,6 @@ from gsuid_core.utils.plugins_config.models import (
 )
 
 CONFIG_DEFAULT: Dict[str, GSC] = {
-    "only_qqbot": GsBoolConfig(
-        title="仅 QQBot 适配器响应",
-        desc="按钮与 Markdown 依赖 QQ 官方机器人能力；关闭后其他适配器也会响应纯文本命令",
-        data=True,
-    ),
     "no_global_button": GsBoolConfig(
         title="发送时不带适配器全局按钮",
         desc="开启后所有消息末尾会带 [[NO_BTN]] 标记，QQBotfork（>= dd69927c80）"
