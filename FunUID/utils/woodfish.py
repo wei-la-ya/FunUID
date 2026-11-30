@@ -193,7 +193,7 @@ async def rank_view(
     my_value = my_row.merit if my_row is not None else 0
     return RankDelivery(
         image,
-        panel(my_rank_line(my_rank, my_value), [
+        panel(my_rank_line(my_rank, my_value, "功德", with_di=False, comma=False), [
             [btn("敲一下", "敲"), btn("全服功德榜", "功德全服榜")],
             [btn("回首页", "首页")],
         ]),
@@ -221,7 +221,7 @@ async def rank_global_view(bot_id: str, user_id: str = "") -> RankDelivery:
     my_value = await FunMerit.total_of(user_id, bot_id) if user_id else 0
     return RankDelivery(
         image,
-        panel(my_rank_line(my_rank, my_value), [
+        panel(my_rank_line(my_rank, my_value, "功德", with_di=False, comma=False), [
             [btn("本群功德榜", "功德榜"), btn("敲一下", "敲")],
             [btn("回首页", "首页")],
         ]),
