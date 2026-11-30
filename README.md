@@ -408,9 +408,10 @@ data/FunUID/
 
 群榜另记一份「本群累计」（`FunMerit` / `FunPoint` 按群一行）：
 
-- 在哪个群触发过，就计进哪个群的榜；多个群触发就多个群都有
+- **榜上显示的数值就是全局余额**，同一个人在任何群里看到的数字一致
+- 群榜的**名额**来自本群（在这个群触发过的人），数值照旧是全局数
 - 私聊只改余额，**不写群记录**（不产生空群号的行）
-- 余额与群累计分别落在 `FunMeritWallet` / `FunPointWallet` 与 `FunMerit` / `FunPoint`
+- 余额与群内记录分别落在 `FunMeritWallet` / `FunPointWallet` 与 `FunMerit` / `FunPoint`
 
 老库首次读到某人时会自动把历史各群数值合计成一份余额，不需要手工迁移。
 
