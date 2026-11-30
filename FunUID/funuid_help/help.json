@@ -219,13 +219,6 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
-      },
-      {
-        "name": "联系主人（设置待审推送地点）",
-        "eg": "#超能力联系主人",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": true
       }
     ]
   },
@@ -280,13 +273,6 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
-      },
-      {
-        "name": "同步配图（主人）",
-        "eg": "#同步谐音梗图",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": true
       }
     ]
   },
@@ -348,13 +334,6 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
-      },
-      {
-        "name": "同步资源",
-        "eg": "#同步小猪资源",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": true
       }
     ]
   },
@@ -480,29 +459,7 @@
   },
   "管理员": {
     "desc": "审核超能力评论",
-    "data": [
-      {
-        "name": "待审",
-        "eg": "#待审核评论",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": true
-      },
-      {
-        "name": "通过",
-        "eg": "#通过评论 3",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": true
-      },
-      {
-        "name": "拒绝",
-        "eg": "#拒绝评论 3",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": true
-      }
-    ]
+    "data": []
   },
   "今天吃什么": {
     "desc": "370 道菜 / 10 个分类随机推荐，带材料与做法（移植自 chi-plugin）",
@@ -558,6 +515,54 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
+      }
+    ]
+  },
+  "主人命令": {
+    "desc": "只有主人能用；其他人触发不会有响应",
+    "pm": 0,
+    "data": [
+      {
+        "name": "联系主人（设置待审推送地点）",
+        "eg": "#超能力联系主人",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
+      },
+      {
+        "name": "同步配图（主人）",
+        "eg": "#同步谐音梗图",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
+      },
+      {
+        "name": "同步资源",
+        "eg": "#同步小猪资源",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
+      },
+      {
+        "name": "待审",
+        "eg": "#待审核评论",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
+      },
+      {
+        "name": "通过",
+        "eg": "#通过评论 3",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
+      },
+      {
+        "name": "拒绝",
+        "eg": "#拒绝评论 3",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
       }
     ]
   }
