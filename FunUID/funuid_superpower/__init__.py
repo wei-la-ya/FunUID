@@ -236,19 +236,42 @@ async def superpower_view(bot: Bot, ev: Event) -> None:
         return
 
     bot_id = str(ev.bot_id)
-    image = await sp.get_review_img(bot_id)
     approved = await sp.list_approved(bot_id)
+    image = await sp.get_review_img(bot_id)
     logger.info(f"[FunUID] 查看评论 bot={bot_id} 已通过={len(approved)} 有图={image is not None}")
-    if image is not None:
-        await bot.send(image)
+
+    if image is None:
+        await bot.send(panel(sp.NO_COMMENT, [[btn("今日超能力", "今日超能力")]]))
         return
 
-    if not approved:
-        await bot.send(panel(sp.NO_COMMENT, [[btn("今日超能力", "今日超能力"), btn("📝 评论", "评论 ", action=2, enter=False)]]))
-        return
+    # 图 + 点赞踩按钮同一条消息：每条评论一行
+    rows: List[List[Button]] = []
+    for row in approved[:4]:
+        rows.append(
+            [
+                btn(f"👍 赞 #{row.seq}", f"点赞评论 {row.seq}"),
+                btn(f"👎 踩 #{row.seq}", f"点踩评论 {row.seq}"),
+            ]
+        )
+    if len(approved) > 4:
+        rows.append([btn(f"…还有 {len(approved) - 4} 条（用 #点赞评论 编号）", "查看评论")])
+    rows.append(
+        [
+            btn("今日超能力", "今日超能力"),
+            btn("📝 评论", "评论 ", action=2, enter=False),
+        ]
+    )
 
-    # 有评论但没出图（例如渲染异常）时给文本版
-    await bot.send(text_msg(sp.fallback_text(approved)))
+    await bot.send(
+        with_image(
+            image,
+            panel(
+                f"> 点下面的按钮给对应评论点赞 / 点踩（共 {len(approved)} 条）",
+                rows,
+            ),
+        )
+    )
+
 
 
 @sv_superpower.on_command(("点赞评论", "点踩评论"), block=True)
