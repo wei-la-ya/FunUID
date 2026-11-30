@@ -110,8 +110,11 @@ def _md_to_plain(text: str) -> str:
     return joined.strip()
 
 
+MAX_HINTS = 2
+
+
 def _buttons_to_text(rows: Sequence[Sequence[dict]]) -> str:
-    """把按钮行拍平成「标签 → #命令」，让纯文本用户能照敲。"""
+    """把按钮行拍平成「标签 → #命令」，只留最基础的一两条。"""
     hints: List[str] = []
     for row in rows:
         for button in row:
@@ -125,6 +128,10 @@ def _buttons_to_text(rows: Sequence[Sequence[dict]]) -> str:
                 hints.append(data)
             else:
                 hints.append(f"{label} → {data}")
+            if len(hints) >= MAX_HINTS:
+                break
+        if len(hints) >= MAX_HINTS:
+            break
     if not hints:
         return ""
     return "\n".join(["", "【可用命令】", *[f"- {item}" for item in hints]])

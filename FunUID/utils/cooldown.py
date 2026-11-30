@@ -1,0 +1,95 @@
+"""通用命令冷却：按「谁 + 哪个 bot + 哪个命令」计时，秒数来自配置。
+
+配置项 ``command_cooldowns`` 是纯文本，每行 ``命令=秒``：
+
+```
+敲=10
+抛竿=3
+签到=0
+```
+
+- 没列出的命令视为 0（无冷却）；
+- 只影响列出来的命令，各玩法自带的冷却（抛竿/敲击/连敲…）不受影响；
+- 计时在内存里，重启即清空，跟「同一按钮连点被拦」的语义一致。
+"""
+
+import time
+from typing import Dict, List, Optional, Tuple
+
+_SEEN: Dict[Tuple[str, str, str], float] = {}
+_CLEAN_SIZE = 5000
+
+_CACHE: Dict[str, int] = {}
+_CACHE_RAW: Optional[str] = None
+
+
+def _parse(raw: str) -> Dict[str, int]:
+    table: Dict[str, int] = {}
+    for line in str(raw or "").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        for sep in ("=", ":", "："):
+            if sep in line:
+                name, _, value = line.partition(sep)
+                break
+        else:
+            continue
+        name = name.strip()
+        try:
+            seconds = int(float(value.strip()))
+        except ValueError:
+            continue
+        if name:
+            table[name] = max(0, seconds)
+    return table
+
+
+def table() -> Dict[str, int]:
+    """当前生效的「命令 → 冷却秒数」。配置变了会自动重算。"""
+    global _CACHE, _CACHE_RAW
+    from ..funuid_config import cfg_str
+
+    raw = cfg_str("command_cooldowns")
+    if raw != _CACHE_RAW:
+        _CACHE = _parse(raw)
+        _CACHE_RAW = raw
+    return _CACHE
+
+
+def seconds_of(command: str) -> int:
+    if not command:
+        return 0
+    return table().get(str(command).strip(), 0)
+
+
+def remaining(user_id: str, bot_id: str, command: str) -> float:
+    """距离下次可用还剩多少秒（0 表示现在就能用）。"""
+    limit = seconds_of(command)
+    if limit <= 0:
+        return 0.0
+    last = _SEEN.get((str(bot_id), str(user_id), str(command)))
+    if last is None:
+        return 0.0
+    left = limit - (time.monotonic() - last)
+    return left if left > 0 else 0.0
+
+
+def mark(user_id: str, bot_id: str, command: str) -> None:
+    if seconds_of(command) <= 0:
+        return
+    if len(_SEEN) > _CLEAN_SIZE:
+        cutoff = time.monotonic() - max(table().values() or [0]) - 1
+        for key, stamp in list(_SEEN.items()):
+            if stamp < cutoff:
+                _SEEN.pop(key, None)
+    _SEEN[(str(bot_id), str(user_id), str(command))] = time.monotonic()
+
+
+def clear() -> None:
+    """测试用：清空计时。"""
+    _SEEN.clear()
+
+
+def commands() -> List[str]:
+    return sorted(table())
