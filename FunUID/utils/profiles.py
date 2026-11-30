@@ -15,7 +15,7 @@ from typing import Dict, Tuple
 from gsuid_core.models import Event
 
 from ..utils.database.models import FunUserProfile
-from ..utils.event_fields import sender_name, sender_avatar
+from ..utils.event_fields import gid, sender_name, sender_avatar
 
 # f"{bot_id}:{user_id}" -> 上次落库的 (avatar_url, nickname)
 _SEEN: Dict[str, Tuple[str, str]] = {}
@@ -38,7 +38,7 @@ async def remember(ev: Event) -> None:
         return
 
     await FunUserProfile.touch(
-        user_id, bot_id, str(ev.group_id or ""), name, url
+        user_id, bot_id, gid(ev), name, url
     )
 
     _SEEN[key] = (url, name)
