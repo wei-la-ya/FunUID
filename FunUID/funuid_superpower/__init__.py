@@ -23,7 +23,7 @@ from gsuid_core.utils.message import send_msg_to_master
 from gsuid_core.message_models import Button
 
 from ..utils import superpower as sp
-from ..utils.msg import btn, panel, text_msg
+from ..utils.msg import btn, panel, text_msg, with_image
 from ..funuid_config import cfg_str, cfg_bool
 from ..utils.event_fields import sender_avatar
 from ..utils.database.models import FunSuperpowerComment
