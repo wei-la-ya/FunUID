@@ -17,6 +17,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.config import core_config
 from gsuid_core.logger import logger
 from gsuid_core.models import Event, Message
+from gsuid_core.subscribe import gs_subscribe
 from gsuid_core.utils.message import send_msg_to_master
 from gsuid_core.message_models import Button
 
@@ -117,17 +118,21 @@ async def superpower_comment(bot: Bot, ev: Event) -> None:
 
     seq = await sp.add_review(bot_id, user_id, message, sender_avatar(ev))
     if seq is None:
+        logger.warning("[FunUID] 超能力评论落库失败")
         await bot.send(text_msg(sp.COMMIT_FAILED))
         return
+    logger.info(f"[FunUID] 超能力评论已落库 #{seq} user={user_id} 内容={message[:30]}")
 
-    if not await _notify_master(seq, message):
+    if not await _notify_master(seq, message, bot, ev):
         await bot.send(text_msg(sp.NO_MASTER))
         return
 
     await bot.send(panel(sp.COMMIT_OK, [[btn("查看评论", "查看评论"), btn("今日超能力", "今日超能力")]]))
 
 
-async def _notify_master(seq: int, message: str) -> bool:
+async def _notify_master(
+    seq: int, message: str, bot: Optional[Bot] = None, ev: Optional[Event] = None
+) -> bool:
     """私聊主人待审通知。
 
     与原版一致：**没有配置主人时**，看 ``allowPendingWhenNoMaster`` 决定是
@@ -135,6 +140,7 @@ async def _notify_master(seq: int, message: str) -> bool:
     返回 True 表示调用方可以继续回「评论已提交，等待审核~」。
     """
     if not cfg_bool("superpower_pm_enable"):
+        logger.info("[FunUID] 超能力待审通知已关闭（superpower_pm_enable=false）")
         return True
 
     template = cfg_str("superpower_pm_template")
@@ -145,14 +151,25 @@ async def _notify_master(seq: int, message: str) -> bool:
         logger.warning("[FunUID] 未配置主人，超能力评论已入待审但无人可审")
         return cfg_bool("superpower_allow_no_master")
 
-    # 带按钮：点一下就直接发「#通过评论 N」，不用手打编号
-    await send_msg_to_master(
-        panel(content, _review_rows([seq]))
-    )
+    subs = await gs_subscribe.get_subscribe("主人用户")
+    if not subs:
+        # 没有「主人用户」订阅时 send_msg_to_master 会静默丢弃，主人永远收不到
+        logger.warning(
+            "[FunUID] 找不到「主人用户」订阅，私聊推送不可用；"
+            "回落到当前会话（按钮限主人点击）"
+        )
+        if bot is not None and cfg_bool("superpower_review_in_group"):
+            owner = str(masters[0])
+            await bot.send(panel(content, _review_rows([seq], owner)))
+            return True
+        return False
+
+    logger.info(f"[FunUID] 超能力待审 #{seq} 推送给主人（订阅 {len(subs)} 条）")
+    await send_msg_to_master(panel(content, _review_rows([seq])))
     return True
 
 
-def _review_rows(segs: List[int]) -> List[List[Button]]:
+def _review_rows(segs: List[int], owner: str = "") -> List[List[Button]]:
     """每条待审评论给「通过 / 拒绝」两个按钮。
 
     QQ 键盘最多 5 行，所以：≤4 条时逐条排 + 一行操作；>4 条时排前 3 条，
@@ -163,8 +180,8 @@ def _review_rows(segs: List[int]) -> List[List[Button]]:
     for seq in shown:
         rows.append(
             [
-                btn(f"✅ 通过 #{seq}", f"通过评论 {seq}"),
-                btn(f"❌ 拒绝 #{seq}", f"拒绝评论 {seq}"),
+                btn(f"✅ 通过 #{seq}", f"通过评论 {seq}", owner=owner),
+                btn(f"❌ 拒绝 #{seq}", f"拒绝评论 {seq}", owner=owner),
             ]
         )
     rest = len(segs) - len(shown)
