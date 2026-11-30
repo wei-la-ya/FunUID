@@ -188,9 +188,9 @@ async def rank_view(
     title = f"🏆 {group_label}功德榜" if group_label else "🏆 功德榜"
     image = await rank_card(title, f"本群 Top {len(rows)}", rows, bot_id)
 
-    my_row = await FunMerit.get_merit(user_id, bot_id, group_id)
     my_rank = await FunMerit.rank_of(user_id, bot_id, group_id)
-    my_value = my_row.merit if my_row is not None else 0
+    # 本群榜显示「本群累计」，余额是跨群共用的，不能拿来当群内数值
+    my_value = await FunMerit.group_merit_of(user_id, bot_id, group_id)
     return RankDelivery(
         image,
         panel(my_rank_line(my_rank, my_value, "功德", with_di=False, comma=False), [

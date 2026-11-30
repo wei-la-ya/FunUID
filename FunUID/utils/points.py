@@ -116,9 +116,9 @@ async def rank_view(
         return RankDelivery(image, [])
 
     if group_id:
-        my_row = await FunPoint.get_points(user_id, bot_id, group_id)
         my_rank = await FunPoint.rank_of(user_id, bot_id, group_id)
-        my_value = my_row.score if my_row is not None else 0
+        # 本群榜要显示「本群累计」，不是跨群共用的余额
+        my_value = await FunPoint.group_score_of(user_id, bot_id, group_id)
     else:
         my_rank = await FunPoint.rank_global_of(user_id, bot_id)
         my_value = await FunPoint.total_of(user_id, bot_id)
