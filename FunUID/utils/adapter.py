@@ -17,6 +17,12 @@ from gsuid_core.models import Message
 # 支持 markdown / 键盘按钮的适配器
 RICH_BOT_IDS: tuple[str, ...] = ("qqgroup", "qqguild", "qqchannel", "qqbot")
 
+# 纯按钮玩法：在无按钮适配器上直接不给玩，免得进去就卡死
+BUTTON_ONLY_TIP = (
+    "⚠️ 这个玩法要靠点按钮进行，当前适配器（OneBot 等）没有按钮引导，"
+    "请到 QQ 群里玩。"
+)
+
 _CURRENT_BOT_ID: ContextVar[str] = ContextVar("funuid_bot_id", default="")
 
 
@@ -168,6 +174,7 @@ def degrade(messages: object) -> object:
 
 
 __all__ = [
+    "BUTTON_ONLY_TIP",
     "RICH_BOT_IDS",
     "current_bot_id",
     "degrade",

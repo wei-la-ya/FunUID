@@ -14,6 +14,7 @@ from gsuid_core.models import Event
 
 from ..utils.shore import click, rank, start, stats
 from ..utils.msg import _image_msg, btn, no_btn_segments, panel
+from ..utils.adapter import BUTTON_ONLY_TIP, is_rich
 from ..utils.event_fields import is_private, sender_name, gid
 
 sv_shore: SV = SV("FunUID 找守岸人", pm=6, priority=5)
@@ -26,6 +27,11 @@ async def shore_start(bot: Bot, ev: Event) -> None:
     公告由 ``start()`` 自己发送（要拿消息 id 以便结算后撤回），
     所以这里不再 ``bot.send`` 它的返回值。
     """
+    # 纯按钮玩法：OneBot 等没有键盘的适配器直接不给玩
+    if not is_rich(str(ev.bot_id)):
+        await bot.send(BUTTON_ONLY_TIP)
+        return
+
     messages = await start(
         bot,
         str(ev.user_id),
