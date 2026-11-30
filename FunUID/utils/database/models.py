@@ -209,6 +209,13 @@ class FunMerit(BaseModel, table=True):
 
     @classmethod
     @with_read_session
+    async def count_rows(cls, session: AsyncSession) -> int:
+        """功德账本行数（每群每人一行），状态卡用。"""
+        stmt = select(func.count()).select_from(cls)
+        return int((await session.execute(stmt)).scalar() or 0)
+
+    @classmethod
+    @with_read_session
     async def rank_of(
         cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
     ) -> int:
@@ -272,6 +279,20 @@ class FunFishRecord(BaseModel, table=True):
     fish_id: str = Field(default="", title="鱼种 ID")
     count: int = Field(default=0, title="钓到次数")
     sold: int = Field(default=0, title="已出售数量")
+
+    @classmethod
+    @with_read_session
+    async def count_rows(cls, session: AsyncSession) -> int:
+        """图鉴收录行数（每人每鱼种一行），状态卡用。"""
+        stmt = select(func.count()).select_from(cls)
+        return int((await session.execute(stmt)).scalar() or 0)
+
+    @classmethod
+    @with_read_session
+    async def total_catches(cls, session: AsyncSession) -> int:
+        """累计钓获次数（count 求和）。"""
+        stmt = select(func.coalesce(func.sum(cls.count), 0))
+        return int((await session.execute(stmt)).scalar() or 0)
 
     @classmethod
     @with_read_session

@@ -12,15 +12,18 @@ from ..utils.resource.RESOURCE_PATH import ICON_PATH
 
 
 async def get_merit_users() -> int:
-    """有功德记录的用户数。"""
-    rows = await FunMerit.select_rows()
-    return len(rows) if rows else 0
+    """功德账本行数（每群每人一行）。"""
+    return await FunMerit.count_rows()
 
 
 async def get_fish_records() -> int:
-    """图鉴总条目数。"""
-    rows = await FunFishRecord.select_rows()
-    return len(rows) if rows else 0
+    """图鉴收录行数（每人每鱼种一行）。"""
+    return await FunFishRecord.count_rows()
+
+
+async def get_total_catches() -> int:
+    """累计钓获次数。"""
+    return await FunFishRecord.total_catches()
 
 
 def register() -> None:
@@ -29,8 +32,9 @@ def register() -> None:
         icon,
         "FunUID",
         {
-            "功德用户": get_merit_users,
-            "图鉴条目": get_fish_records,
+            "功德账本": get_merit_users,
+            "图鉴收录": get_fish_records,
+            "累计钓获": get_total_catches,
         },
     )
 
