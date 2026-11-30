@@ -102,11 +102,27 @@ class RankDelivery:
     messages: List[Message]
 
 
-def my_rank_line(rank: int, value: int, unit: str = "分") -> str:
-    """图下面那句：``你的排名：第12345名  ·  1277分``。"""
+def my_rank_line(
+    rank: int,
+    value: int,
+    unit: str = "分",
+    *,
+    with_di: bool = True,
+    comma: bool = True,
+) -> str:
+    """图下面那句。
+
+    - 积分榜：``你的排名：第12345名  ·  1,277分``
+    - 功德榜：``你的排名: 123497名 · 1216437功德``（``with_di=False`` / ``comma=False``）
+    """
+    shown = f"{value:,}" if comma else str(value)
     if rank <= 0:
-        return f"> 你的排名：未上榜  ·  {value:,}{unit}"
-    return f"> 你的排名：第{rank}名  ·  {value:,}{unit}"
+        if with_di:
+            return f"> 你的排名：未上榜  ·  {shown}{unit}"
+        return f"> 你的排名: 未上榜 · {shown}{unit}"
+    if with_di:
+        return f"> 你的排名：第{rank}名  ·  {shown}{unit}"
+    return f"> 你的排名: {rank}名 · {shown}{unit}"
 
 
 # ---------------- 头像 ----------------
@@ -372,10 +388,10 @@ async def send_rank(bot, delivery: RankDelivery) -> None:
     正文用 ``text`` 段：``markdown`` 段和图片段混在一起时会被桥接端吞掉（小猪踩过），
     图片放最前面，文字跟在图下面。
     """
-    messages: List[Message] = []
-    if delivery.image is not None:
-        encoded = base64.b64encode(delivery.image).decode()
-        messages.append(Message(type="image", data=f"base64://{encoded}"))
-    messages.extend(delivery.messages)
+    # 必须走 with_image：markdown 段和图片段混发时会被桥接端吞掉，
+    # 只剩图片，「你的排名」那句就没了。
+    from .msg import with_image
+
+    messages = with_image(delivery.image, delivery.messages)
     if messages:
         await bot.send(messages)
