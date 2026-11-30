@@ -35,7 +35,7 @@ sv_superpower_review: SV = SV("FunUID 超能力审核", pm=0, priority=5)
 def _question_buttons() -> List[List[Button]]:
     """题目下方的按钮，版式对齐截图：按下 / 评论 / 不按，再一行查看评论。"""
     return [
-        [btn("✅ 按下", "按下"), btn("📝 评论", "评论"), btn("❌ 不按", "不按")],
+        [btn("✅ 按下", "按下"), btn("📝 评论", "评论 ", action=2, enter=False), btn("❌ 不按", "不按")],
         [btn("📖 查看评论", "查看评论")],
     ]
 
@@ -188,7 +188,7 @@ async def superpower_view(bot: Bot, ev: Event) -> None:
 
     approved = await sp.list_approved(bot_id)
     if not approved:
-        await bot.send(panel(sp.NO_COMMENT, [[btn("今日超能力", "今日超能力"), btn("评论", "评论")]]))
+        await bot.send(panel(sp.NO_COMMENT, [[btn("今日超能力", "今日超能力"), btn("📝 评论", "评论 ", action=2, enter=False)]]))
         return
 
     # 有评论但没出图（例如渲染异常）时给文本版
