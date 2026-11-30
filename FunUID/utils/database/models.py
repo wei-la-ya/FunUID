@@ -16,7 +16,7 @@ import contextlib
 from typing import Dict, List, Tuple, Optional
 
 from sqlmodel import Field, SQLModel, col
-from sqlalchemy import asc, desc, func, text, select
+from sqlalchemy import asc, desc, func, text, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gsuid_core.logger import logger
@@ -783,8 +783,13 @@ class FunSuperpower(BaseModel, table=True):
     async def put_day(
         cls, session: AsyncSession, bot_id: str, day: str, will: str, but: str
     ) -> "FunSuperpower":
-        """写入/覆盖某天的题（对应原版 ``db.set(today, data)``）。"""
-        row = await cls.get_day(bot_id, day)
+        """写入/覆盖某天的题（对应原版 ``db.set(today, data)``）。
+
+        **必须用当前写会话查询**：``get_day`` 走的是只读会话，拿到的对象
+        不属于本事务，改它不会落库。
+        """
+        stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
+        row = (await session.execute(stmt)).scalar_one_or_none()
         if row is None:
             row = cls(bot_id=bot_id, user_id="global", day=day, will=will, but=but)
             session.add(row)
@@ -890,6 +895,21 @@ class FunSuperpowerComment(BaseModel, table=True):
         return list(result.scalars().all())
 
     @classmethod
+    async def _by_status(
+        cls, session: AsyncSession, bot_id: str, day: str, status: str
+    ) -> List["FunSuperpowerComment"]:
+        """在**调用方给的会话**里按状态查（写方法用它）。"""
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.day == day)
+            .where(cls.status == status)
+            .order_by(asc(col(cls.seq)))
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    @classmethod
     @with_read_session
     async def list_by_status(
         cls, session: AsyncSession, bot_id: str, day: str, status: str
@@ -918,7 +938,10 @@ class FunSuperpowerComment(BaseModel, table=True):
         now_ts: int,
     ) -> "FunSuperpowerComment":
         """新增评论，``seq`` 取当天最大值 + 1（对应原版 ``review.length + 1``）。"""
-        existing = await cls.list_all(bot_id, day)
+        existing_stmt = (
+            select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
+        )
+        existing = list((await session.execute(existing_stmt)).scalars().all())
         next_seq = max((row.seq for row in existing), default=0) + 1
 
         row = cls(
@@ -935,10 +958,10 @@ class FunSuperpowerComment(BaseModel, table=True):
         return row
 
     @classmethod
-    @with_read_session
-    async def get_by_seq(
+    async def _by_seq(
         cls, session: AsyncSession, bot_id: str, day: str, seq: int
     ) -> Optional["FunSuperpowerComment"]:
+        """在**调用方给的会话**里按 seq 查（写方法必须用它，不能用只读会话）。"""
         stmt = (
             select(cls)
             .where(cls.bot_id == bot_id)
@@ -947,6 +970,13 @@ class FunSuperpowerComment(BaseModel, table=True):
         )
         result = await session.execute(stmt)
         return result.scalar_one_or_none()
+
+    @classmethod
+    @with_read_session
+    async def get_by_seq(
+        cls, session: AsyncSession, bot_id: str, day: str, seq: int
+    ) -> Optional["FunSuperpowerComment"]:
+        return await cls._by_seq(session, bot_id, day, seq)
 
     @classmethod
     @with_session
@@ -959,25 +989,39 @@ class FunSuperpowerComment(BaseModel, table=True):
         - 已审核且目标状态不同 → **原样返回**（调用方据此提示「已审核」）
         - 否则写入并返回
         """
-        row = await cls.get_by_seq(bot_id, day, seq)
+        row = await cls._by_seq(session, bot_id, day, seq)
         if row is None:
             return None
         if row.status != "pending" and row.status != status:
             return row
-        row.status = status
-        return row
+
+        # 直接用 UPDATE：不依赖对象是否挂在当前会话上，写完再回读一遍校验
+        await session.execute(
+            update(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.day == day)
+            .where(cls.seq == seq)
+            .values(status=status)
+        )
+        await session.flush()
+        return await cls._by_seq(session, bot_id, day, seq)
 
     @classmethod
     @with_session
     async def pass_all(cls, session: AsyncSession, bot_id: str, day: str) -> int:
         """一键通过当天所有待审，返回处理条数（对应原版 ``passAll``）。"""
-        rows = await cls.list_all(bot_id, day)
-        count = 0
-        for row in rows:
-            if row.status == "pending":
-                row.status = "approved"
-                count += 1
-        return count
+        pending = await cls._by_status(session, bot_id, day, "pending")
+        if not pending:
+            return 0
+        await session.execute(
+            update(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.day == day)
+            .where(cls.status == "pending")
+            .values(status="approved")
+        )
+        await session.flush()
+        return len(pending)
 
     @classmethod
     @with_session
@@ -988,7 +1032,7 @@ class FunSuperpowerComment(BaseModel, table=True):
 
         对应原版 ``addLike``：**同一人重复点同一项返回 False**（不取消）。
         """
-        row = await cls.get_by_seq(bot_id, day, seq)
+        row = await cls._by_seq(session, bot_id, day, seq)
         if row is None:
             return False, None
 
