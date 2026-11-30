@@ -1,13 +1,11 @@
-"""适配器过滤：``only_qqbot`` 的真实实现。
+"""运行时适配器适配：一条代码，QQ Bot 发按钮，OneBot 等发纯文本。
 
-面板/按钮走的是 QQ 官方机器人的 markdown + keyboard 能力，别的适配器收到
-会是一堆裸 JSON 或根本不渲染。所以给所有命令挂一层入口守卫：
+这里做两件事，都是「一次安装、全局生效」，命令层不用改：
 
-- ``only_qqbot = True``（默认）→ 只放行 QQBot 系适配器（``qqgroup`` / ``qqguild`` …）
-- ``only_qqbot = False`` → 不拦截，交给各适配器自行降级
+1. 在 ``SV.on_*`` 注册层包一层，触发时把 ``ev.bot_id`` 记进 contextvar；
+2. 包一层 ``Bot.send``，当前适配器不支持 markdown/按钮时自动降级成纯文本。
 
-守卫是在 ``SV.on_*`` 的注册层注入的（见 ``install``），所以每个命令都不用
-自己写判断，也不会漏掉新加的命令。
+这样同一套玩法：QQ 群触发就正常发按钮，OneBot 触发就走文本 + 命令提示。
 """
 
 import functools
@@ -15,8 +13,7 @@ from typing import Any, Callable, List
 
 from gsuid_core.logger import logger
 
-# QQ 官方机器人适配器的 bot_id
-QQ_BOT_IDS: tuple[str, ...] = ("qqgroup", "qqguild", "qqchannel", "qqbot")
+from .adapter import degrade, is_rich, set_current_bot_id
 
 _HOOK_NAMES = (
     "on_fullmatch",
@@ -29,31 +26,15 @@ _HOOK_NAMES = (
     "on_file",
 )
 
-_PATCH_MARK = "_funuid_guard_installed"
-
-
-def allow_bot(ev: Any) -> bool:
-    """当前事件是否允许被本插件处理。"""
-    from ..funuid_config import cfg_bool
-
-    if not cfg_bool("only_qqbot"):
-        return True
-
-    bot_id = str(getattr(ev, "bot_id", "") or "")
-    if bot_id in QQ_BOT_IDS:
-        return True
-
-    logger.debug(f"[FunUID] 跳过非 QQBot 适配器：{bot_id}")
-    return False
+_PATCH_MARK = "_funuid_adapter_installed"
 
 
 def _is_our_func(func: Callable[..., Any]) -> bool:
-    module = getattr(func, "__module__", "")
-    return "FunUID" in module
+    return "FunUID" in getattr(func, "__module__", "")
 
 
-def _guard(func: Callable[..., Any]) -> Callable[..., Any]:
-    if getattr(func, "_funuid_guarded", False):
+def _remember_adapter(func: Callable[..., Any]) -> Callable[..., Any]:
+    if getattr(func, "_funuid_adapter_wrapped", False):
         return func
 
     @functools.wraps(func)
@@ -64,44 +45,62 @@ def _guard(func: Callable[..., Any]) -> Callable[..., Any]:
                 if hasattr(item, "bot_id") and hasattr(item, "user_id"):
                     ev = item
                     break
-        if ev is not None and not allow_bot(ev):
-            return None
+        if ev is not None:
+            set_current_bot_id(str(getattr(ev, "bot_id", "") or ""))
         return await func(*args, **kwargs)
 
-    wrapper._funuid_guarded = True  # type: ignore[attr-defined]
+    wrapper._funuid_adapter_wrapped = True  # type: ignore[attr-defined]
     return wrapper
 
 
-def install() -> None:
-    """给 ``SV.on_*`` 套一层装饰器，自动给本插件注册的命令加守卫。"""
-    from gsuid_core.sv import SV
+def _patch_send() -> None:
+    from gsuid_core.bot import Bot
 
-    if getattr(SV, _PATCH_MARK, False):
+    if getattr(Bot, _PATCH_MARK, False):
         return
 
-    for name in _HOOK_NAMES:
-        original = getattr(SV, name, None)
-        if original is None:
-            continue
+    original = Bot.send
 
-        def make(orig: Callable[..., Any]) -> Callable[..., Any]:
-            @functools.wraps(orig)
-            def patched(self: Any, *args: Any, **kwargs: Any) -> Any:
-                decorator = orig(self, *args, **kwargs)
+    @functools.wraps(original)
+    async def send(self: Any, message: Any, *args: Any, **kwargs: Any) -> Any:
+        if not is_rich():
+            message = degrade(message)
+        return await original(self, message, *args, **kwargs)
 
-                def outer(func: Callable[..., Any]) -> Callable[..., Any]:
-                    if _is_our_func(func):
-                        func = _guard(func)
-                    return decorator(func)
-
-                return outer
-
-            return patched
-
-        setattr(SV, name, make(original))
-
-    setattr(SV, _PATCH_MARK, True)
-    logger.debug("[FunUID] 已安装适配器入口守卫")
+    setattr(Bot, "send", send)
+    setattr(Bot, _PATCH_MARK, True)
+    logger.debug("[FunUID] 已安装 Bot.send 适配器降级")
 
 
-__all__: List[str] = ["QQ_BOT_IDS", "allow_bot", "install"]
+def install() -> None:
+    """给 SV.on_* 与 Bot.send 各套一层，全插件自动生效。"""
+    from gsuid_core.sv import SV
+
+    if not getattr(SV, _PATCH_MARK, False):
+        for name in _HOOK_NAMES:
+            original = getattr(SV, name, None)
+            if original is None:
+                continue
+
+            def make(orig: Callable[..., Any]) -> Callable[..., Any]:
+                @functools.wraps(orig)
+                def patched(self: Any, *args: Any, **kwargs: Any) -> Any:
+                    decorator = orig(self, *args, **kwargs)
+
+                    def outer(func: Callable[..., Any]) -> Callable[..., Any]:
+                        if _is_our_func(func):
+                            func = _remember_adapter(func)
+                        return decorator(func)
+
+                    return outer
+
+                return patched
+
+            setattr(SV, name, make(original))
+
+        setattr(SV, _PATCH_MARK, True)
+
+    _patch_send()
+
+
+__all__: List[str] = ["install"]
