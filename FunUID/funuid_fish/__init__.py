@@ -18,7 +18,7 @@ from ..utils.fish import (
     keybox_panel,
     switch_water,
 )
-from ..utils.event_fields import sender_name
+from ..utils.event_fields import sender_name, gid
 from ..utils.data import tier_of
 from ..utils.database.models import FunFishStat, FunItem
 
@@ -62,7 +62,7 @@ async def fish_home(bot: Bot, ev: Event) -> None:
     用 on_fullmatch 而非 on_command：on_command 是 ``msg.startswith(head)``，
     ``#钓鱼`` 会把 ``钓鱼首页``（串联主页）也吃掉。
     """
-    await bot.send(await fish_panel(str(ev.user_id), str(ev.bot_id), str(ev.group_id)))
+    await bot.send(await fish_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
 
 
 @sv_fish.on_command(("抛竿", "钓一竿", "再抛一竿"))
@@ -70,7 +70,7 @@ async def fish_cast(bot: Bot, ev: Event) -> None:
     """抛一竿，并顺带判一次钥匙碎片。"""
     user_id = str(ev.user_id)
     bot_id = str(ev.bot_id)
-    group_id = str(ev.group_id)
+    group_id = gid(ev)
 
     # sender_name 可能返回空串（私聊 / 适配器没给昵称），属正常情况
     result = await do_cast(user_id, bot_id, group_id, sender_name(ev))
@@ -83,11 +83,11 @@ async def fish_water(bot: Bot, ev: Event) -> None:
     """不带参数看钓点列表，带参数直接切换。"""
     arg = ev.text.strip()
     if not arg:
-        await bot.send(await water_list(str(ev.user_id), str(ev.bot_id), str(ev.group_id)))
+        await bot.send(await water_list(str(ev.user_id), str(ev.bot_id), gid(ev)))
         return
 
     water_key = WATER_ALIAS.get(arg, "")
-    await bot.send(await switch_water(str(ev.user_id), str(ev.bot_id), str(ev.group_id), water_key))
+    await bot.send(await switch_water(str(ev.user_id), str(ev.bot_id), gid(ev), water_key))
 
 
 @sv_fish_water.on_command(("切池塘", "切河湾", "切月牙湖", "切外海", "切温泉", "切雾泽", "切深渊"))
@@ -95,7 +95,7 @@ async def fish_switch(bot: Bot, ev: Event) -> None:
     """按钮直达：切池塘 / 切河湾 / 切月牙湖 / 切外海 / 切温泉 / 切雾泽 / 切深渊。"""
     name = ev.command.replace("切", "")
     water_key = WATER_ALIAS.get(name, "pond")
-    await bot.send(await switch_water(str(ev.user_id), str(ev.bot_id), str(ev.group_id), water_key))
+    await bot.send(await switch_water(str(ev.user_id), str(ev.bot_id), gid(ev), water_key))
 
 
 @sv_fish_dex.on_command("图鉴")
@@ -103,24 +103,24 @@ async def fish_dex(bot: Bot, ev: Event) -> None:
     """不带参数看图鉴总览，带参数看单水域。"""
     arg = ev.text.strip()
     if not arg:
-        await bot.send(await dex_overview(str(ev.user_id), str(ev.bot_id), str(ev.group_id)))
+        await bot.send(await dex_overview(str(ev.user_id), str(ev.bot_id), gid(ev)))
         return
 
     water_key = WATER_ALIAS.get(arg, "")
-    await bot.send(await dex_of_water(str(ev.user_id), str(ev.bot_id), str(ev.group_id), water_key))
+    await bot.send(await dex_of_water(str(ev.user_id), str(ev.bot_id), gid(ev), water_key))
 
 
 @sv_fish_key.on_command(("钥匙", "宝箱"))
 async def fish_key(bot: Bot, ev: Event) -> None:
     """碎片与钥匙。"""
-    await bot.send(await keybox_panel(str(ev.user_id), str(ev.bot_id), str(ev.group_id)))
+    await bot.send(await keybox_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
 
 
 @sv_fish.on_fullmatch(("仓库", "我的仓库", "背包"), block=True)
 async def fish_warehouse(bot: Bot, ev: Event) -> None:
     """我的仓库：钓到的东西都能卖。"""
     await bot.send(
-        await warehouse_panel(str(ev.user_id), str(ev.bot_id), str(ev.group_id))
+        await warehouse_panel(str(ev.user_id), str(ev.bot_id), gid(ev))
     )
 
 
@@ -133,7 +133,7 @@ async def fish_sell(bot: Bot, ev: Event) -> None:
     keyword = "".join(ch for ch in raw if not ch.isdigit()).strip()
     await bot.send(
         await sell_items(
-            str(ev.user_id), str(ev.bot_id), str(ev.group_id), keyword, amount
+            str(ev.user_id), str(ev.bot_id), gid(ev), keyword, amount
         )
     )
 
@@ -143,7 +143,7 @@ async def fish_use_ticket(bot: Bot, ev: Event) -> None:
     """手动用一张稀有抛竿券抛一竿（关掉自动用券时用）。"""
     user_id = str(ev.user_id)
     bot_id = str(ev.bot_id)
-    group_id = str(ev.group_id)
+    group_id = gid(ev)
     inventory = await FunItem.list_of(user_id, bot_id, group_id)
     if not any(key.startswith("ticket_") for key in inventory):
         await bot.send(tip("你还没有稀有抛竿券，开宝箱能拿到。", [[btn("看钥匙", "钥匙"), btn("回首页", "首页")]]))
@@ -164,7 +164,7 @@ async def fish_open_box(bot: Bot, ev: Event) -> None:
             break
     await bot.send(
         await open_box(
-            str(ev.user_id), str(ev.bot_id), str(ev.group_id), sender_name(ev), tier
+            str(ev.user_id), str(ev.bot_id), gid(ev), sender_name(ev), tier
         )
     )
 
@@ -182,7 +182,7 @@ async def fish_craft_key(bot: Bot, ev: Event) -> None:
     times = int(digits) if digits else 1
     await bot.send(
         await craft_key(
-            str(ev.user_id), str(ev.bot_id), str(ev.group_id), tier, times
+            str(ev.user_id), str(ev.bot_id), gid(ev), tier, times
         )
     )
 
@@ -207,7 +207,7 @@ async def fish_buy_bait(bot: Bot, ev: Event) -> None:
     count, currency, _tier = _parse_purchase(ev)
     await bot.send(
         await buy_bait(
-            str(ev.user_id), str(ev.bot_id), str(ev.group_id), count, currency
+            str(ev.user_id), str(ev.bot_id), gid(ev), count, currency
         )
     )
 
@@ -218,6 +218,6 @@ async def fish_buy_key(bot: Bot, ev: Event) -> None:
     count, currency, tier = _parse_purchase(ev)
     await bot.send(
         await buy_key(
-            str(ev.user_id), str(ev.bot_id), str(ev.group_id), count, currency, tier
+            str(ev.user_id), str(ev.bot_id), gid(ev), count, currency, tier
         )
     )

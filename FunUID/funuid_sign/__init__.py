@@ -10,7 +10,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
 from ..utils.signin import sign_in
-from ..utils.event_fields import sender_name
+from ..utils.event_fields import sender_name, gid
 
 sv_sign: SV = SV("FunUID 签到", pm=6, priority=5)
 
@@ -22,7 +22,7 @@ async def funuid_sign(bot: Bot, ev: Event) -> None:
         await sign_in(
             str(ev.user_id),
             str(ev.bot_id),
-            str(ev.group_id),
+            gid(ev),
             sender_name(ev),
         )
     )

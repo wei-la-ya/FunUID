@@ -14,7 +14,7 @@ from gsuid_core.models import Event
 
 from ..utils.shore import click, rank, start, stats
 from ..utils.msg import _image_msg, btn, no_btn_segments, panel
-from ..utils.event_fields import is_private, sender_name
+from ..utils.event_fields import is_private, sender_name, gid
 
 sv_shore: SV = SV("FunUID 找守岸人", pm=6, priority=5)
 
@@ -31,7 +31,7 @@ async def shore_start(bot: Bot, ev: Event) -> None:
         str(ev.user_id),
         sender_name(ev),
         str(ev.bot_id),
-        str(ev.group_id),
+        gid(ev),
         group_chat=not is_private(ev),
     )
     # 冷却中 / 未开启这类提示由 start() 返回，必须发出去，不能静默

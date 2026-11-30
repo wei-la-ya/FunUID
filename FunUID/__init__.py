@@ -27,4 +27,10 @@ Plugins(
     alias=["funuid"],
 )
 
+# 配置项 only_qqbot 的真实落点：给 SV.on_* 注入入口守卫，
+# 非 QQBot 适配器的事件直接不进入本插件的命令。
+from .utils.botfilter import install as _install_bot_guard  # noqa: E402
+
+_install_bot_guard()
+
 __all__ = ["FunUID_version"]

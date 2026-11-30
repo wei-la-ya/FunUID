@@ -15,7 +15,7 @@ from ..utils.woodfish import (
     rank_global_view,
     woodfish_panel,
 )
-from ..utils.event_fields import group_name, sender_name
+from ..utils.event_fields import group_name, sender_name, gid
 
 sv_woodfish: SV = SV("FunUID 木鱼", pm=6, priority=5)
 sv_woodfish_rank: SV = SV("FunUID 功德榜", pm=6, priority=5)
@@ -67,7 +67,7 @@ async def woodfish_main(bot: Bot, ev: Event) -> None:
 
     必须 on_fullmatch：``#功德`` 若用 on_command，会吃掉 ``#功德榜``。
     """
-    await bot.send(await woodfish_panel(str(ev.user_id), str(ev.bot_id), str(ev.group_id)))
+    await bot.send(await woodfish_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
 
 
 @sv_woodfish.on_fullmatch(("敲", "敲一下"))
@@ -75,7 +75,7 @@ async def woodfish_knock(bot: Bot, ev: Event) -> None:
     """敲一下 +1，并顺带判一次钥匙碎片。"""
     user_id = str(ev.user_id)
     bot_id = str(ev.bot_id)
-    group_id = str(ev.group_id)
+    group_id = gid(ev)
 
     if not cfg_bool("woodfish_enable"):
         await bot.send(tip("木鱼功能未开启。", [[btn("回首页", "首页")]]))
@@ -126,12 +126,12 @@ async def woodfish_combo(bot: Bot, ev: Event) -> None:
     result = await knock(
         user_id,
         str(ev.bot_id),
-        str(ev.group_id),
+        gid(ev),
         cfg_int("woodfish_combo"),
         sender_name(ev),
     )
     frag_tip = await maybe_drop_fragment(
-        user_id, str(ev.bot_id), str(ev.group_id)
+        user_id, str(ev.bot_id), gid(ev)
     ) if result.succeeded else ""
     await bot.send(append_text(result.messages, frag_tip))
 
@@ -152,7 +152,7 @@ async def woodfish_incense(bot: Bot, ev: Event) -> None:
     _mark(f"{user_id}:incense")
 
     await bot.send(
-        await incense(str(ev.user_id), str(ev.bot_id), str(ev.group_id), sender_name(ev))
+        await incense(str(ev.user_id), str(ev.bot_id), gid(ev), sender_name(ev))
     )
 
 
@@ -162,7 +162,7 @@ async def woodfish_rank(bot: Bot, ev: Event) -> None:
     delivery = await rank_view(
         str(ev.user_id),
         str(ev.bot_id),
-        str(ev.group_id),
+        gid(ev),
         group_label=group_name(ev),
     )
     await send_rank(bot, delivery)

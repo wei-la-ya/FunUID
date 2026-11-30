@@ -29,7 +29,7 @@ from ..utils.xieyin import (
     new_question,
     end_challenge,
 )
-from ..utils.event_fields import is_private, sender_name
+from ..utils.event_fields import is_private, sender_name, gid
 from ..utils.msg import _image_msg, btn, no_btn_segments, panel, text_msg, with_image
 from ..utils.rank_card import send_rank
 
@@ -51,7 +51,7 @@ async def _send_all(bot: Bot, deliveries: list[Delivery]) -> None:
 async def xieyin_new(bot: Bot, ev: Event) -> None:
     """出一题：图片是单独一条消息，正文再跟一条（官方 Markdown 只认外链图）。"""
     delivery = await new_question(
-        bot, str(ev.bot_id), str(ev.group_id), starter_id=str(ev.user_id)
+        bot, str(ev.bot_id), gid(ev), starter_id=str(ev.user_id)
     )
     if delivery.image is not None:
         await bot.send([_image_msg(delivery.image), *no_btn_segments()])
@@ -69,7 +69,7 @@ async def xieyin_rob(bot: Bot, ev: Event) -> None:
             str(ev.user_id),
             sender_name(ev),
             str(ev.bot_id),
-            str(ev.group_id),
+            gid(ev),
             text,
         ),
     )
@@ -88,7 +88,7 @@ async def xieyin_guess(bot: Bot, ev: Event) -> None:
             str(ev.user_id),
             sender_name(ev),
             str(ev.bot_id),
-            str(ev.group_id),
+            gid(ev),
             text,
         ),
     )
@@ -97,7 +97,7 @@ async def xieyin_guess(bot: Bot, ev: Event) -> None:
 @sv_xieyin.on_fullmatch(("查看答案", "#查看答案", "谐音梗答案"), block=True)
 async def xieyin_answer(bot: Bot, ev: Event) -> None:
     """公布答案并自动开下一题。"""
-    await _send_all(bot, await reveal(bot, str(ev.bot_id), str(ev.group_id)))
+    await _send_all(bot, await reveal(bot, str(ev.bot_id), gid(ev)))
 
 
 @sv_xieyin.on_fullmatch(("谐音梗排行榜", "谐音梗排行", "谐音梗榜"), block=True)
@@ -123,7 +123,7 @@ async def xieyin_rank_group(bot: Bot, ev: Event) -> None:
     await send_rank(
         bot,
         await rank_view(
-            str(ev.bot_id), str(ev.user_id), str(ev.group_id), sender_name(ev)
+            str(ev.bot_id), str(ev.user_id), gid(ev), sender_name(ev)
         ),
     )
 
@@ -167,7 +167,7 @@ async def xieyin_end(bot: Bot, ev: Event) -> None:
     await bot.send(
         await end_challenge(
             str(ev.bot_id),
-            str(ev.group_id),
+            gid(ev),
             str(ev.user_id),
             group_chat=not is_private(ev),
         )
