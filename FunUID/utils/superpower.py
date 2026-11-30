@@ -29,7 +29,7 @@ import re
 import json
 import time
 import random
-from typing import List, Tuple, Optional, TypedDict
+from typing import Dict, List, Tuple, Optional, TypedDict
 from datetime import datetime, timezone, timedelta
 
 from PIL import Image, ImageDraw, ImageFont
@@ -44,9 +44,11 @@ from ..utils.database.models import (
     FunSuperpower,
     FunSuperpowerVote,
     FunSuperpowerComment,
+    FunUserProfile,
     like_count,
     dislike_count,
 )
+from ..utils.event_fields import short_uid
 from ..utils.resource.RESOURCE_PATH import SEED_PATH, SUPERPOWER_PATH
 
 # +8 时区，与原版 getTime() 完全一致
@@ -429,10 +431,18 @@ def fallback_text(rows: List[FunSuperpowerComment]) -> str:
 # ---------------- 评论出图（对应 getReviewImg） ----------------
 
 CARD_W = 620
-CARD_H = 132
-PAD = 16
-AVATAR_SIZE = 68
-LINE_H = 34
+CARD_H = 104          # 每条评论压矮一点
+PAD = 14
+AVATAR_SIZE = 52
+LINE_H = 30
+# 与积分排行一致的米色系
+BG_TOP = (251, 248, 241)
+BG_BOTTOM = (239, 230, 213)
+CARD_FILL = (255, 253, 248)
+INK = (38, 40, 44)
+MUTED = (128, 122, 110)
+ACCENT = (32, 48, 58)
+VOTE_LABEL = {"press": "按下", "notPress": "不按"}
 
 
 async def get_review_img(bot_id: str) -> Optional[bytes]:
@@ -445,7 +455,31 @@ async def get_review_img(bot_id: str) -> Optional[bytes]:
     approved = await list_approved(bot_id)
     if not approved:
         return None
-    return await draw_review_cards(approved)
+
+    day = day_key(0)
+    choices = await FunSuperpowerVote.choices_of(bot_id, day)
+    names = await FunUserProfile.names_of(
+        bot_id, [row.user_id for row in approved if row.user_id]
+    )
+    return await draw_review_cards(approved, names, choices)
+
+
+NAME_MAX_W = 150
+
+
+def _clip_text(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font: ImageFont.FreeTypeFont,
+    max_width: int,
+) -> str:
+    """按像素宽度截断，超出补省略号。"""
+    if draw.textlength(text, font=font) <= max_width:
+        return text
+    out = text
+    while out and draw.textlength(out + "…", font=font) > max_width:
+        out = out[:-1]
+    return (out + "…") if out else "…"
 
 
 def _fit_lines(
@@ -478,33 +512,67 @@ def _fit_lines(
     return kept
 
 
-async def draw_review_cards(rows: List[FunSuperpowerComment]) -> bytes:
-    """PIL 画评论卡片列表。"""
+async def draw_review_cards(
+    rows: List[FunSuperpowerComment],
+    names: Optional[Dict[str, str]] = None,
+    choices: Optional[Dict[str, str]] = None,
+) -> bytes:
+    """PIL 画评论卡片列表（米色底，与积分排行同一套配色）。"""
+    names = names or {}
+    choices = choices or {}
+
     total_h = PAD * 2 + CARD_H * len(rows) + PAD * (len(rows) - 1)
-    img = Image.new("RGB", (CARD_W + PAD * 2, total_h), (245, 246, 248))
+    img = Image.new("RGB", (CARD_W + PAD * 2, total_h), BG_TOP)
     draw = ImageDraw.Draw(img)
 
-    meta_font = core_font(22)
-    body_font = core_font(26)
+    # 米色渐变背景
+    for y in range(total_h):
+        step = y / max(1, total_h - 1)
+        color = tuple(
+            int(BG_TOP[i] + (BG_BOTTOM[i] - BG_TOP[i]) * step) for i in range(3)
+        )
+        draw.line([(0, y), (img.width, y)], fill=color)
+
+    meta_font = core_font(20)
+    name_font = core_font(22)
+    body_font = core_font(24)
 
     for index, row in enumerate(rows):
         top = PAD + index * (CARD_H + PAD)
 
         draw.rounded_rectangle(
-            (PAD, top, PAD + CARD_W, top + CARD_H), radius=14, fill=(255, 255, 255)
+            (PAD, top, PAD + CARD_W, top + CARD_H),
+            radius=12,
+            fill=CARD_FILL,
+            outline=(226, 216, 198),
         )
 
-        header = f"#{row.seq}    TA的选择为: 查看"
-        draw.text((PAD + 18, top + 14), header, font=meta_font, fill=(120, 124, 132))
+        # 第一行：#编号　昵称　TA的选择为: 按下 / 不按　赞 踩
+        head_y = top + 10
+        draw.text(
+            (PAD + 14, head_y), f"#{row.seq}", font=meta_font, fill=MUTED
+        )
+        name = names.get(row.user_id) or "匿名"
+        # 昵称占固定列宽（超长截断），保证「选择」和「赞踩」不会挤在一起
+        name = _clip_text(draw, name, name_font, NAME_MAX_W)
+        draw.text((PAD + 58, head_y - 1), name, font=name_font, fill=ACCENT)
 
-        # 用文字而不是 👍👎：core_font 用的 MiSans 没有彩色 emoji 字形，
-        # 画 emoji 会变成豆腐块。原版是内联 SVG 图标 + 数字，这里用等义文字。
+        choice = choices.get(row.user_id, "")
+        label = VOTE_LABEL.get(choice, "未选择")
+        draw.text(
+            (PAD + 222, head_y),
+            f"TA的选择为: {label}",
+            font=meta_font,
+            fill=MUTED,
+        )
+
         likes = f"赞 {like_count(row)}   踩 {dislike_count(row)}"
         draw.text(
-            (PAD + CARD_W - 168, top + 14), likes, font=meta_font, fill=(86, 132, 214)
+            (PAD + CARD_W - 132, head_y), likes, font=meta_font, fill=ACCENT
         )
 
-        ax, ay = PAD + 18, top + 48
+        # 头像 + 正文
+        ax, ay = PAD + 14, top + 40
         avatar_img = await get_qq_avatar(avatar_url=row.avatar) if row.avatar else None
         if avatar_img is not None:
             thumb = avatar_img.convert("RGB").resize((AVATAR_SIZE, AVATAR_SIZE))
@@ -514,14 +582,19 @@ async def draw_review_cards(rows: List[FunSuperpowerComment]) -> bytes:
             )
             img.paste(thumb, (ax, ay), mask)
         else:
-            draw.ellipse((ax, ay, ax + AVATAR_SIZE, ay + AVATAR_SIZE), fill=(214, 218, 224))
+            draw.ellipse(
+                (ax, ay, ax + AVATAR_SIZE, ay + AVATAR_SIZE), fill=(222, 214, 200)
+            )
 
-        text_x = ax + AVATAR_SIZE + 16
+        text_x = ax + AVATAR_SIZE + 14
         for offset, line in enumerate(
-            _fit_lines(draw, row.message, body_font, CARD_W - AVATAR_SIZE - 68, 2)
+            _fit_lines(draw, row.message, body_font, CARD_W - AVATAR_SIZE - 48, 2)
         ):
             draw.text(
-                (text_x, top + 56 + offset * LINE_H), line, font=body_font, fill=(38, 40, 44)
+                (text_x, top + 50 + offset * LINE_H),
+                line,
+                font=body_font,
+                fill=INK,
             )
 
     return await convert_img(img)

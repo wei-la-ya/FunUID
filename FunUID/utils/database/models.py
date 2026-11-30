@@ -851,6 +851,16 @@ class FunSuperpowerVote(BaseModel, table=True):
 
     @classmethod
     @with_read_session
+    async def choices_of(
+        cls, session: AsyncSession, bot_id: str, day: str
+    ) -> Dict[str, str]:
+        """当天所有人（含指定人）的 ``user_id -> choice`` 映射。"""
+        stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
+        result = await session.execute(stmt)
+        return {row.user_id: row.choice for row in result.scalars().all()}
+
+    @classmethod
+    @with_read_session
     async def tally(cls, session: AsyncSession, bot_id: str, day: str) -> tuple[int, int]:
         """返回 (按下数, 不按数)，等价于原版的 ``press`` / ``notPress`` 字段。"""
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
@@ -1973,6 +1983,26 @@ class FunUserProfile(BaseModel, table=True):
     nickname: str = Field(default="", title="昵称快照")
     avatar_url: str = Field(default="", title="头像 URL")
     updated_at: int = Field(default=0, title="更新时间戳")
+
+    @classmethod
+    @with_read_session
+    async def names_of(
+        cls, session: AsyncSession, bot_id: str, user_ids: List[str]
+    ) -> Dict[str, str]:
+        """批量取昵称（``user_id -> nickname``）。"""
+        if not user_ids:
+            return {}
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(col(cls.user_id).in_(list(user_ids)))
+        )
+        result = await session.execute(stmt)
+        return {
+            row.user_id: row.nickname
+            for row in result.scalars().all()
+            if row.nickname
+        }
 
     @classmethod
     @with_session
