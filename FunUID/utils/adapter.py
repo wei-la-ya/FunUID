@@ -38,6 +38,78 @@ def is_rich(bot_id: Optional[str] = None) -> bool:
     return target in RICH_BOT_IDS
 
 
+_SEP_ROW = __import__("re").compile(r"^\s*\|?\s*:?-{2,}")
+
+
+def _md_to_plain(text: str) -> str:
+    """把插件里用到的 markdown 子集拍平成纯文本。
+
+    覆盖：``## 标题``、``**加粗**``、``| 表格 |``、``***`` 分隔线、
+    ``> 引用``、``[文字](链接)``。不认识的行原样保留。
+    """
+    import re
+
+    out: List[str] = []
+    lines = text.splitlines()
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+
+        # 表格：连续的 | ... | 行
+        if line.lstrip().startswith("|"):
+            block = []
+            while index < len(lines) and lines[index].lstrip().startswith("|"):
+                block.append(lines[index])
+                index += 1
+            header: List[str] = []
+            for row in block:
+                if _SEP_ROW.match(row):
+                    continue
+                cells = [c.strip() for c in row.strip().strip("|").split("|")]
+                if not header:
+                    header = cells
+                    continue
+                two_col = len(header) == 2
+                pairs = []
+                for pos, cell in enumerate(cells):
+                    cell = re.sub(r"\*\*(.+?)\*\*", r"\1", cell)
+                    if not cell:
+                        continue
+                    key = header[pos] if pos < len(header) else ""
+                    if two_col:
+                        # 两列表就是「标签 | 值」，直接拼成 标签：值
+                        pairs.append(cell)
+                    else:
+                        pairs.append(f"{key}：{cell}" if key else cell)
+                if pairs:
+                    out.append("- " + ("：" if two_col else "　").join(pairs))
+            out.append("")
+            continue
+
+        stripped = line.strip()
+        if re.fullmatch(r"\*{3,}|-{3,}|_{3,}", stripped):
+            out.append("————————")
+        elif stripped.startswith("#"):
+            title = stripped.lstrip("#").strip()
+            out.append(f"【{title}】" if title else "")
+        elif stripped.startswith(">"):
+            quote = stripped.lstrip(">").strip()
+            if quote:
+                out.append(f"· {quote}")
+        else:
+            out.append(line)
+        index += 1
+
+    joined = "\n".join(out)
+    joined = re.sub(r"!\[(.*?)\]\((.*?)\)", r"\1 \2", joined)
+    joined = re.sub(r"\[(.*?)\]\((.*?)\)", r"\1（\2）", joined)
+    joined = re.sub(r"\*\*(.+?)\*\*", r"\1", joined)
+    joined = re.sub(r"(?<!\w)_(.+?)_(?!\w)", r"\1", joined)
+    joined = re.sub(r"`([^`]*)`", r"\1", joined)
+    joined = re.sub(r"\n{3,}", "\n\n", joined)
+    return joined.strip()
+
+
 def _buttons_to_text(rows: Sequence[Sequence[dict]]) -> str:
     """把按钮行拍平成「标签 → #命令」，让纯文本用户能照敲。"""
     hints: List[str] = []
@@ -55,7 +127,7 @@ def _buttons_to_text(rows: Sequence[Sequence[dict]]) -> str:
                 hints.append(f"{label} → {data}")
     if not hints:
         return ""
-    return "\n".join(["", "**【可用命令】**", *[f"- {item}" for item in hints]])
+    return "\n".join(["", "【可用命令】", *[f"- {item}" for item in hints]])
 
 
 def degrade(messages: object) -> object:
@@ -77,7 +149,7 @@ def degrade(messages: object) -> object:
         if item.type == "markdown":
             data = item.data
             content = data.get("content", "") if isinstance(data, dict) else str(data)
-            out.append(Message(type="text", data=str(content)))
+            out.append(Message(type="text", data=_md_to_plain(str(content))))
         elif item.type == "buttons":
             rows = item.data if isinstance(item.data, list) else []
             hint = _buttons_to_text(rows)
