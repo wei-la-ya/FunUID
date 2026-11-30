@@ -413,8 +413,9 @@ data/FunUID/
 实现见 `utils/adapter.py` + `utils/botfilter.py`：前者负责降级规则（markdown→text、
 buttons→命令提示），后者在 `SV.on_*` 与 `Bot.send` 上各包一层，命令层零改动。
 
-`#娱乐菜单` 在无按钮适配器上会输出**分段纯文本帮助**：每个命令带说明，
-主人专属命令标 〔主人〕（`utils/help_text.py`，按 help.json 生成）。
+`#娱乐菜单` 在无按钮适配器上改发 **core 帮助图**（`get_new_help`）：
+`help.json` 里 `pm: 0` 的分组（主人命令）只有主人能看到，普通用户拿到的图不含该分组。
+插件不往 core 状态卡注册任何指标。
 
 ## 适配器全局按钮
 
