@@ -182,6 +182,12 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         desc="支持 {id} {msg}（原版 review.pmTemplate）",
         data="[今日超能力][新评论待审核]\nID: {id}\n内容: {msg}\n审核: 通过审核{id} / 拒绝审核{id}",
     ),
+    "superpower_review_in_group": GsBoolConfig(
+        title="没有主人订阅时在群里发待审",
+        desc="私聊推送依赖「主人用户」订阅；没有订阅时改为在当前会话发待审通知，"
+        "按钮只允许主人点击。关掉则直接回「评论失败：未配置主人 QQ。」",
+        data=True,
+    ),
     "superpower_allow_no_master": GsBoolConfig(
         title="没有主人时仍然收下评论",
         desc="关闭则未配置主人时直接拒绝（原版 allowPendingWhenNoMaster）",
