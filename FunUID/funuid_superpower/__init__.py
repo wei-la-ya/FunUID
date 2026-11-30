@@ -18,6 +18,7 @@ from gsuid_core.config import core_config
 from gsuid_core.logger import logger
 from gsuid_core.models import Event, Message
 from gsuid_core.subscribe import gs_subscribe
+from gsuid_core.utils.database.models import Subscribe
 from gsuid_core.utils.message import send_msg_to_master
 from gsuid_core.message_models import Button
 
@@ -31,6 +32,8 @@ from ..utils.database.models import FunSuperpowerComment
 sv_superpower: SV = SV("FunUID 超能力", pm=6, priority=5)
 # 审核类命令：仅主人（pm=0）
 sv_superpower_review: SV = SV("FunUID 超能力审核", pm=0, priority=5)
+# 「#超能力联系主人」注册的推送地点（Subscribe 表里的一类任务）
+REVIEW_TARGET_TASK = "FunUID超能力审核地点"
 
 
 def _question_buttons() -> List[List[Button]]:
@@ -130,6 +133,31 @@ async def superpower_comment(bot: Bot, ev: Event) -> None:
     await bot.send(panel(sp.COMMIT_OK, [[btn("查看评论", "查看评论"), btn("今日超能力", "今日超能力")]]))
 
 
+@sv_superpower_review.on_fullmatch(("超能力联系主人", "超能力设置审核地点"), block=True)
+async def superpower_contact_master(bot: Bot, ev: Event) -> None:
+    """把当前会话设为超能力评论的待审推送地点（主人）。"""
+    if not cfg_bool("superpower_enable"):
+        return
+
+    # 只保留最新注册的这一处，避免多个群同时收到待审
+    await Subscribe.delete_row(task_name=REVIEW_TARGET_TASK)
+    await gs_subscribe.add_subscribe("session", REVIEW_TARGET_TASK, ev)
+
+    where = "本群" if str(ev.user_type) == "group" else "本会话"
+    await bot.send(
+        panel(
+            "\n".join(
+                [
+                    "## ✅ 已设置待审推送地点",
+                    "",
+                    f"> 之后 `#评论` 提交的内容会推送到{where}，带「通过 / 拒绝」按钮。",
+                ]
+            ),
+            [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")]],
+        )
+    )
+
+
 async def _notify_master(
     seq: int, message: str, bot: Optional[Bot] = None, ev: Optional[Event] = None
 ) -> bool:
@@ -151,6 +179,16 @@ async def _notify_master(
         logger.warning("[FunUID] 未配置主人，超能力评论已入待审但无人可审")
         return cfg_bool("superpower_allow_no_master")
 
+    # 1) 最先看「#超能力联系主人」注册的地点
+    targets = await gs_subscribe.get_subscribe(REVIEW_TARGET_TASK)
+    if targets:
+        target = list(targets)[-1]
+        owner = str(masters[0]) if masters else str(target.user_id)
+        logger.info(f"[FunUID] 超能力待审 #{seq} 推送到注册地点 {target.group_id or target.user_id}")
+        await target.send(panel(content, _review_rows([seq], owner)))
+        return True
+
+    # 2) 退回主人私聊
     subs = await gs_subscribe.get_subscribe("主人用户")
     if not subs:
         # 没有「主人用户」订阅时 send_msg_to_master 会静默丢弃，主人永远收不到

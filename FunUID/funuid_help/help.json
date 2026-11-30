@@ -219,6 +219,13 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
+      },
+      {
+        "name": "联系主人（设置待审推送地点）",
+        "eg": "#超能力联系主人",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
       }
     ]
   },
