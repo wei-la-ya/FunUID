@@ -255,14 +255,23 @@ class FunMerit(BaseModel, table=True):
     @with_read_session
     async def top_members(
         cls, session: AsyncSession, bot_id: str, group_id: str, limit: int = 10
-    ) -> List["FunMerit"]:
-        """本群功德榜：只看这个群里的累计。"""
-        stmt = (
-            select(cls)
+    ) -> List["FunMeritWallet"]:
+        """本群功德榜。
+
+        **名额**来自本群（在这个群触发过的人），**数值**用全局余额 ——
+        同一个人的功德在哪看都一样。
+        """
+        member_ids = (
+            select(cls.user_id)
             .where(cls.bot_id == bot_id)
             .where(cls.group_id == group_id)
-            .where(cls.merit > 0)
-            .order_by(desc(col(cls.merit)))
+        )
+        stmt = (
+            select(FunMeritWallet)
+            .where(FunMeritWallet.bot_id == bot_id)
+            .where(col(FunMeritWallet.user_id).in_(member_ids))
+            .where(FunMeritWallet.merit > 0)
+            .order_by(desc(col(FunMeritWallet.merit)))
             .limit(limit)
         )
         result = await session.execute(stmt)
@@ -313,22 +322,27 @@ class FunMerit(BaseModel, table=True):
         """本群功德名次；没有记录返回 0。"""
         if not group_id:
             return 0
-        stmt = (
-            select(cls)
+        member_ids = (
+            select(cls.user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        exists_stmt = (
+            select(cls.user_id)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
             .where(cls.group_id == group_id)
         )
-        row = (await session.execute(stmt)).scalar_one_or_none()
-        if row is None:
+        if (await session.execute(exists_stmt)).scalar_one_or_none() is None:
             return 0
 
+        my_merit = await cls.total_of(user_id, bot_id)
         higher = (
             select(func.count())
-            .select_from(cls)
-            .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
-            .where(cls.merit > row.merit)
+            .select_from(FunMeritWallet)
+            .where(FunMeritWallet.bot_id == bot_id)
+            .where(col(FunMeritWallet.user_id).in_(member_ids))
+            .where(FunMeritWallet.merit > my_merit)
         )
         return int((await session.execute(higher)).scalar() or 0) + 1
 
@@ -1966,14 +1980,19 @@ class FunPoint(BaseModel, table=True):
     @with_read_session
     async def top_group(
         cls, session: AsyncSession, bot_id: str, group_id: str, limit: int = 10
-    ) -> List["FunPoint"]:
-        """本群积分榜。"""
-        stmt = (
-            select(cls)
+    ) -> List["FunPointWallet"]:
+        """本群积分榜：名额来自本群，数值用全局余额。"""
+        member_ids = (
+            select(cls.user_id)
             .where(cls.bot_id == bot_id)
             .where(cls.group_id == group_id)
-            .where(cls.score > 0)
-            .order_by(desc(col(cls.score)))
+        )
+        stmt = (
+            select(FunPointWallet)
+            .where(FunPointWallet.bot_id == bot_id)
+            .where(col(FunPointWallet.user_id).in_(member_ids))
+            .where(FunPointWallet.score > 0)
+            .order_by(desc(col(FunPointWallet.score)))
             .limit(limit)
         )
         result = await session.execute(stmt)
@@ -1987,22 +2006,27 @@ class FunPoint(BaseModel, table=True):
         """本群积分名次；没有记录返回 0。"""
         if not group_id:
             return 0
-        stmt = (
-            select(cls)
+        member_ids = (
+            select(cls.user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        exists_stmt = (
+            select(cls.user_id)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
             .where(cls.group_id == group_id)
         )
-        row = (await session.execute(stmt)).scalar_one_or_none()
-        if row is None:
+        if (await session.execute(exists_stmt)).scalar_one_or_none() is None:
             return 0
 
+        my_score = await cls.total_of(user_id, bot_id)
         higher = (
             select(func.count())
-            .select_from(cls)
-            .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
-            .where(cls.score > row.score)
+            .select_from(FunPointWallet)
+            .where(FunPointWallet.bot_id == bot_id)
+            .where(col(FunPointWallet.user_id).in_(member_ids))
+            .where(FunPointWallet.score > my_score)
         )
         return int((await session.execute(higher)).scalar() or 0) + 1
 

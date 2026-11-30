@@ -189,8 +189,8 @@ async def rank_view(
     image = await rank_card(title, f"本群 Top {len(rows)}", rows, bot_id)
 
     my_rank = await FunMerit.rank_of(user_id, bot_id, group_id)
-    # 本群榜显示「本群累计」，余额是跨群共用的，不能拿来当群内数值
-    my_value = await FunMerit.group_merit_of(user_id, bot_id, group_id)
+    # 数值统一用全局余额：同一个人的功德在哪看都一样
+    my_value = await FunMerit.total_of(user_id, bot_id)
     return RankDelivery(
         image,
         panel(my_rank_line(my_rank, my_value, "功德", with_di=False, comma=False), [
