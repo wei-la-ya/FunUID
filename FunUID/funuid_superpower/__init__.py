@@ -237,11 +237,12 @@ async def superpower_view(bot: Bot, ev: Event) -> None:
 
     bot_id = str(ev.bot_id)
     image = await sp.get_review_img(bot_id)
+    approved = await sp.list_approved(bot_id)
+    logger.info(f"[FunUID] 查看评论 bot={bot_id} 已通过={len(approved)} 有图={image is not None}")
     if image is not None:
         await bot.send(image)
         return
 
-    approved = await sp.list_approved(bot_id)
     if not approved:
         await bot.send(panel(sp.NO_COMMENT, [[btn("今日超能力", "今日超能力"), btn("📝 评论", "评论 ", action=2, enter=False)]]))
         return
@@ -284,6 +285,10 @@ async def superpower_review(bot: Bot, ev: Event) -> None:
 
     status = "approved" if ev.command == "通过评论" else "rejected"
     row = await sp.review_comment(str(ev.bot_id), int(raw), status)
+    logger.info(
+        f"[FunUID] 审核 #{raw} → {status} 结果="
+        f"{'None' if row is None else row.status}"
+    )
     if row is None:
         await bot.send(text_msg(sp.NOT_FOUND))
         return
