@@ -32,12 +32,16 @@ from gsuid_core.utils.database.base_models import (
 )
 
 
-class FunMerit(BaseModel, table=True):
-    """功德账本：木鱼 / 抢答 / 钓鱼 / 开箱共用的一本账。"""
+
+class FunMeritWallet(BaseModel, table=True):
+    """功德余额：**按人（user + bot）一本账**，与群无关。
+
+    私聊、A 群、B 群加到的功德都进这一行，所以同一个人在哪儿的余额都一样。
+    群内排行另由 ``FunMerit`` 记录（只在群聊里累加）。
+    """
 
     __table_args__ = {"extend_existing": True}
 
-    group_id: str = Field(default="", title="群号")
     nickname: str = Field(default="", title="昵称快照")
     merit: int = Field(default=0, title="累计功德")
     today_merit: int = Field(default=0, title="今日功德")
@@ -47,19 +51,120 @@ class FunMerit(BaseModel, table=True):
     knock_today: int = Field(default=0, title="今日敲木鱼所得功德")
     knock_date: str = Field(default="", title="敲木鱼计数日期")
 
+
+class FunPointWallet(BaseModel, table=True):
+    """积分余额：同样按人一本账，与群无关。"""
+
+    __table_args__ = {"extend_existing": True}
+
+    nickname: str = Field(default="", title="昵称快照")
+    score: int = Field(default=0, title="可用积分")
+    earned: int = Field(default=0, title="累计获得")
+    spent: int = Field(default=0, title="累计消耗")
+    last_at: int = Field(default=0, title="最后变动时间戳")
+
+
+class FunMerit(BaseModel, table=True):
+    """群内功德累计（一行 = 某人在某群的功德），只用于本群排行。
+
+    真正的余额在 ``FunMeritWallet``：私聊和各个群共用同一份，
+    所以同一个人的功德在哪儿看都一样。
+    """
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    nickname: str = Field(default="", title="昵称快照")
+    merit: int = Field(default=0, title="本群累计功德")
+    today_merit: int = Field(default=0, title="今日功德")
+    today_date: str = Field(default="", title="今日日期")
+    knocks: int = Field(default=0, title="敲击次数")
+    incense: int = Field(default=0, title="上香次数")
+    knock_today: int = Field(default=0, title="今日敲木鱼所得功德")
+    knock_date: str = Field(default="", title="敲木鱼计数日期")
+
+    # ---------------- 钱包（按人，跨群共用） ----------------
+
     @classmethod
-    @with_read_session
-    async def get_merit(
-        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    async def _wallet(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        create: bool = False,
+    ) -> Optional["FunMeritWallet"]:
+        """取（或建）这个人的功德余额；``group_id`` 不参与。"""
+        stmt = (
+            select(FunMeritWallet)
+            .where(FunMeritWallet.user_id == user_id)
+            .where(FunMeritWallet.bot_id == bot_id)
+        )
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        if row is not None or not create:
+            return row
+
+        # 老数据播种：把历史各群的功德/敲击合计成一份余额
+        agg = (
+            select(
+                func.coalesce(func.sum(cls.merit), 0),
+                func.coalesce(func.sum(cls.knocks), 0),
+                func.coalesce(func.sum(cls.incense), 0),
+                func.max(cls.nickname),
+            )
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+        )
+        merit, knocks, incense, nickname = (await session.execute(agg)).one()
+        row = FunMeritWallet(
+            user_id=user_id,
+            bot_id=bot_id,
+            merit=int(merit or 0),
+            knocks=int(knocks or 0),
+            incense=int(incense or 0),
+            nickname=str(nickname or ""),
+        )
+        session.add(row)
+        return row
+
+    @classmethod
+    async def _bump_group(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        amount: int,
+        knock_delta: int = 0,
+        incense_delta: int = 0,
+        nickname: str = "",
     ) -> Optional["FunMerit"]:
+        """更新本群累计（只有群聊才记账，私聊不写）。"""
+        if not group_id:
+            return None
         stmt = (
             select(cls)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
             .where(cls.group_id == group_id)
         )
-        result = await session.execute(stmt)
-        return result.scalar_one_or_none()
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        if row is None:
+            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id)
+            session.add(row)
+        row.merit = max(0, row.merit + amount)
+        row.knocks = max(0, row.knocks + knock_delta)
+        row.incense = max(0, row.incense + incense_delta)
+        if nickname:
+            row.nickname = nickname
+        return row
+
+    @classmethod
+    @with_read_session
+    async def get_merit(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str = ""
+    ) -> Optional["FunMeritWallet"]:
+        """功德余额（按人）；``group_id`` 保留只为兼容旧调用。"""
+        return await cls._wallet(session, user_id, bot_id, create=False)
 
     @classmethod
     @with_session
@@ -74,26 +179,14 @@ class FunMerit(BaseModel, table=True):
         knock_delta: int = 0,
         incense_delta: int = 0,
         nickname: str = "",
-    ) -> "FunMerit":
-        """加/扣功德，并维护今日功德（跨天自动归零）。
+    ) -> "FunMeritWallet":
+        """加/扣功德：改钱包（跨群共用），同时在群聊里累加本群额度。
 
         传负数就是扣；扣到 0 为止，不会出现负功德。
-
-        ``nickname`` 在每次写入时刷新快照：取不到名字（私聊 / 适配器没给）时传空串，
-        **不要**传 ``"None"``，否则功德榜上会出现一堆叫 None 的人。
         """
-        stmt = (
-            select(cls)
-            .where(cls.user_id == user_id)
-            .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
-        )
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
-
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id)
-            session.add(row)
+        row = await cls._wallet(session, user_id, bot_id, create=True)
+        if row is None:  # pragma: no cover - create=True 不会返回 None
+            raise RuntimeError("功德钱包创建失败")
 
         if row.today_date != today_key:
             row.today_date = today_key
@@ -103,11 +196,12 @@ class FunMerit(BaseModel, table=True):
         row.today_merit = max(0, row.today_merit + amount)
         row.knocks = max(0, row.knocks + knock_delta)
         row.incense = max(0, row.incense + incense_delta)
-
-        # 只在拿到真名时刷新，空串不覆盖已有快照（避免"改名失败把好名字抹掉"）
         if nickname:
             row.nickname = nickname
 
+        await cls._bump_group(
+            session, user_id, bot_id, group_id, amount, knock_delta, incense_delta, nickname
+        )
         return row
 
     @classmethod
@@ -122,24 +216,15 @@ class FunMerit(BaseModel, table=True):
         today_key: str,
         cap: int,
         nickname: str = "",
-    ) -> tuple["FunMerit", int]:
+    ) -> tuple["FunMeritWallet", int]:
         """敲木鱼加功德，受**每日敲击上限**约束。
 
-        返回 ``(行, 实际到账功德)``；``cap <= 0`` 表示不限。
+        返回 ``(钱包行, 实际到账功德)``；``cap <= 0`` 表示不限。
         上限只约束「敲木鱼」这一种来源，钓鱼/开箱的功德不受影响。
         """
-        stmt = (
-            select(cls)
-            .where(cls.user_id == user_id)
-            .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
-        )
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
-
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id)
-            session.add(row)
+        row = await cls._wallet(session, user_id, bot_id, create=True)
+        if row is None:  # pragma: no cover
+            raise RuntimeError("功德钱包创建失败")
 
         if row.today_date != today_key:
             row.today_date = today_key
@@ -158,13 +243,20 @@ class FunMerit(BaseModel, table=True):
         row.knocks += 1
         if nickname:
             row.nickname = nickname
+
+        await cls._bump_group(
+            session, user_id, bot_id, group_id, gain, 1, 0, nickname
+        )
         return row, gain
+
+    # ---------------- 排行 ----------------
 
     @classmethod
     @with_read_session
     async def top_members(
         cls, session: AsyncSession, bot_id: str, group_id: str, limit: int = 10
     ) -> List["FunMerit"]:
+        """本群功德榜：只看这个群里的累计。"""
         stmt = (
             select(cls)
             .where(cls.bot_id == bot_id)
@@ -181,17 +273,16 @@ class FunMerit(BaseModel, table=True):
     async def top_global(
         cls, session: AsyncSession, bot_id: str, limit: int = 10
     ) -> List[Tuple[str, str, int]]:
-        """全服功德榜：跨群按人汇总，返回 ``[(user_id, nickname, 总功德)]``。"""
+        """全服功德榜：直接取余额，返回 ``[(user_id, nickname, 功德)]``。"""
         stmt = (
             select(
-                cls.user_id,
-                func.max(cls.nickname),
-                func.sum(cls.merit),
+                FunMeritWallet.user_id,
+                FunMeritWallet.nickname,
+                FunMeritWallet.merit,
             )
-            .where(cls.bot_id == bot_id)
-            .where(cls.merit > 0)
-            .group_by(cls.user_id)
-            .order_by(desc(func.sum(cls.merit)))
+            .where(FunMeritWallet.bot_id == bot_id)
+            .where(FunMeritWallet.merit > 0)
+            .order_by(desc(col(FunMeritWallet.merit)))
             .limit(limit)
         )
         result = await session.execute(stmt)
@@ -202,7 +293,7 @@ class FunMerit(BaseModel, table=True):
     async def get_group_rows(
         cls, session: AsyncSession, bot_id: str, group_id: str
     ) -> List["FunMerit"]:
-        """整群所有成员的功德行（用于算群累计）。"""
+        """整群所有成员的本群累计（用于算群总量）。"""
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
         result = await session.execute(stmt)
         return list(result.scalars().all())
@@ -210,8 +301,8 @@ class FunMerit(BaseModel, table=True):
     @classmethod
     @with_read_session
     async def count_rows(cls, session: AsyncSession) -> int:
-        """功德账本行数（每群每人一行），状态卡用。"""
-        stmt = select(func.count()).select_from(cls)
+        """有功德余额的人数（按人，不再按群）。"""
+        stmt = select(func.count()).select_from(FunMeritWallet)
         return int((await session.execute(stmt)).scalar() or 0)
 
     @classmethod
@@ -220,6 +311,8 @@ class FunMerit(BaseModel, table=True):
         cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
     ) -> int:
         """本群功德名次；没有记录返回 0。"""
+        if not group_id:
+            return 0
         stmt = (
             select(cls)
             .where(cls.user_id == user_id)
@@ -241,12 +334,28 @@ class FunMerit(BaseModel, table=True):
 
     @classmethod
     @with_read_session
-    async def total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
-        """全服功德合计（跨群汇总）。"""
+    async def group_merit_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> int:
+        """本群功德（群榜用）。"""
+        if not group_id:
+            return 0
         stmt = (
-            select(func.sum(cls.merit))
+            select(cls.merit)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        return int((await session.execute(stmt)).scalar() or 0)
+
+    @classmethod
+    @with_read_session
+    async def total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        """全服功德合计：直接读余额。"""
+        stmt = (
+            select(FunMeritWallet.merit)
+            .where(FunMeritWallet.user_id == user_id)
+            .where(FunMeritWallet.bot_id == bot_id)
         )
         return int((await session.execute(stmt)).scalar() or 0)
 
@@ -255,18 +364,17 @@ class FunMerit(BaseModel, table=True):
     async def rank_global_of(
         cls, session: AsyncSession, user_id: str, bot_id: str
     ) -> int:
-        """全服功德名次（跨群汇总）；没有记录返回 0。"""
+        """全服功德名次；没有记录返回 0。"""
         my_total = await cls.total_of(user_id, bot_id)
         if my_total <= 0:
             return 0
 
-        totals = (
-            select(cls.user_id, func.sum(cls.merit).label("total"))
-            .where(cls.bot_id == bot_id)
-            .group_by(cls.user_id)
-            .subquery()
+        higher = (
+            select(func.count())
+            .select_from(FunMeritWallet)
+            .where(FunMeritWallet.bot_id == bot_id)
+            .where(FunMeritWallet.merit > my_total)
         )
-        higher = select(func.count()).select_from(totals).where(totals.c.total > my_total)
         return int((await session.execute(higher)).scalar() or 0) + 1
 
 
@@ -1671,24 +1779,97 @@ class FunSchulteRecord(BaseModel, table=True):
 
 
 class FunPoint(BaseModel, table=True):
-    """统一积分账本（**与功德完全独立**）。
+    """群内积分累计（一行 = 某人在某群的积分），只用于本群排行。
 
-    功德（``FunMerit``）是木鱼 / 钓鱼 / 抢答 / 开箱那一套；
-    积分（本表）是移植玩法（谐音梗 / 舒尔特 / 找守岸人 / 今日小猪）那一套。
-    两套货币互不兑换、互不加成，钱包页分开显示。
-
-    ``score`` 是可用积分（可被 ``spend`` 扣），``earned`` / ``spent`` 是累计流水，
-    ``last_at`` 记最后一次变动时间，方便做「最近活跃」。
+    余额在 ``FunPointWallet``：私聊和各个群共用同一份。
     """
 
     __table_args__ = {"extend_existing": True}
 
     group_id: str = Field(default="", title="群号")
     nickname: str = Field(default="", title="昵称快照")
-    score: int = Field(default=0, title="可用积分")
+    score: int = Field(default=0, title="本群累计积分")
     earned: int = Field(default=0, title="累计获得")
     spent: int = Field(default=0, title="累计消耗")
     last_at: int = Field(default=0, title="最后变动时间戳")
+
+    # ---------------- 钱包（按人，跨群共用） ----------------
+
+    @classmethod
+    async def _wallet(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        create: bool = False,
+    ) -> Optional["FunPointWallet"]:
+        stmt = (
+            select(FunPointWallet)
+            .where(FunPointWallet.user_id == user_id)
+            .where(FunPointWallet.bot_id == bot_id)
+        )
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        if row is not None or not create:
+            return row
+
+        # 老数据播种：历史各群积分合计成一份余额
+        agg = (
+            select(
+                func.coalesce(func.sum(cls.score), 0),
+                func.coalesce(func.sum(cls.earned), 0),
+                func.coalesce(func.sum(cls.spent), 0),
+                func.coalesce(func.max(cls.last_at), 0),
+                func.max(cls.nickname),
+            )
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+        )
+        score, earned, spent, last_at, nickname = (await session.execute(agg)).one()
+        row = FunPointWallet(
+            user_id=user_id,
+            bot_id=bot_id,
+            score=int(score or 0),
+            earned=int(earned or 0),
+            spent=int(spent or 0),
+            last_at=int(last_at or 0),
+            nickname=str(nickname or ""),
+        )
+        session.add(row)
+        return row
+
+    @classmethod
+    async def _bump_group(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        amount: int,
+        nickname: str = "",
+    ) -> Optional["FunPoint"]:
+        if not group_id:
+            return None
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        if row is None:
+            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id)
+            session.add(row)
+        if amount >= 0:
+            row.score += amount
+            row.earned += amount
+        else:
+            spend = min(row.score, -amount)
+            row.score -= spend
+            row.spent += spend
+        if nickname:
+            row.nickname = nickname
+        row.last_at = int(time.time())
+        return row
 
     @classmethod
     @with_session
@@ -1700,20 +1881,11 @@ class FunPoint(BaseModel, table=True):
         group_id: str,
         amount: int,
         nickname: str = "",
-    ) -> "FunPoint":
-        """加/扣积分：``amount`` 为负就是扣，扣到 0 为止。"""
-        stmt = (
-            select(cls)
-            .where(cls.user_id == user_id)
-            .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
-        )
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
-
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id)
-            session.add(row)
+    ) -> "FunPointWallet":
+        """加/扣积分：改钱包（跨群共用），同时在群聊里累加本群额度。"""
+        row = await cls._wallet(session, user_id, bot_id, create=True)
+        if row is None:  # pragma: no cover
+            raise RuntimeError("积分钱包创建失败")
 
         if amount >= 0:
             row.score += amount
@@ -1726,6 +1898,8 @@ class FunPoint(BaseModel, table=True):
         if nickname:
             row.nickname = nickname
         row.last_at = int(time.time())
+
+        await cls._bump_group(session, user_id, bot_id, group_id, amount, nickname)
         return row
 
     @classmethod
@@ -1741,53 +1915,48 @@ class FunPoint(BaseModel, table=True):
         """原子扣除积分，返回实际扣除量。"""
         if amount <= 0:
             return 0
-        stmt = (
-            select(cls)
-            .where(cls.user_id == user_id)
-            .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
-        )
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
-        if row is None:
+        row = await cls._wallet(session, user_id, bot_id, create=True)
+        if row is None:  # pragma: no cover
             return 0
         spent = min(row.score, amount)
         if spent:
             row.score -= spent
             row.spent += spent
             row.last_at = int(time.time())
+            # 本群额度同步减少，保证群榜合计不超过真实拥有
+            if group_id:
+                group_row = await cls._bump_group(
+                    session, user_id, bot_id, group_id, -spent
+                )
+                if group_row is not None:
+                    pass
         return spent
 
     @classmethod
     @with_read_session
     async def get_points(
-        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
-    ) -> Optional["FunPoint"]:
-        stmt = (
-            select(cls)
-            .where(cls.user_id == user_id)
-            .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
-        )
-        result = await session.execute(stmt)
-        return result.scalar_one_or_none()
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str = ""
+    ) -> Optional["FunPointWallet"]:
+        """积分余额（按人）；``group_id`` 保留只为兼容旧调用。"""
+        return await cls._wallet(session, user_id, bot_id, create=False)
+
+    # ---------------- 排行 ----------------
 
     @classmethod
     @with_read_session
     async def top(
         cls, session: AsyncSession, bot_id: str, limit: int = 10
     ) -> List[Tuple[str, str, int]]:
-        """全服积分榜：跨群按人汇总，返回 ``[(user_id, nickname, 总积分)]``。"""
+        """全服积分榜：直接取余额。"""
         stmt = (
             select(
-                cls.user_id,
-                func.max(cls.nickname),
-                func.sum(cls.score),
+                FunPointWallet.user_id,
+                FunPointWallet.nickname,
+                FunPointWallet.score,
             )
-            .where(cls.bot_id == bot_id)
-            .where(cls.score > 0)
-            .group_by(cls.user_id)
-            .order_by(desc(func.sum(cls.score)))
+            .where(FunPointWallet.bot_id == bot_id)
+            .where(FunPointWallet.score > 0)
+            .order_by(desc(col(FunPointWallet.score)))
             .limit(limit)
         )
         result = await session.execute(stmt)
@@ -1816,6 +1985,8 @@ class FunPoint(BaseModel, table=True):
         cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
     ) -> int:
         """本群积分名次；没有记录返回 0。"""
+        if not group_id:
+            return 0
         stmt = (
             select(cls)
             .where(cls.user_id == user_id)
@@ -1837,12 +2008,28 @@ class FunPoint(BaseModel, table=True):
 
     @classmethod
     @with_read_session
-    async def total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
-        """全服积分合计（跨群汇总）。"""
+    async def group_score_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> int:
+        """本群积分（群榜用）。"""
+        if not group_id:
+            return 0
         stmt = (
-            select(func.sum(cls.score))
+            select(cls.score)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+        )
+        return int((await session.execute(stmt)).scalar() or 0)
+
+    @classmethod
+    @with_read_session
+    async def total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        """全服积分合计：直接读余额。"""
+        stmt = (
+            select(FunPointWallet.score)
+            .where(FunPointWallet.user_id == user_id)
+            .where(FunPointWallet.bot_id == bot_id)
         )
         return int((await session.execute(stmt)).scalar() or 0)
 
@@ -1851,18 +2038,17 @@ class FunPoint(BaseModel, table=True):
     async def rank_global_of(
         cls, session: AsyncSession, user_id: str, bot_id: str
     ) -> int:
-        """全服积分名次（跨群汇总）；没有记录返回 0。"""
+        """全服积分名次；没有记录返回 0。"""
         my_total = await cls.total_of(user_id, bot_id)
         if my_total <= 0:
             return 0
 
-        totals = (
-            select(cls.user_id, func.sum(cls.score).label("total"))
-            .where(cls.bot_id == bot_id)
-            .group_by(cls.user_id)
-            .subquery()
+        higher = (
+            select(func.count())
+            .select_from(FunPointWallet)
+            .where(FunPointWallet.bot_id == bot_id)
+            .where(FunPointWallet.score > my_total)
         )
-        higher = select(func.count()).select_from(totals).where(totals.c.total > my_total)
         return int((await session.execute(higher)).scalar() or 0) + 1
 
 
