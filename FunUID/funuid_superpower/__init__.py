@@ -183,8 +183,12 @@ async def _notify_master(
     targets = await gs_subscribe.get_subscribe(REVIEW_TARGET_TASK)
     if targets:
         target = list(targets)[-1]
-        owner = str(masters[0]) if masters else str(target.user_id)
-        logger.info(f"[FunUID] 超能力待审 #{seq} 推送到注册地点 {target.group_id or target.user_id}")
+        # 私聊消息不能带 permisson=0/specify_user_ids，否则按钮点不动
+        owner = _owner_for(str(target.user_type), masters, str(target.user_id))
+        logger.info(
+            f"[FunUID] 超能力待审 #{seq} 推送到注册地点 "
+            f"{target.group_id or target.user_id}（{target.user_type}）"
+        )
         await target.send(panel(content, _review_rows([seq], owner)))
         return True
 
@@ -197,7 +201,7 @@ async def _notify_master(
             "回落到当前会话（按钮限主人点击）"
         )
         if bot is not None and cfg_bool("superpower_review_in_group"):
-            owner = str(masters[0])
+            owner = _owner_for(str(ev.user_type), masters) if ev is not None else ""
             await bot.send(panel(content, _review_rows([seq], owner)))
             return True
         return False
@@ -205,6 +209,17 @@ async def _notify_master(
     logger.info(f"[FunUID] 超能力待审 #{seq} 推送给主人（订阅 {len(subs)} 条）")
     await send_msg_to_master(panel(content, _review_rows([seq])))
     return True
+
+
+def _owner_for(user_type: str, masters: List[str], fallback_user_id: str = "") -> str:
+    """决定按钮要不要限定「只有某人可点」。
+
+    私聊里必须返回空：QQ 的 permisson=0 + specify_user_ids 在私聊会话中
+    对不上号，按钮会直接点不动。
+    """
+    if str(user_type) == "direct":
+        return ""
+    return masters[0] if masters else fallback_user_id
 
 
 def _review_rows(segs: List[int], owner: str = "") -> List[List[Button]]:
