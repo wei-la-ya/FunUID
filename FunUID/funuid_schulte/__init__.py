@@ -15,6 +15,7 @@ from gsuid_core.models import Event
 from ..utils.schulte import rank_view, stop, click, start
 from ..utils.rank_card import send_rank
 from ..utils.msg import _image_msg, btn, no_btn_segments, panel
+from ..utils.adapter import BUTTON_ONLY_TIP, is_rich
 from ..utils.event_fields import is_private, sender_name, gid
 
 sv_schulte: SV = SV("FunUID 舒尔特", pm=6, priority=5)
@@ -26,6 +27,11 @@ CLICK_PATTERN = r"^#?st\|([0-9a-f]+)\|([0-9a-f]+)\|(\d+)$"
 @sv_schulte.on_fullmatch(("开始训练", "舒尔特训练", "舒尔特方格"), block=True)
 async def schulte_start(bot: Bot, ev: Event) -> None:
     """开始一局：25 个数字按钮正好占满 5 行。"""
+    # 纯按钮玩法：OneBot 等没有键盘的适配器直接不给玩
+    if not is_rich(str(ev.bot_id)):
+        await bot.send(BUTTON_ONLY_TIP)
+        return
+
     await bot.send(
         await start(
             str(ev.user_id),
