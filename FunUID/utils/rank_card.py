@@ -25,39 +25,40 @@ from gsuid_core.utils.image.image_tools import get_qq_avatar
 
 from ..utils.profiles import profile_map
 
-W = 940
+W = 1440
 PAD = 26
+HEADER_H = 96
+# 图鉴（dex_card）还在用旧的横幅头，保留这两个符号
 BANNER_H = 104
-RADIUS = 20
 COL_GAP = 18
-ROW_H = 84
-AVATAR = 58
+ROW_H = 52
+ROW_GAP = 6
+COLUMNS = 3
+AVATAR = 34
 
 # 米色纸张底（同 WorkBuddyGateway）
-BG_TOP = (251, 248, 241)
-BG_MID = (245, 239, 226)
-BG_BOTTOM = (239, 230, 213)
-CARD_BG = (255, 253, 247)
-CARD_EDGE = (228, 218, 198)
-INK = (34, 31, 26)
-MUTED = (138, 127, 109)
-DASH = (230, 220, 200)
+BG_TOP = (246, 249, 253)
+BG_MID = (241, 246, 252)
+BG_BOTTOM = (236, 242, 250)
+CARD_BG = (255, 255, 255)
+CARD_EDGE = (232, 238, 246)
+INK = (43, 52, 64)
+MUTED = (128, 138, 152)
+DASH = (232, 238, 246)
 
-BAND_LEFT = (32, 48, 58)
-BAND_MID = (44, 74, 74)
-BAND_RIGHT = (61, 90, 76)
-BAND_TITLE = (253, 250, 243)
-BAND_KICKER = (201, 185, 143)
-BAND_SUB = (207, 216, 207)
+ACCENT_BAR = (27, 47, 107)
+CROWN_LINE = (208, 220, 236)
+CROWN_FILL = (232, 240, 250)
+CROWN_INK = (86, 132, 205)
 
-VALUE_FG = (32, 48, 58)
+VALUE_FG = (31, 43, 58)
 MEDAL_FG = (160, 82, 45)
 
 MEDALS = ("🥇", "🥈", "🥉")
 
 # 前三名画成圆形徽章（core_font 是 MiSans，没有彩色 emoji 字形，
 # 直接画 🥇 会得到豆腐块）
-BADGE_COLORS = ((198, 158, 60), (150, 156, 164), (170, 116, 78))
+BADGE_COLORS = ((245, 197, 66), (209, 214, 224), (224, 161, 101))
 
 # 榜单只展示前 N 位
 RANK_LIMIT = 50
@@ -182,13 +183,14 @@ async def _fetch_avatars(urls: dict[str, str]) -> dict[str, Optional[Image.Image
 def _circle_avatar(avatar: Optional[Image.Image], size: int, fallback: str) -> Image.Image:
     """裁成圆形；没有头像就画一个带首字的圆片。"""
     if avatar is None:
-        piece = Image.new("RGBA", (size, size), (238, 232, 218, 255))
+        piece = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         draw = ImageDraw.Draw(piece)
+        draw.ellipse((0, 0, size - 1, size - 1), fill=(230, 238, 250, 255))
         draw.text(
             (size // 2, size // 2),
             fallback[:1] or "?",
-            font=core_font(int(size * 0.5)),
-            fill=MUTED,
+            font=core_font(int(size * 0.52)),
+            fill=(120, 140, 175),
             anchor="mm",
         )
         return piece
@@ -211,43 +213,64 @@ def _circle_avatar(avatar: Optional[Image.Image], size: int, fallback: str) -> I
 
 
 def _paper_bg(size: Tuple[int, int]) -> Image.Image:
-    """米色纸张底：纵向三段渐变 + 每 34px 一条极淡横线（仿 CSS repeating-linear）。"""
+    """浅蓝白渐变底（对齐参考图）。"""
     width, height = size
     canvas = Image.new("RGB", (width, height), BG_MID)
     draw = ImageDraw.Draw(canvas)
-
     for y in range(height):
         ratio = y / max(1, height - 1)
-        if ratio < 0.48:
-            step = ratio / 0.48
-            color = tuple(int(BG_TOP[i] + (BG_MID[i] - BG_TOP[i]) * step) for i in range(3))
-        else:
-            step = (ratio - 0.48) / 0.52
-            color = tuple(int(BG_MID[i] + (BG_BOTTOM[i] - BG_MID[i]) * step) for i in range(3))
+        color = tuple(
+            int(BG_TOP[i] + (BG_BOTTOM[i] - BG_TOP[i]) * ratio) for i in range(3)
+        )
         draw.line([(0, y), (width, y)], fill=color)
-
-    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    odraw = ImageDraw.Draw(overlay)
-    for y in range(0, height, 34):
-        odraw.line([(0, y), (width, y)], fill=(120, 100, 70, 12))
-    return Image.alpha_composite(canvas.convert("RGBA"), overlay)
+    return canvas.convert("RGBA")
 
 
 def _band(size: Tuple[int, int]) -> Image.Image:
-    """深青横幅：左→中→右三段渐变。"""
+    """深青横幅（图鉴卡仍在用）：左→中→右三段渐变。"""
     width, height = size
     band = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(band)
+    left, mid_c, right = (32, 48, 58), (44, 74, 74), (61, 90, 76)
     for x in range(width):
         ratio = x / max(1, width - 1)
         if ratio < 0.55:
             step = ratio / 0.55
-            color = tuple(int(BAND_LEFT[i] + (BAND_MID[i] - BAND_LEFT[i]) * step) for i in range(3))
+            color = tuple(int(left[i] + (mid_c[i] - left[i]) * step) for i in range(3))
         else:
             step = (ratio - 0.55) / 0.45
-            color = tuple(int(BAND_MID[i] + (BAND_RIGHT[i] - BAND_MID[i]) * step) for i in range(3))
+            color = tuple(
+                int(mid_c[i] + (right[i] - mid_c[i]) * step) for i in range(3)
+            )
         draw.line([(x, 0), (x, height)], fill=(*color, 255))
     return band
+
+
+def _crown(draw: ImageDraw.ImageDraw, center: Tuple[int, int], radius: int) -> None:
+    """右上角圆形王冠角标。"""
+    cx, cy = center
+    draw.ellipse(
+        [cx - radius, cy - radius, cx + radius, cy + radius],
+        fill=CROWN_FILL,
+        outline=CROWN_LINE,
+    )
+    w = radius // 2
+    top = cy - w // 2
+    bottom = cy + w
+    left = cx - w
+    right = cx + w
+    draw.polygon(
+        [
+            (left, bottom),
+            (left, top),
+            (cx - w // 2, cy),
+            (cx, top - w // 3),
+            (cx + w // 2, cy),
+            (right, top),
+            (right, bottom),
+        ],
+        fill=CROWN_INK,
+    )
 
 
 def _dashed_line(draw: ImageDraw.ImageDraw, start: Tuple[int, int], end: Tuple[int, int]) -> None:
@@ -260,24 +283,32 @@ def _dashed_line(draw: ImageDraw.ImageDraw, start: Tuple[int, int], end: Tuple[i
         x += dash + gap
 
 
-def _badge(draw: ImageDraw.ImageDraw, center: Tuple[int, int], rank: int) -> None:
-    """前三名徽章：金 / 银 / 铜圆片 + 白色序号。"""
-    radius = 15
-    color = BADGE_COLORS[rank] if rank < len(BADGE_COLORS) else MUTED
-    draw.ellipse(
-        [
-            center[0] - radius,
-            center[1] - radius,
-            center[0] + radius,
-            center[1] + radius,
-        ],
-        fill=color,
-    )
+def _badge(draw: ImageDraw.ImageDraw, center: Tuple[int, int], index: int) -> None:
+    """前三名金色/银色/铜色圆片 + 白色序号，其余只写灰色序号。"""
+    if index < len(BADGE_COLORS):
+        radius = 13
+        draw.ellipse(
+            [
+                center[0] - radius,
+                center[1] - radius,
+                center[0] + radius,
+                center[1] + radius,
+            ],
+            fill=BADGE_COLORS[index],
+        )
+        draw.text(
+            center,
+            str(index + 1),
+            font=core_font(16),
+            fill=(255, 255, 255),
+            anchor="mm",
+        )
+        return
     draw.text(
         center,
-        str(rank + 1),
-        font=core_font(17),
-        fill=(255, 253, 247),
+        str(index + 1),
+        font=core_font(18),
+        fill=MUTED,
         anchor="mm",
     )
 
@@ -287,82 +318,73 @@ def _render_rank_card(
     subtitle: str,
     rows: Sequence[RankRow],
     avatars: dict[str, Optional[Image.Image]],
+    unit: str = "",
 ) -> Image.Image:
+    """对齐参考图：左侧竖条标题 + TOP 副标题 + 右上王冠，三列白卡片。"""
     title = _plain(title) or "排行榜"
     subtitle = _plain(subtitle)
 
-    columns = 2 if len(rows) > 12 else 1
-    per_col = (len(rows) + columns - 1) // columns
-    card_h = BANNER_H + PAD * 2 + max(per_col, 1) * ROW_H + 20
+    total = len(rows)
+    columns = COLUMNS if total > 17 else (2 if total > 9 else 1)
+    per_col = max(1, (total + columns - 1) // columns)
+    col_w = (W - PAD * 2 - (columns - 1) * COL_GAP) // columns
+    height = HEADER_H + per_col * (ROW_H + ROW_GAP) + PAD
 
-    canvas = _paper_bg((W, card_h))
+    canvas = _paper_bg((W, height))
     draw = ImageDraw.Draw(canvas)
 
+    # 标题区：竖条 + 主标题 + 副标题 + 王冠
     draw.rounded_rectangle(
-        [PAD, PAD, W - PAD, card_h - PAD],
-        radius=RADIUS,
-        fill=CARD_BG,
-        outline=CARD_EDGE,
-        width=1,
+        [PAD, PAD + 6, PAD + 7, PAD + 42], radius=3, fill=ACCENT_BAR
     )
-
-    band = _band((W - PAD * 2, BANNER_H))
-    mask = Image.new("L", band.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle(
-        [0, 0, band.width - 1, BANNER_H * 2], radius=RADIUS, fill=255
-    )
-    band.putalpha(mask)
-    canvas.alpha_composite(band, (PAD, PAD))
-
-    draw = ImageDraw.Draw(canvas)
-    draw.text((PAD + 26, PAD + 16), "FUNUID", font=core_font(13), fill=BAND_KICKER)
-    draw.text((PAD + 26, PAD + 36), title, font=core_font(32), fill=BAND_TITLE)
+    draw.text((PAD + 22, PAD), title, font=core_font(34), fill=INK)
     if subtitle:
-        draw.text((PAD + 26, PAD + 76), subtitle, font=core_font(16), fill=BAND_SUB)
+        draw.text((PAD + 24, PAD + 48), subtitle, font=core_font(18), fill=MUTED)
+    _crown(draw, (W - PAD - 34, PAD + 34), 30)
 
-    col_w = (W - PAD * 2 - COL_GAP) // 2 if columns == 2 else W - PAD * 2
-    top = PAD + BANNER_H + 16
+    name_font = core_font(20)
+    value_font = core_font(22)
 
     for index, row in enumerate(rows):
         col = index // per_col
         line = index % per_col
         x = PAD + col * (col_w + COL_GAP)
-        y = top + line * ROW_H
+        y = HEADER_H + line * (ROW_H + ROW_GAP)
         mid = y + ROW_H // 2
 
-        if line > 0:
-            _dashed_line(draw, (x + 10, y), (x + col_w - 10, y))
-
-        if index < len(BADGE_COLORS):
-            _badge(draw, (x + 26, mid), index)
-        else:
-            draw.text(
-                (x + 26, mid),
-                f"{index + 1}",
-                font=core_font(20),
-                fill=MUTED,
-                anchor="mm",
-            )
-
-        avatar_img = _circle_avatar(avatars.get(row.user_id), AVATAR, _plain(row.name))
-        canvas.alpha_composite(avatar_img, (x + 52, y + (ROW_H - AVATAR) // 2))
-
-        name = _plain(row.name) or row.user_id
-        name = name if len(name) <= 10 else f"{name[:9]}…"
-        draw.text(
-            (x + 52 + AVATAR + 14, mid),
-            name,
-            font=core_font(22),
-            fill=INK,
-            anchor="lm",
+        draw.rounded_rectangle(
+            [x, y, x + col_w, y + ROW_H],
+            radius=10,
+            fill=CARD_BG,
+            outline=CARD_EDGE,
         )
+
+        _badge(draw, (x + 30, mid), index)
+
+        avatar_img = _circle_avatar(
+            avatars.get(row.user_id), AVATAR, _plain(row.name)
+        )
+        canvas.alpha_composite(avatar_img, (x + 52, mid - AVATAR // 2))
+
+        value_text = f"{row.value}{unit}"
+        value_w = int(draw.textlength(value_text, font=value_font))
         draw.text(
-            (x + col_w - 14, mid),
-            f"{row.value:,}",
-            font=core_font(22),
+            (x + col_w - 16, mid),
+            value_text,
+            font=value_font,
             fill=VALUE_FG,
             anchor="rm",
         )
+
+        name_x = x + 52 + AVATAR + 12
+        max_w = x + col_w - 16 - value_w - 14 - name_x
+        name = _plain(row.name) or row.user_id
+        if max_w > 20:
+            while name and draw.textlength(name + "…", font=name_font) > max_w:
+                name = name[:-1]
+            if name != _plain(row.name) and name:
+                name = name + "…"
+        draw.text((name_x, mid), name, font=name_font, fill=INK, anchor="lm")
 
     return canvas.convert("RGB")
 
@@ -372,12 +394,13 @@ async def rank_card(
     subtitle: str,
     rows: Sequence[RankRow],
     bot_id: str = "",
+    unit: str = "",
 ) -> bytes:
     """把榜单渲染成图：名字与头像 URL 取预缓存，再按 URL 拉头像。"""
     fixed_rows, avatars = await _prepare(rows, bot_id)
     logger.debug(f"[FunUID] 排行榜出图：{title}，{len(fixed_rows)} 行")
     canvas = await asyncio.to_thread(
-        _render_rank_card, title, subtitle, fixed_rows, avatars
+        _render_rank_card, title, subtitle, fixed_rows, avatars, unit
     )
     return await convert_img(canvas)
 
