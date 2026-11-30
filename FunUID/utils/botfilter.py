@@ -13,6 +13,7 @@ from typing import Any, Callable, List
 
 from gsuid_core.logger import logger
 
+from . import cooldown
 from .adapter import degrade, is_rich, set_current_bot_id
 
 _HOOK_NAMES = (
@@ -45,12 +46,45 @@ def _remember_adapter(func: Callable[..., Any]) -> Callable[..., Any]:
                 if hasattr(item, "bot_id") and hasattr(item, "user_id"):
                     ev = item
                     break
+        bot = args[0] if args else kwargs.get("bot")
         if ev is not None:
             set_current_bot_id(str(getattr(ev, "bot_id", "") or ""))
+
+            command = str(getattr(ev, "command", "") or "")
+            left = cooldown.remaining(
+                str(getattr(ev, "user_id", "")),
+                str(getattr(ev, "bot_id", "")),
+                command,
+            )
+            if left > 0:
+                await _warn_cooldown(bot, command, left)
+                return None
+
+            result = await func(*args, **kwargs)
+            cooldown.mark(
+                str(getattr(ev, "user_id", "")),
+                str(getattr(ev, "bot_id", "")),
+                command,
+            )
+            return result
         return await func(*args, **kwargs)
 
     wrapper._funuid_adapter_wrapped = True  # type: ignore[attr-defined]
     return wrapper
+
+
+async def _warn_cooldown(bot: Any, command: str, left: float) -> None:
+    """冷却提示：只给一句 + 一个回菜单的按钮。"""
+    if bot is None or not hasattr(bot, "send"):
+        return
+    from .msg import btn, tip
+
+    await bot.send(
+        tip(
+            f"⏳ {command} 冷却中，还要等 {int(left) + 1} 秒。",
+            [[btn("娱乐菜单", "娱乐菜单")]],
+        )
+    )
 
 
 def _patch_send() -> None:

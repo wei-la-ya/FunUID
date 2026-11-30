@@ -25,6 +25,12 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         "config.smallButton 开关，两者任一开启都能生效",
         data=False,
     ),
+    "command_cooldowns": GsStrConfig(
+        title="命令冷却（秒/人）",
+        desc="每行「命令=秒」，例如 敲=10；没列出的命令默认 0（无冷却）。"
+        "只作用于列出的命令，各玩法自带冷却不受影响",
+        data="",
+    ),
     "hub_divider": GsDivider(title="系统主页", desc=""),
     "hub_show_event": GsBoolConfig(
         title="主页显示世界事件",
