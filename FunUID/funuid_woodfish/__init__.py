@@ -113,6 +113,19 @@ async def woodfish_combo(bot: Bot, ev: Event) -> None:
         await bot.send(tip("木鱼功能未开启。", [[btn("回首页", "首页")]]))
         return
 
+    # 连敲自己也要吃长冷却，否则「连敲十下」可以无限刷
+    combo_left = _left_seconds(
+        f"{user_id}:woodfish_combo", cfg_int("woodfish_combo_cooldown")
+    )
+    if combo_left > 0:
+        await bot.send(
+            tip(
+                f"⏳ 刚连敲过，木鱼要歇 {int(combo_left) + 1} 秒。",
+                [[btn("功德榜", "功德榜"), btn("去钓鱼", "抛竿")]],
+            )
+        )
+        return
+
     cooldown = cfg_int("woodfish_cooldown")
     left = _left_seconds(f"{user_id}:woodfish", cooldown)
     if left > 0:
@@ -121,7 +134,7 @@ async def woodfish_combo(bot: Bot, ev: Event) -> None:
         )
         return
     _mark(f"{user_id}:woodfish")
-    # 连敲完直接进入长冷却：100 秒内不能再敲
+    # 连敲完直接进入长冷却：100 秒内不能再敲、也不能再连敲
     _mark(f"{user_id}:woodfish_combo")
     result = await knock(
         user_id,
