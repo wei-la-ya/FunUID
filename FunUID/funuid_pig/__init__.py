@@ -26,7 +26,7 @@ from ..utils.pig import (
     random_panel,
     yesterday_pig,
 )
-from ..utils.event_fields import short_uid, group_name
+from ..utils.event_fields import short_uid, group_name, gid
 from ..funuid_config import cfg_bool
 from ..utils.pig_resource import sync, catalog, ensure_ready
 
@@ -78,7 +78,7 @@ async def pig_today(bot: Bot, ev: Event) -> None:
     if not await _ready(bot):
         return
 
-    result = await today_pig(str(ev.user_id), str(ev.bot_id), str(ev.group_id))
+    result = await today_pig(str(ev.user_id), str(ev.bot_id), gid(ev))
     if result is None:
         await bot.send(text_msg("小猪图鉴暂时不可用，等会儿再来。"))
         return
@@ -112,7 +112,7 @@ async def pig_sty(bot: Bot, ev: Event) -> None:
 @sv_pig.on_fullmatch(("烤猪", "今日烤猪"), block=True)
 async def pig_roast_self(bot: Bot, ev: Event) -> None:
     """烤自己的今日小猪：每天一次加餐成长。"""
-    await _send(bot, await roast_self(str(ev.user_id), str(ev.bot_id), str(ev.group_id)))
+    await _send(bot, await roast_self(str(ev.user_id), str(ev.bot_id), gid(ev)))
 
 
 @sv_pig.on_command("烤群友", block=True)
@@ -128,7 +128,7 @@ async def pig_roast_other(bot: Bot, ev: Event) -> None:
         await roast_other(
             str(ev.user_id),
             str(ev.bot_id),
-            str(ev.group_id),
+            gid(ev),
             target_id,
             short_uid(target_id, "群友"),
         ),
@@ -144,7 +144,7 @@ async def pig_roast_urgent(bot: Bot, ev: Event) -> None:
         await roast_other(
             str(ev.user_id),
             str(ev.bot_id),
-            str(ev.group_id),
+            gid(ev),
             target_id,
             short_uid(target_id, "群友"),
             urgent=True,
@@ -155,7 +155,7 @@ async def pig_roast_urgent(bot: Bot, ev: Event) -> None:
 @sv_pig.on_fullmatch(("昨日小猪", "昨天的小猪"), block=True)
 async def pig_yesterday(bot: Bot, ev: Event) -> None:
     """昨日回顾：昨天没抽会免费补签。"""
-    await _send(bot, await yesterday_pig(str(ev.user_id), str(ev.bot_id), str(ev.group_id)))
+    await _send(bot, await yesterday_pig(str(ev.user_id), str(ev.bot_id), gid(ev)))
 
 
 @sv_pig.on_fullmatch(("小猪排行", "猪圈排行"), block=True)
@@ -167,7 +167,7 @@ async def pig_rank(bot: Bot, ev: Event) -> None:
     await _send(
         bot,
         await group_rank(
-            str(ev.bot_id), str(ev.group_id), group_label=group_name(ev)
+            str(ev.bot_id), gid(ev), group_label=group_name(ev)
         ),
     )
 

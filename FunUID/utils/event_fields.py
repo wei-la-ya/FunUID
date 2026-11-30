@@ -65,6 +65,15 @@ def sender_name(ev: Event) -> str:
     return ""
 
 
+def gid(ev: Event) -> str:
+    """群号；私聊/频道取不到时返回空串。
+
+    直接用 ``str(ev.group_id)`` 会把 ``None`` 变成字符串 ``"None"``，
+    私聊数据就全被记到一个叫 None 的伪群里去了。
+    """
+    return str(ev.group_id) if ev.group_id else ""
+
+
 def is_private(ev: Event) -> bool:
     """是否私聊。私聊只有一个人，格子类玩法不再校验「是不是本人点的」。"""
     return str(ev.user_type or "") == "direct"

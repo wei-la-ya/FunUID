@@ -15,7 +15,7 @@ from gsuid_core.models import Event
 from ..utils.schulte import rank_view, stop, click, start
 from ..utils.rank_card import send_rank
 from ..utils.msg import _image_msg, btn, no_btn_segments, panel
-from ..utils.event_fields import is_private, sender_name
+from ..utils.event_fields import is_private, sender_name, gid
 
 sv_schulte: SV = SV("FunUID 舒尔特", pm=6, priority=5)
 
@@ -31,7 +31,7 @@ async def schulte_start(bot: Bot, ev: Event) -> None:
             str(ev.user_id),
             sender_name(ev),
             str(ev.bot_id),
-            str(ev.group_id),
+            gid(ev),
             group_chat=not is_private(ev),
             bot=bot,
         )
@@ -91,5 +91,5 @@ async def schulte_rank_group(bot: Bot, ev: Event) -> None:
         )
         return
     await send_rank(
-        bot, await rank_view(str(ev.bot_id), str(ev.user_id), str(ev.group_id))
+        bot, await rank_view(str(ev.bot_id), str(ev.user_id), gid(ev))
     )
