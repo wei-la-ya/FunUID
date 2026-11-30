@@ -28,6 +28,7 @@
 import re
 import json
 import time
+import asyncio
 import random
 from typing import Dict, List, Tuple, Optional, TypedDict
 from datetime import datetime, timezone, timedelta
@@ -430,11 +431,20 @@ def fallback_text(rows: List[FunSuperpowerComment]) -> str:
 
 # ---------------- 评论出图（对应 getReviewImg） ----------------
 
-CARD_W = 620
-CARD_H = 104          # 每条评论压矮一点
+CARD_W = 318          # 单卡宽度（多列并排）
+CARD_H = 74           # 单卡高度
+COL_GAP = 12
+PER_COL = 10          # 每列最多 10 条，超出换列
 PAD = 14
-AVATAR_SIZE = 52
-LINE_H = 30
+AVATAR_SIZE = 34
+LINE_H = 24
+NAME_MAX_W = 104
+
+
+async def _none() -> None:
+    return None
+
+MSG_MAX_W = 168
 # 与积分排行一致的米色系
 BG_TOP = (251, 248, 241)
 BG_BOTTOM = (239, 230, 213)
@@ -517,63 +527,67 @@ async def draw_review_cards(
     names: Optional[Dict[str, str]] = None,
     choices: Optional[Dict[str, str]] = None,
 ) -> bytes:
-    """PIL 画评论卡片列表（米色底，与积分排行同一套配色）。"""
+    """PIL 画评论卡片：每列最多 10 条，超出自动换列（米色底）。
+
+    布局参考积分排行：多列并排、卡片紧凑。
+    """
     names = names or {}
     choices = choices or {}
 
-    total_h = PAD * 2 + CARD_H * len(rows) + PAD * (len(rows) - 1)
-    img = Image.new("RGB", (CARD_W + PAD * 2, total_h), BG_TOP)
-    draw = ImageDraw.Draw(img)
+    cols = max(1, (len(rows) + PER_COL - 1) // PER_COL)
+    per_col = min(PER_COL, len(rows))
+    total_w = PAD * 2 + cols * CARD_W + (cols - 1) * COL_GAP
+    total_h = PAD * 2 + per_col * CARD_H + max(0, per_col - 1) * COL_GAP
 
-    # 米色渐变背景
+    img = Image.new("RGB", (total_w, total_h), BG_TOP)
+    draw = ImageDraw.Draw(img)
     for y in range(total_h):
         step = y / max(1, total_h - 1)
         color = tuple(
             int(BG_TOP[i] + (BG_BOTTOM[i] - BG_TOP[i]) * step) for i in range(3)
         )
-        draw.line([(0, y), (img.width, y)], fill=color)
+        draw.line([(0, y), (total_w, y)], fill=color)
 
-    meta_font = core_font(20)
-    name_font = core_font(22)
-    body_font = core_font(24)
+    meta_font = core_font(15)
+    name_font = core_font(17)
+    body_font = core_font(18)
+
+    # 头像并发拉取，避免 20 个串行请求把出图拖到几秒
+    avatars = await asyncio.gather(
+        *[
+            get_qq_avatar(avatar_url=row.avatar) if row.avatar else _none()
+            for row in rows
+        ]
+    )
 
     for index, row in enumerate(rows):
-        top = PAD + index * (CARD_H + PAD)
+        col = index // PER_COL
+        line = index % PER_COL
+        left = PAD + col * (CARD_W + COL_GAP)
+        top = PAD + line * (CARD_H + COL_GAP)
 
         draw.rounded_rectangle(
-            (PAD, top, PAD + CARD_W, top + CARD_H),
-            radius=12,
+            (left, top, left + CARD_W, top + CARD_H),
+            radius=10,
             fill=CARD_FILL,
             outline=(226, 216, 198),
         )
 
-        # 第一行：#编号　昵称　TA的选择为: 按下 / 不按　赞 踩
-        head_y = top + 10
-        draw.text(
-            (PAD + 14, head_y), f"#{row.seq}", font=meta_font, fill=MUTED
-        )
+        # 第一行：#编号 昵称 ……… 赞 x 踩 x
+        draw.text((left + 10, top + 7), f"#{row.seq}", font=meta_font, fill=MUTED)
         name = names.get(row.user_id) or "匿名"
-        # 昵称占固定列宽（超长截断），保证「选择」和「赞踩」不会挤在一起
         name = _clip_text(draw, name, name_font, NAME_MAX_W)
-        draw.text((PAD + 58, head_y - 1), name, font=name_font, fill=ACCENT)
+        draw.text((left + 44, top + 5), name, font=name_font, fill=ACCENT)
 
-        choice = choices.get(row.user_id, "")
-        label = VOTE_LABEL.get(choice, "未选择")
+        likes = f"赞 {like_count(row)}  踩 {dislike_count(row)}"
+        lw = draw.textlength(likes, font=meta_font)
         draw.text(
-            (PAD + 222, head_y),
-            f"TA的选择为: {label}",
-            font=meta_font,
-            fill=MUTED,
+            (left + CARD_W - 10 - lw, top + 8), likes, font=meta_font, fill=MUTED
         )
 
-        likes = f"赞 {like_count(row)}   踩 {dislike_count(row)}"
-        draw.text(
-            (PAD + CARD_W - 132, head_y), likes, font=meta_font, fill=ACCENT
-        )
-
-        # 头像 + 正文
-        ax, ay = PAD + 14, top + 40
-        avatar_img = await get_qq_avatar(avatar_url=row.avatar) if row.avatar else None
+        # 第二行：头像 + 内容 + 选择
+        ax, ay = left + 10, top + 34
+        avatar_img = avatars[index]
         if avatar_img is not None:
             thumb = avatar_img.convert("RGB").resize((AVATAR_SIZE, AVATAR_SIZE))
             mask = Image.new("L", (AVATAR_SIZE, AVATAR_SIZE), 0)
@@ -586,15 +600,19 @@ async def draw_review_cards(
                 (ax, ay, ax + AVATAR_SIZE, ay + AVATAR_SIZE), fill=(222, 214, 200)
             )
 
-        text_x = ax + AVATAR_SIZE + 14
-        for offset, line in enumerate(
-            _fit_lines(draw, row.message, body_font, CARD_W - AVATAR_SIZE - 48, 2)
-        ):
-            draw.text(
-                (text_x, top + 50 + offset * LINE_H),
-                line,
-                font=body_font,
-                fill=INK,
-            )
+        choice = choices.get(row.user_id, "")
+        label = VOTE_LABEL.get(choice, "未选")
+        lw2 = draw.textlength(label, font=meta_font)
+        draw.text(
+            (left + CARD_W - 10 - lw2, ay + 8),
+            label,
+            font=meta_font,
+            fill=ACCENT if choice else MUTED,
+        )
+
+        msg_x = ax + AVATAR_SIZE + 8
+        msg_w = left + CARD_W - 10 - lw2 - 8 - msg_x
+        msg = _clip_text(draw, row.message, body_font, msg_w)
+        draw.text((msg_x, ay + 6), msg, font=body_font, fill=INK)
 
     return await convert_img(img)
