@@ -35,7 +35,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
 from ..utils.card import ACCENT_ROAST, ACCENT_XIEYIN, result_card
-from ..utils.msg import nav, with_image, hr, btn, panel, buttons_message, text_msg
+from ..utils.msg import tip, nav, with_image, hr, btn, panel, buttons_message, text_msg
 from ..utils.logic import medal, md_table, today_key
 from ..utils.points import point_line, award_points
 from ..utils.rank_card import (
@@ -545,7 +545,7 @@ async def _start_level(
     key = _key(bot_id, group_id)
     level = await _pick_level()
     if level is None:
-        return Delivery(None, [text_msg("题库为空，暂时出不了题。")])
+        return Delivery(None, tip("题库为空，暂时出不了题。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
 
     now = time.monotonic()
     ROUNDS[key] = Round(level=level, started_at=now, bot=bot, starter_id=starter_id)
@@ -565,13 +565,19 @@ async def new_question(
 ) -> Delivery:
     """`#谐音梗挑战`：出题；有旧题直接覆盖。"""
     if not cfg_bool("xieyin_enable"):
-        return Delivery(None, [text_msg("谐音梗功能未开启。")])
+        return Delivery(None, tip("谐音梗功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
 
     if not force:
         key = _key(bot_id, group_id)
         left = _cooldown_seconds() - (time.monotonic() - COOLDOWN.get(key, 0.0))
         if left > 0:
-            return Delivery(None, [text_msg(f"出题太快了，{int(left) + 1} 秒后再来。")])
+            return Delivery(
+            None,
+            tip(
+                f"出题太快了，{int(left) + 1} 秒后再来。",
+                [[btn("查看答案", "查看答案"), btn("排行榜", "谐音梗排行榜")]],
+            ),
+        )
 
     return await _start_level(bot, bot_id, group_id, starter_id)
 
@@ -596,7 +602,7 @@ async def guess(
 ) -> List[Delivery]:
     """`抢答 <答案>`：答错不结束，答对立刻出下一题。"""
     if not cfg_bool("xieyin_enable"):
-        return [Delivery(None, [text_msg("谐音梗功能未开启。")])]
+        return [Delivery(None, tip("谐音梗功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))]
 
     key = _key(bot_id, group_id)
     running = ROUNDS.get(key)
@@ -608,7 +614,10 @@ async def guess(
         return [
             Delivery(
                 None,
-                [text_msg(f"⏰ 答题时间已到！\n{_answer_text(running.level)}")],
+                tip(
+                    f"⏰ 答题时间已到！\n{_answer_text(running.level)}",
+                    [[btn("再来一局", "谐音梗挑战"), btn("排行榜", "谐音梗排行榜")]],
+                ),
             )
         ]
 
@@ -618,7 +627,10 @@ async def guess(
         return [
             Delivery(
                 None,
-                [text_msg("🏃 请输入：`抢答 你的答案`")],
+                tip(
+                    "🏃 请输入：`抢答 你的答案`",
+                    [[btn("抢答", "抢答 ", action=2, enter=False), btn("查看答案", "查看答案")]],
+                ),
             )
         ]
 
@@ -692,7 +704,7 @@ async def guess(
 async def reveal(bot: Optional[Bot], bot_id: str, group_id: str) -> List[Delivery]:
     """`#查看答案`：公布答案，关闭本题，立刻发下一题。"""
     if not cfg_bool("xieyin_enable"):
-        return [Delivery(None, [text_msg("谐音梗功能未开启。")])]
+        return [Delivery(None, tip("谐音梗功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))]
 
     key = _key(bot_id, group_id)
     running = ROUNDS.get(key)

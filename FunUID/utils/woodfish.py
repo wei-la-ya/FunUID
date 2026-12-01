@@ -8,7 +8,7 @@ from typing import List, Sequence
 
 from gsuid_core.models import Message
 
-from ..utils.msg import nav, ActionResult, hr, btn, panel, text_msg
+from ..utils.msg import nav, ActionResult, hr, btn, panel, text_msg, tip
 from ..utils.logic import num, medal, md_table, today_key, event_line, merit_multiplier
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.event_fields import short_uid
@@ -38,7 +38,7 @@ def _random_text(pool: Sequence[str]) -> str:
 async def knock(user_id: str, bot_id: str, group_id: str, times: int, nickname: str = "") -> ActionResult:
     """敲木鱼。``nickname`` 允许为空串（私聊 / 适配器没给昵称）。"""
     if not cfg_bool("woodfish_enable"):
-        return ActionResult([text_msg("木鱼功能未开启。")])
+        return ActionResult(tip("木鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
 
     today = today_key()
     # 世界事件 + 夜间（月圆）加成
