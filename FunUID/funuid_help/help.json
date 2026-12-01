@@ -195,15 +195,15 @@
         "need_admin": false
       },
       {
-        "name": "购买（积分）",
-        "eg": "#购买 线香 2",
+        "name": "按编号购买（积分）",
+        "eg": "#购买 3",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
-        "name": "购买（功德）",
-        "eg": "#购买 沉香 1 功德",
+        "name": "按编号购买（功德）",
+        "eg": "#购买 3 1 功德",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false

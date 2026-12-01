@@ -21,6 +21,7 @@ from gsuid_core.models import Message
 from ..utils.msg import btn, hr, panel, tip, with_image
 from ..utils.logic import num, md_table, today_key
 from ..utils.bag_card import bag_card, entries_of
+from ..utils.list_card import Row, list_card
 from ..utils.data import (
     BAIT_TIERS,
     CHEST_TIERS,
@@ -242,13 +243,19 @@ _ALIASES.setdefault("香", "incense_line")
 
 
 def find_item(text: str) -> Optional[ShopItem]:
-    """按名字/key/短名找商品。
+    """按**编号** / 名字 / key / 短名找商品。
 
+    编号就是商店面板图里最左边那个数字（``1`` ~ ``len(SHOP_ITEMS)``）。
     找不到或有歧义（例如只说「钥匙」）都返回 None，由调用方提示说具体点 ——
     宁可不卖，也别买错东西。
     """
     raw = text.strip().lstrip("#")
     if not raw:
+        return None
+    if raw.isdigit():
+        index = int(raw) - 1
+        if 0 <= index < len(SHOP_ITEMS):
+            return SHOP_ITEMS[index]
         return None
     if raw in _ALIASES:
         return item_of(_ALIASES[raw])
@@ -323,37 +330,49 @@ async def shop_panel(
     else:
         shown = list(SHOP_ITEMS)
 
-    rows: List[Sequence[str]] = []
+    rows: List[Row] = []
     for item in shown:
+        number = SHOP_ITEMS.index(item) + 1
         point_price = price_point_of(item)
         merit_price = price_merit_of(item)
         rows.append([
-            f"{item.emoji} {item.name}",
-            f"**{num(point_price)}**" if point_price else "—",
-            num(merit_price) if merit_price else "—（只收积分）",
+            item.item or item.key,
+            [
+                f"{number:>2}. {item.name}",
+                num(point_price),
+                num(merit_price) if merit_price else "—",
+            ],
         ])
 
-    lines = [
-        "## 🏪 杂货铺",
-        "",
+    image = await list_card(
+        "杂货铺" if not category else f"杂货铺 · {category}",
+        f"积分 {num(points)}　功德 {num(merit)}　共 {len(SHOP_ITEMS)} 件",
+        ["商品", "积分", "功德"],
+        [400, 120, 120],
+        ["left", "right", "right"],
+        rows,
+    )
+
+    caption = "\n".join([
         f"> 积分 **{num(points)}**　功德 **{num(merit)}**",
         "",
-        md_table(["商品", "积分", "功德"], rows, ["left", "right", "right"]),
+        "**按编号买**：`#购买 3`（图里最左边的数字就是编号，不写数量默认买 1 个）",
+        "**要多个 / 用功德**：`#购买 3 5`（编号 3 买 5 个）、`#购买 3 1 功德`",
+        "**按名字也行**：`#购买 线香 2`、`#购买 传说鱼竿 1 功德`",
         "",
-        hr(),
-        "**怎么买**：`#购买 线香 2`（默认用积分），`#购买 沉香 1 功德` 用功德。",
-        "**看分类**：`#商店 材料` / `#商店 鱼竿` / `#商店 钥匙` / `#商店 券` / "
-        "`#商店 道具` / `#商店 纪念`",        "",
         "> 钥匙 / 宝箱 / 抛竿券的档位与图鉴品质同名：**普通 → 稀有 → 史诗 → 传说 → 珍品**。",
         "> 抛竿券开箱有机会白拿，这里是给「等不及」的人准备的，所以很贵。",
-        "> 香是上香的门票：每天送 1 支线香，更贵的香香火值更高。",
-    ]
+        "> 鱼饵 15，一竿期望卖 15~18 积分（买饵基本回本略赚）。",
+    ])
 
-    return panel("\n".join(lines), [
+    buttons = [
         [btn("材料", "商店 材料"), btn("鱼竿", "商店 鱼竿"), btn("钥匙", "商店 钥匙")],
         [btn("抛竿券", "商店 券"), btn("道具", "商店 道具"), btn("纪念", "商店 纪念")],
-        [btn("行囊", "行囊"), btn("回首页", "首页")],
-    ])
+        [btn("行囊", "行囊"), btn("全部商品", "商店"), btn("回首页", "首页")],
+    ]
+    if image is None:  # 理论上 rows 不会为空
+        return panel(caption, buttons)
+    return with_image(image, panel(caption, buttons))
 
 
 async def _grant(
