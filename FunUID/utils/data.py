@@ -1,7 +1,11 @@
-"""FunUID 静态数据：48 条鱼、4 个水域、稀有度、世界事件。
+"""FunUID 静态数据：98 条基础鱼、7 个水域、稀有度、宝箱等级、世界事件。
 
 全部是常量，零内容风险，也不依赖任何外部接口。
 从原 Yunzai 版 ``model/fishData.js`` / ``world.js`` 迁移而来，表结构保持一致。
+
+命名约定：**杂物是允许的**（旧拖鞋、烂木头、水、雾团这类"钓上来个东西"是乐趣），
+但"有身份的守卫 / 只在文字里存在的东西"不算鱼 —— 深渊守门者、沼泽之眼、雾中低语
+这种已经删掉了，换成真正的巨物。
 """
 
 from typing import Dict, List, Optional, Tuple
@@ -77,6 +81,9 @@ BASE_FISH: List[Fish] = [
     Fish("p10", "金鱼", "🐠", "pond", "rare", "记忆只有七秒，所以不记得被你钓过。"),
     Fish("p11", "青铜鲤鱼", "🐡", "pond", "epic", "池塘里的老资格，据说活了三十年。"),
     Fish("p12", "池塘之主", "🐉", "pond", "legend", "它看你的眼神，像在看一个打扰它午睡的人。"),
+    Fish("p15", "白鲢", "🐟", "pond", "common", "池塘里游得最佛的那一批。"),
+    Fish("p16", "罗非鱼", "🐟", "pond", "common", "什么都吃，也因此什么都咬钩。"),
+    Fish("p17", "红鲫", "🐟", "pond", "rare", "养在缸里好看，钓上来更好看。"),
     # ── 下游河湾 ──
     Fish("r01", "鲫鱼", "🐟", "river", "common", "和池塘那只长得一样，但更凶。"),
     Fish("r02", "白条", "🐟", "river", "common", "快得像一道闪光，然后咬钩了。"),
@@ -89,18 +96,25 @@ BASE_FISH: List[Fish] = [
     Fish("r09", "鳗鲡", "🐍", "river", "rare", "像蛇，但它坚持自己是鱼。"),
     Fish("r10", "旧船锚", "⚓", "river", "epic", "你钓上来一个船锚，这钩子质量真好。"),
     Fish("r11", "河神之子", "🐋", "river", "legend", "河水在它身边自动分开。"),
+    Fish("r15", "翘嘴鲌", "🐟", "river", "rare", "追着小鱼一路冲，结果冲进了你的桶。"),
+    Fish("r16", "河鲟", "🐟", "river", "epic", "皮比鳞硬，钩子差点被它掰直。"),
+    Fish("r17", "花鳗", "🐍", "river", "epic", "身上有花纹，力气比看起来大得多。"),
+    Fish("r18", "逆流鲤", "🐟", "river", "epic", "它一直在往上游游，你只是拦了它一下。"),
     # ── 月牙湖 ──
     Fish("l01", "银鱼", "🐟", "lake", "common", "月光下像一根会动的针。"),
     Fish("l02", "螺蛳", "🐚", "lake", "common", "小而多，捡起来很解压。"),
     Fish("l03", "鲫鱼", "🐟", "lake", "common", "湖里的鲫鱼，显得比池塘的高级。"),
     Fish("l04", "水母", "🪼", "lake", "common", "半透明的，像一团会呼吸的水。"),
-    Fish("l05", "月影", "🌙", "lake", "rare", "你怀疑钓到了月亮的倒影。"),
     Fish("l06", "玻璃鲤", "🐠", "lake", "rare", "内脏都看得见，有点冒犯。"),
     Fish("l07", "鳟鱼", "🐟", "lake", "rare", "冷水里的贵族，脾气也大。"),
     Fish("l08", "银月鲢", "🐟", "lake", "epic", "鳞片会反光，晚上能当灯用。"),
     Fish("l09", "湖心灯火", "🏮", "lake", "epic", "一盏漂在水上的灯，提上来还在烧。"),
     Fish("l10", "星屑", "✨", "lake", "epic", "不知道是鱼还是星光的碎片。"),
     Fish("l11", "月牙湖主", "🐲", "lake", "legend", "只有月圆之夜它才浮上来，今天它心情不错。"),
+    Fish("l13", "夜光鲱", "🐟", "lake", "common", "入夜后鳞片会泛出一点蓝。"),
+    Fish("l14", "冰湖白鲑", "🐟", "lake", "rare", "湖底最深处上来的，肉是冷的。"),
+    Fish("l15", "银鳞鲑", "🐟", "lake", "epic", "逆着月光游，鳞片像碎镜子。"),
+    Fish("l16", "月光鳟", "🐟", "lake", "rare", "只在月亮升起来的时候咬钩。"),
     # ── 断崖外海 ──
     Fish("s01", "小鱼干", "🐟", "sea", "common", "还没来得及长大就被钓上来了。"),
     Fish("s02", "海带", "🌿", "sea", "common", "很长，缠在钩上解了半天。"),
@@ -116,6 +130,10 @@ BASE_FISH: List[Fish] = [
     Fish("s12", "深海灯鱼", "🐡", "sea", "epic", "头上一盏灯，照亮了它自己的厄运。"),
     Fish("s13", "海龙遗骸", "🦴", "sea", "epic", "不知道在海里躺了多少年。"),
     Fish("s14", "归墟之鱼", "🐋", "sea", "legend", "传说它托着整个海面，今天它咬钩了。"),
+    Fish("s15", "鳕鱼", "🐟", "sea", "common", "老老实实的一条鱼。"),
+    Fish("s16", "蓝鳍金枪", "🐟", "sea", "epic", "它一加速，卷线器就开始尖叫。"),
+    Fish("s17", "秋刀鱼", "🐟", "sea", "common", "细长，出水时还在扭。"),
+    Fish("s18", "鳐鱼", "🐟", "sea", "rare", "平得像块木板，提上来才发现是活的。"),
     # ── 硫磺温泉 ──
     Fish("h01", "温泉虾", "🦐", "spring", "common", "泡得通红，还以为是煮熟的。"),
     Fish("h02", "热泉螺", "🐚", "spring", "common", "壳是温的，握着很舒服。"),
@@ -127,6 +145,9 @@ BASE_FISH: List[Fish] = [
     Fish("h08", "汤婆婆的汤勺", "🥄", "spring", "epic", "她说钓上来就归你了，别客气。"),
     Fish("h09", "沸泉鲤", "🐠", "spring", "epic", "在 60 度的水里游得很自在。"),
     Fish("h10", "温泉之主", "🐉", "spring", "legend", "它一翻身，整池水都涨了三度。"),
+    Fish("h11", "熔岩鳅", "🐟", "spring", "common", "贴在滚烫的石头上，一点都不慌。"),
+    Fish("h12", "雾凇鳟", "🐟", "spring", "rare", "出水之后表面立刻结了一层白霜。"),
+    Fish("h13", "硫华鳟", "🐟", "spring", "epic", "鳞片上沉着淡黄色的硫华。"),
     # ── 雾隐沼泽 ──
     Fish("m01", "泥鳅王", "🪱", "mist", "common", "比普通泥鳅粗一圈，也更滑。"),
     Fish("m02", "沼泽蟹", "🦀", "mist", "common", "钳子上挂着水草，像戴了手套。"),
@@ -136,8 +157,10 @@ BASE_FISH: List[Fish] = [
     Fish("m06", "盲眼鲶", "🐟", "mist", "rare", "眼睛退化了，靠胡须找路。"),
     Fish("m07", "沼泽灯芯", "🕯️", "mist", "rare", "会自己燃着的草茎，烧不完。"),
     Fish("m08", "青苔龟", "🐢", "mist", "epic", "背上长满苔藓，年纪比这片沼泽还大。"),
-    Fish("m09", "雾中低语", "🌫️", "mist", "epic", "你听见有人叫你名字，钩上什么都没有。"),
-    Fish("m10", "沼泽之眼", "👁️", "mist", "legend", "它在水下看着你，从你出生那天起。"),
+    Fish("m11", "白鲑", "🐟", "mist", "common", "雾里看不清，只能靠手感。"),
+    Fish("m12", "雾凇鳗", "🐍", "mist", "rare", "出水时身上挂满细小的水珠。"),
+    Fish("m13", "苔背鲶", "🐟", "mist", "epic", "背上的苔藓能养小虾。"),
+    Fish("m14", "雾泽巨鲵", "🦎", "mist", "legend", "它一动，整片沼泽的水位都要变。"),
     # ── 无光深渊 ──
     Fish("a01", "苍白虾", "🦐", "abyss", "common", "没有色素，白得像纸。"),
     Fish("a02", "碎骨", "🦴", "abyss", "common", "不知道是谁的，最好别问。"),
@@ -147,8 +170,9 @@ BASE_FISH: List[Fish] = [
     Fish("a06", "提灯鮟鱇", "🐡", "abyss", "rare", "它用灯光骗你，你用鱼饵骗它。"),
     Fish("a07", "深渊水母", "🪼", "abyss", "rare", "触手能亮起一串蓝点。"),
     Fish("a08", "无声之鳞", "🐠", "abyss", "epic", "捏碎时会听见极轻的一声叹息。"),
-    Fish("a09", "深渊守门者", "🦈", "abyss", "epic", "它不追你，只是不让路。"),
-    Fish("a10", "无名之鱼", "🐋", "abyss", "legend", "图鉴上写不出它的名字，只能画一个问号。"),
+    Fish("a11", "幽光鳐", "🐟", "abyss", "rare", "滑过时像一块会动的暗影。"),
+    Fish("a12", "骨甲鱼", "🦴", "abyss", "common", "鳞片退成了硬骨板。"),
+    Fish("a13", "深渊巨口鱼", "🐟", "abyss", "legend", "嘴巴张开时，能吞下整条鱼线。"),
 ]
 
 # 变体前缀：给每条基础鱼派生 9 个同族变体（图鉴总量 ×10）
@@ -243,12 +267,15 @@ class ChestTier:
     price: int
 
 
+# 宝箱 / 钥匙 / 抛竿券的等级：**名字与图鉴稀有度完全一致**
+# （普通 → 稀有 → 史诗 → 传说 → 珍品），玩家不用记两套词。
+# key 保持不变（数据库里的 key_wood / ticket_gold 已经在用，改 id 会丢库存）。
 CHEST_TIERS: List[ChestTier] = [
-    ChestTier("wood", "木头", "🪵", 1, 2.0, 1.0, 200),
-    ChestTier("iron", "铁", "⛓️", 2, 3.0, 1.6, 600),
-    ChestTier("silver", "银", "🥈", 3, 5.0, 2.4, 1800),
-    ChestTier("gold", "金", "🥇", 4, 8.0, 3.4, 5400),
-    ChestTier("mythic", "秘银", "💠", 5, 12.0, 4.8, 16000),
+    ChestTier("wood", "普通", "🪵", 1, 2.0, 1.0, 200),
+    ChestTier("iron", "稀有", "⛓️", 2, 3.0, 1.6, 600),
+    ChestTier("silver", "史诗", "🥈", 3, 5.0, 2.4, 1800),
+    ChestTier("gold", "传说", "🥇", 4, 8.0, 3.4, 5400),
+    ChestTier("mythic", "珍品", "💠", 5, 12.0, 4.8, 16000),
 ]
 
 # 出售回收价：与「钓到同稀有度给的功德」完全一致，
@@ -263,18 +290,90 @@ SELL_PRICE: Dict[str, int] = {
 
 CHEST_BY_KEY: Dict[str, ChestTier] = {tier.key: tier for tier in CHEST_TIERS}
 
-# 中文别名 → 等级 key
-TIER_ALIAS: Dict[str, str] = {
-    "木头": "wood", "木": "wood", "wood": "wood",
-    "铁": "iron", "iron": "iron",
-    "银": "silver", "silver": "silver",
-    "金": "gold", "黄金": "gold", "gold": "gold",
-    "秘银": "mythic", "神话": "mythic", "mythic": "mythic",
+
+@dataclass(frozen=True)
+class IncenseTier:
+    """香的档位：上香消耗 1 支，档位越高香火值越高、祝福文案越"贵"。
+
+    ``price`` 是商店单价（积分与功德同价），``value`` 是香火值。
+    """
+
+    key: str
+    name: str
+    emoji: str
+    item: str
+    price: int
+    value: int
+    desc: str
+
+
+INCENSE_TIERS: List[IncenseTier] = [
+    IncenseTier(
+        "line", "线香", "🕯️", "incense_line", 60, 1,
+        "最普通的一炷，细得像根线，烧完也就一会儿。",
+    ),
+    IncenseTier(
+        "aloe", "沉香", "🪵", "incense_aloe", 280, 4,
+        "烟细而直，烧得很慢，香灰不散。",
+    ),
+    IncenseTier(
+        "dragon", "龙涎香", "🐉", "incense_dragon", 1200, 15,
+        "一小块就能烧很久，本来不该出现在这种地方。",
+    ),
+]
+
+INCENSE_BY_KEY: Dict[str, IncenseTier] = {tier.key: tier for tier in INCENSE_TIERS}
+
+# 中文别名 → 档位 key（「上香 沉香」这种写法）
+INCENSE_ALIAS: Dict[str, str] = {
+    "线香": "line", "普通香": "line", "香": "line", "line": "line",
+    "沉香": "aloe", "aloe": "aloe",
+    "龙涎": "dragon", "龙涎香": "dragon", "dragon": "dragon",
 }
+
+# 香火值里程碑：(累计香火值, 物品 id, 数量)；merit 表示直接给功德
+INCENSE_MILESTONES: List[Tuple[int, str, int]] = [
+    (30, "ticket_wood", 1),
+    (150, "merit", 300),
+    (500, "key_silver", 1),
+    (1200, "ticket_gold", 1),
+]
+
+
+def incense_of(text: str) -> Optional[IncenseTier]:
+    """按 key / 别名取香档；未知返回 None。"""
+    key = INCENSE_ALIAS.get(text.strip(), text.strip())
+    return INCENSE_BY_KEY.get(key)
+
+# 中文别名 → 等级 key。
+# 新名（普通/稀有/史诗/传说/珍品）与图鉴稀有度一致；旧名（木头/铁/银/金/秘银）
+# 继续认，老玩家的 `#开宝箱 木头` 不会失效。
+TIER_ALIAS: Dict[str, str] = {
+    "普通": "wood", "木头": "wood", "木": "wood", "wood": "wood",
+    "稀有": "iron", "铁": "iron", "iron": "iron",
+    "史诗": "silver", "银": "silver", "silver": "silver",
+    "传说": "gold", "金": "gold", "黄金": "gold", "gold": "gold",
+    "珍品": "mythic", "秘银": "mythic", "神话": "mythic", "mythic": "mythic",
+}
+
+# 解析命令参数用：按长度降序，避免「银」抢在「秘银」前面被匹配掉
+TIER_WORDS: Tuple[str, ...] = tuple(sorted(TIER_ALIAS, key=len, reverse=True))
+
+
+def tier_from_text(text: str) -> ChestTier:
+    """从一段命令文本里认出宝箱等级（认不出就是普通箱）。
+
+    ``#开宝箱 传说`` / ``#开宝箱 金`` / ``#开宝箱 gold`` 都指向同一档。
+    """
+    raw = str(text or "").strip()
+    for word in TIER_WORDS:
+        if word in raw:
+            return tier_of(word)
+    return CHEST_TIERS[0]
 
 
 def tier_of(key: str) -> ChestTier:
-    """按 key 或中文别名取等级；未知回落到木头。"""
+    """按 key 或中文别名取等级；未知回落到普通箱。"""
     return CHEST_BY_KEY.get(TIER_ALIAS.get(key.strip(), key), CHEST_TIERS[0])
 
 

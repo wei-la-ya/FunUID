@@ -47,11 +47,14 @@ class FunMeritWallet(BaseModel, table=True):
     __table_args__ = {"extend_existing": True}
 
     nickname: str = Field(default="", title="昵称快照")
-    merit: int = Field(default=0, title="累计功德")
+    merit: int = Field(default=0, title="功德余额")
+    earned: int = Field(default=0, title="累计获得功德（只增不减，解锁钓点看它）")
     today_merit: int = Field(default=0, title="今日功德")
     today_date: str = Field(default="", title="今日日期")
     knocks: int = Field(default=0, title="敲击次数")
     incense: int = Field(default=0, title="上香次数")
+    incense_value: int = Field(default=0, title="香火值（按香档累计，里程碑给奖）")
+    incense_date: str = Field(default="", title="上次补免费香烛的日期")
     knock_today: int = Field(default=0, title="今日敲木鱼所得功德")
     knock_date: str = Field(default="", title="敲木鱼计数日期")
 
@@ -125,6 +128,8 @@ class FunMerit(BaseModel, table=True):
             user_id=user_id,
             bot_id=bot_id,
             merit=int(merit or 0),
+            # 老账本没记过「累计获得」，用当前余额当它（解锁进度不会回退）
+            earned=int(merit or 0),
             knocks=int(knocks or 0),
             incense=int(incense or 0),
             nickname=str(nickname or ""),
@@ -227,6 +232,9 @@ class FunMerit(BaseModel, table=True):
         """加/扣功德：改钱包（跨群共用），同时在群聊里累加本群额度。
 
         传负数就是扣；扣到 0 为止，不会出现负功德。
+
+        ``today_merit`` / ``earned`` 只统计**进账**：上香、买鱼饵、买钥匙这类
+        消耗不会把「今日功德」冲成负数，也不会倒扣累计获得（否则解锁钓点会回退）。
         """
         row = await cls._wallet(session, user_id, bot_id, create=True)
         if row is None:  # pragma: no cover - create=True 不会返回 None
@@ -237,7 +245,9 @@ class FunMerit(BaseModel, table=True):
             row.today_merit = 0
 
         row.merit = max(0, row.merit + amount)
-        row.today_merit = max(0, row.today_merit + amount)
+        if amount > 0:
+            row.today_merit = max(0, row.today_merit + amount)
+            row.earned = max(0, row.earned) + amount
         row.knocks = max(0, row.knocks + knock_delta)
         row.incense = max(0, row.incense + incense_delta)
         if nickname:
@@ -284,6 +294,7 @@ class FunMerit(BaseModel, table=True):
             row.merit += gain
             row.today_merit += gain
             row.knock_today += gain
+            row.earned = max(0, row.earned) + gain
         row.knocks += 1
         if nickname:
             row.nickname = nickname
@@ -292,6 +303,54 @@ class FunMerit(BaseModel, table=True):
             session, user_id, bot_id, group_id, gain, 1, 0, nickname
         )
         return row, gain
+
+    @classmethod
+    @with_session
+    async def burn_incense(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        value: int,
+        nickname: str = "",
+    ) -> "FunMeritWallet":
+        """记一次上香：次数 +1、香火值 +``value``。
+
+        香本身在 ``FunItem`` 里扣（商店买的），这里只写账。
+        香火值只增不减，里程碑判定由调用方用「本次之前的值」对比。
+        """
+        row = await cls._wallet(session, user_id, bot_id, create=True)
+        if row is None:  # pragma: no cover
+            raise RuntimeError("功德钱包创建失败")
+        row.incense = max(0, row.incense) + 1
+        row.incense_value = max(0, row.incense_value) + max(0, value)
+        if nickname:
+            row.nickname = nickname
+        await cls._bump_group(session, user_id, bot_id, group_id, 0, 0, 1, nickname)
+        return row
+
+    @classmethod
+    @with_session
+    async def claim_free_incense(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        today_key: str,
+        count: int = 1,
+    ) -> int:
+        """领今天的免费香烛：返回该发几支（今天已领过就是 0）。"""
+        if count <= 0:
+            return 0
+        row = await cls._wallet(session, user_id, bot_id, create=True)
+        if row is None:  # pragma: no cover
+            return 0
+        if row.incense_date == today_key:
+            return 0
+        row.incense_date = today_key
+        return count
 
     # ---------------- 排行 ----------------
 
@@ -425,6 +484,25 @@ class FunMerit(BaseModel, table=True):
             .where(FunMeritWallet.bot_id == bot_id)
         )
         return int((await session.execute(stmt)).scalar() or 0)
+
+    @classmethod
+    @with_read_session
+    async def progress_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        """解锁进度 = **累计获得功德**（只增不减）。
+
+        钓点解锁看这个，不看可花余额：上香 / 买鱼饵 / 买钥匙把钱花掉之后，
+        已经解锁的钓点不会突然上锁（DESIGN.md 7.2）。
+        老数据没有 ``earned`` 时回落到余额，保证不会比余额还低。
+        """
+        stmt = (
+            select(FunMeritWallet.earned, FunMeritWallet.merit)
+            .where(FunMeritWallet.user_id == user_id)
+            .where(FunMeritWallet.bot_id == bot_id)
+        )
+        row = (await session.execute(stmt)).first()
+        if row is None:
+            return 0
+        return max(int(row[0] or 0), int(row[1] or 0))
 
     @classmethod
     @with_read_session
@@ -821,7 +899,13 @@ class FunKeybox(BaseModel, table=True):
         today_key: str,
         need: int,
     ) -> tuple["FunKeybox", bool, bool]:
-        """每天最多掉一片；返回 (行, 是否掉落, 是否合成钥匙)。"""
+        """每天最多掉一片；返回 (行, 是否掉落, 是否合成钥匙)。
+
+        **钥匙只存在 ``FunItem`` 里**（``key_wood`` 等，按等级分开）。
+        这里合成成功只返回 ``earned=True``，由调用方去 ``FunItem.add``，
+        不再偷偷给本表的 ``keys`` 加一 —— 否则同一个碎片会同时点亮两个账本，
+        钱包里显示「5 把钥匙」，开箱却提示「你没有钥匙」。
+        """
         row = await cls.get_or_create(user_id, bot_id, group_id)
         # 幂等检查必须在写事务内：同时敲木鱼/抛竿时也只能领一片。
         if row.last_drop == today_key:
@@ -835,7 +919,6 @@ class FunKeybox(BaseModel, table=True):
 
         if row.pieces >= max(1, need):
             row.pieces = 0
-            row.keys += 1
             return row, True, True
         return row, True, False
 
@@ -844,7 +927,11 @@ class FunKeybox(BaseModel, table=True):
     async def use_key(
         cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
     ) -> tuple["FunKeybox", bool]:
-        """消耗一把钥匙开箱。返回 (行, 是否成功)。"""
+        """（历史接口）消耗一把钥匙开箱。
+
+        生产路径不用它：钥匙存在 ``FunItem``（按等级分开），开箱走
+        ``hub.open_box`` → ``FunItem.spend``。这里只操作 ``keys`` 这个遗留计数。
+        """
         row = await cls.get_or_create(user_id, bot_id, group_id)
         if row.keys <= 0:
             return row, False
@@ -872,15 +959,20 @@ class FunKeybox(BaseModel, table=True):
         group_id: str,
         count: int,
         need: int = 3,
-    ) -> "FunKeybox":
-        """宝箱额外给的碎片：不受「每天一片」限制，够了就地合木头钥匙。"""
+    ) -> tuple["FunKeybox", int]:
+        """宝箱额外给的碎片：不受「每天一片」限制。
+
+        返回 ``(行, 这次就地合成了几把木头钥匙)``。合出来的钥匙要由调用方写进
+        ``FunItem`` —— 本表的 ``keys`` 只是历史遗留计数，不再当钱用。
+        """
         row = await cls.get_or_create(user_id, bot_id, group_id)
         row.pieces += max(0, count)
         per_key = max(1, need)
+        merged = 0
         while row.pieces >= per_key:
             row.pieces -= per_key
-            row.keys += 1
-        return row
+            merged += 1
+        return row, merged
 
     @classmethod
     @with_session
@@ -909,10 +1001,11 @@ class FunKeybox(BaseModel, table=True):
         keys: int = 0,
         points: int = 0,
     ) -> tuple["FunKeybox", Optional["FunMerit"], Optional["FunFishStat"], bool]:
-        """原子消费钥匙并发放宝箱奖励。
+        """（历史接口）原子消费钥匙并发放宝箱奖励。
 
-        奖励可以是：功德 / 稀有抛竿券 / 碎片 / 钥匙 / 积分，全部在同一个写事务里，
-        不会出现「钥匙扣了但奖励没发」。
+        生产路径走 ``hub.open_box``：那时钥匙已经按等级存在 ``FunItem``，
+        这里操作的 ``keys`` 只是遗留计数。保留是为了老脚本/管理口沿用。
+        奖励可以是：功德 / 稀有抛竿券 / 碎片 / 钥匙 / 积分。
         """
         box = await cls.get_or_create(user_id, bot_id, group_id)
         if box.keys <= 0:
@@ -2798,6 +2891,11 @@ _FUNUID_SCHEMA_PATCHES = [
     # 木鱼每日上限 / 钓鱼鱼饵：老库补列
     "ALTER TABLE funmerit ADD COLUMN knock_today INTEGER DEFAULT 0",
     "ALTER TABLE funmerit ADD COLUMN knock_date TEXT DEFAULT ''",
+    # 功德钱包补「累计获得」列（解锁钓点看它，见 FunMerit.progress_of）
+    "ALTER TABLE funmeritwallet ADD COLUMN earned INTEGER DEFAULT 0",
+    # 上香改了玩法：香材从商店买，这里记香火值与「今天补过免费香没有」
+    "ALTER TABLE funmeritwallet ADD COLUMN incense_value INTEGER DEFAULT 0",
+    "ALTER TABLE funmeritwallet ADD COLUMN incense_date TEXT DEFAULT ''",
     "ALTER TABLE funfishstat ADD COLUMN bait INTEGER DEFAULT 0",
     "ALTER TABLE funfishstat ADD COLUMN bait_date TEXT DEFAULT ''",
     "ALTER TABLE funfishrecord ADD COLUMN sold INTEGER DEFAULT 0",
@@ -2864,9 +2962,9 @@ async def _seed_wallets() -> None:
         # 3) 缺啥补啥（并发安全）
         """
         INSERT OR IGNORE INTO funmeritwallet
-            (user_id, bot_id, nickname, merit, today_merit, today_date,
+            (user_id, bot_id, nickname, merit, earned, today_merit, today_date,
              knocks, incense, knock_today, knock_date)
-        SELECT user_id, bot_id, MAX(nickname), SUM(merit), 0, '',
+        SELECT user_id, bot_id, MAX(nickname), SUM(merit), SUM(merit), 0, '',
                SUM(knocks), SUM(incense), 0, ''
         FROM funmerit GROUP BY user_id, bot_id
         """,
@@ -2877,6 +2975,8 @@ async def _seed_wallets() -> None:
                SUM(spent), COALESCE(MAX(last_at), 0)
         FROM funpoint GROUP BY user_id, bot_id
         """,
+        # 4) 老钱包行补「累计获得」：至少等于当前余额，解锁进度不会因为升级回退
+        "UPDATE funmeritwallet SET earned = merit WHERE earned IS NULL OR earned < merit",
     ]
 
     async with _base_models.async_maker() as session:

@@ -350,10 +350,12 @@ async def _settle(
         ]
     else:
         # 先取当前余额，再用积分账本统一扣款；实扣不会超过余额或配置值。
+        before = await FunPoint.total_of(round_.user_id, round_.bot_id)
         point_row = await FunPoint.add_points(
             round_.user_id, round_.bot_id, round_.group_id, -_penalty()
         )
-        actual_deduction = min(point_row.spent, _penalty())
+        # spent 是「累计消耗」，不是本次实扣；用余额差值算，别把历史总数显示给玩家
+        actual_deduction = max(0, before - point_row.score)
         headline = "💨 找守岸人失败"
         if reason == "wrong" and wrong_name:
             hint = f"点错了，你点的是 **{wrong_name}**"

@@ -18,7 +18,7 @@
 | 后台 | 无 | `@site.register_admin` 十一张表可视管理 |
 | 定时 | 无（靠日期 key） | 无（保留日期 key 的方案） |
 
-**核心逻辑 100% 保留**：48 条鱼、稀有度权重、世界事件槽位算法、抢答状态机、审核链、报告分词。
+**核心逻辑 100% 保留**：98 条鱼、稀有度权重、世界事件槽位算法、抢答状态机、审核链、报告分词。
 
 ---
 
@@ -42,32 +42,36 @@ FunUID/                          ← 插件根（仓库名）
     ├── __full__.py               ← 空文件
     ├── version.py
     ├── funuid_fish/              ← 钓鱼命令
-    ├── funuid_woodfish/          ← 木鱼命令
-    ├── funuid_race/              ← 抢答命令
-    ├── funuid_report/            ← 群报告 + 被动统计
+    ├── funuid_woodfish/          ← 木鱼命令（含上香）
+    ├── funuid_shop/              ← 商店命令（积分/功德都在这花）
     ├── funuid_superpower/        ← 超能力命令
     ├── funuid_xieyin/            ← 谐音梗命令
     ├── funuid_pig/               ← 今日小猪命令
     ├── funuid_schulte/           ← 舒尔特方格命令
     ├── funuid_shore/             ← 找守岸人命令
+    ├── funuid_sign/              ← 每日签到
+    ├── funuid_profile/           ← 昵称/头像缓存
+    ├── funuid_food/              ← 吃什么
+    ├── funuid_daily/             ← 每日密码
     ├── funuid_hub/               ← 系统主页
     ├── funuid_help/              ← 帮助
-    ├── funuid_status/            ← 状态卡
     ├── funuid_config/            ← 配置
     └── utils/                    ← 全部业务逻辑
-        ├── data.py               ← 常量（鱼/水域/事件）
+        ├── data.py               ← 常量（鱼/水域/事件/香档/宝箱等级）
         ├── logic.py              ← 纯函数（事件/抽取/Markdown）
         ├── msg.py                ← 消息构造
         ├── database/models.py    ← 18 张表 + 查询方法
         ├── resource/RESOURCE_PATH.py
-        ├── fish.py / woodfish.py / race.py
-        ├── report.py / superpower.py
+        ├── fish.py / woodfish.py
+        ├── shop.py               ← 商店目录 + 购买结算
+        ├── points.py / signin.py
+        ├── superpower.py
         ├── xieyin.py / pig.py    ← 移植玩法
         ├── schulte.py            ← 舒尔特方格（对局在内存）
         ├── shore.py              ← 找守岸人（延迟出现 + 超时判负）
         ├── pig_resource.py       ← 小猪资源同步（官方清单）
         ├── card.py               ← 卡片排版（小猪卡 / 结果卡 / 图鉴 / 题面）
-        └── hub.py                ← 串联层
+        └── hub.py                ← 串联层（钱包 / 开箱 / 世界事件）
 ```
 
 ---
@@ -114,7 +118,7 @@ utils/logic.py           纯函数层：无 IO，可单测
 | --- | --- | --- |
 | `FunMerit` | user + bot + group | 功德账本 |
 | `FunFishRecord` | + fish_id | 图鉴，每条鱼一行 |
-| `FunFishStat` | user + bot + group | 竿数 / 钓点 / 稀有券 |
+| `FunFishStat` | user + bot + group | 竿数 / 钓点 / 抛竿券 |
 | `FunKeybox` | user + bot + group | 碎片 / 钥匙 / 开箱数 |
 | `FunSuperpower` | bot + day | 当日题目（一天一条，全局） |
 | `FunSuperpowerVote` | bot + day + user | 每人每天一条（等价原版 `user{}`） |
@@ -132,7 +136,7 @@ utils/logic.py           纯函数层：无 IO，可单测
 **① 一行一实体，不做 JSON 塞字段**
 
 原版图鉴是 `{"p01": 3, "r07": 1}` 一个对象。迁过来变成每鱼一行。
-好处是 WebConsole 能直接看/改单条，坏处是查询变多——但图鉴最多 48 行，无所谓。
+好处是 WebConsole 能直接看/改单条，坏处是查询变多——但图鉴最多 1050 行，无所谓。
 
 **② 列表型字段存字符串**
 
@@ -368,22 +372,36 @@ event = WORLD_EVENTS[hash(slot) % len(WORLD_EVENTS)]
 
 ## 7. 串联设计
 
-### 7.1 功德是钓鱼经济的货币（另有积分）
+### 7.1 两套货币 + 一家商店
 
-没做「金币/积分/鱼币」多套货币。多套货币看着丰富，实际玩家算不清账，
-而且每套都要单独设计产出消耗比。
+功德与积分不是「金币/积分/鱼币」那种多套货币：它们**产出不重叠、用途不重叠**，
+唯一的公共出口是商店（`utils/shop.py`）。
 
-一套功德，四个产出点（木鱼/抢答/钓鱼/开箱）、两个消耗点（上香/解锁水域）。
-
-### 7.2 水域用「累计功德」判断，不是消耗
-
-```python
-def is_water_unlocked(water, merit):
-    return merit >= WATERS[water].unlock_merit
+```
+功德：木鱼（200/天封顶）/ 钓鱼 → 解锁钓点、商店、香火
+积分：签到 / 谐音梗 / 舒尔特 / 守岸人 / 小猪 / 卖鱼 → 商店、积分榜
+商店：两币同价买 材料 / 钥匙 / 抛竿券 / 符；聚德铃是唯一明码兑换（400 积分 → 100 功德）
 ```
 
-如果用消耗，玩家会纠结「攒着上香还是开图鉴」，两个系统抢资源。
-用累计判断，功德花了也不影响解锁进度。
+三条线保证「买→换对面货币」不会变成印钞机：
+
+1. 开箱返还 ≤ 钥匙基准价（默认 30%~80%，热潮也不许超 100%）
+2. 鱼饵 50/个，而池塘单竿期望功德只有 2.83
+3. 聚德铃 0.25 的汇率比开箱的 0.3~0.8 更差 —— 想换功德，还是得去开箱/钓鱼
+
+**每日上限只限敲木鱼**（`woodfish_daily_cap`）：它不是「功德日上限」，钓鱼、开箱、
+香火里程碑都不受它约束。这样玩家不会因为上限到了就退出，还能换玩法继续产出。
+
+### 7.2 水域用「累计功德」判断，不是余额
+
+```python
+def is_water_unlocked(water, progress):      # progress = FunMerit.progress_of(...)
+    return progress >= WATERS[water].unlock_merit
+```
+
+`progress` 取的是钱包里的**累计获得功德**（`FunMeritWallet.earned`，只增不减），
+不是可花余额。如果用余额，玩家上香/买鱼饵/买钥匙之后，已经解锁的钓点会突然上锁 ——
+早期版本就是这么踩的坑，现在有 `test_panels` / `test_db` 守着。
 
 ### 7.3 碎片挂在已有行为上
 
@@ -396,13 +414,26 @@ frag_tip = await maybe_drop_fragment(...)   # 拼到消息末尾
 
 这样碎片成了「去玩别的功能」的理由，而不是又一个要单独记着的入口。
 
-### 7.4 开箱 → 稀有券 → 钓鱼 的闭环
+### 7.4 开箱 → 抛竿券 → 钓鱼 的闭环
 
-开箱不发鱼，发「稀有抛竿券」（存在 `FunFishStat.tickets`）。
-下一竿自动消耗，稀有率 ×5。
+开箱不发鱼，发「稀有抛竿券」（按等级存在 `FunItem`，`ticket_wood` / `ticket_gold` …）。
+下一竿自动消耗**最高级**一张，稀有率 ×2（普通）到 ×12（珍品）。
+
+**加成是乘算**：`世界事件 × 券 × 渔汛符`，上限 `RARE_BOOST_CAP = 80`（正常最高 ×72）。
+因为 `roll_fish` 只放大非普通鱼的权重，叠满的效果是「普通鱼被挤出去」，
+传说率从 0.3% 涨到 1.6%，但期望功德只从 3.4 涨到 9.0 —— 收益在图鉴，不在钱（见 ECOSYSTEM 2.5）。
+
+**箱内是抽的，不是必给**：先掷件数（0~3，普通 40% 空箱、秘银 8%），再逐件抽池子
+（同档位券 / 碎片 / 积分 / 同档位钥匙 / 降档券）。功德是另一条线，按钥匙价 30%~80% 保底返现。
+必给的话，每天一片碎片就能稳定换 1~3 张券，券的稀缺性直接归零 —— 所以这里必须是概率。
 
 **为什么不在开箱时直接给鱼**：那会让 fishing 和 keybox 互相 import 成环。
-券是单向依赖——keybox 只写 `tickets`，fish 只读和消耗。
+券是单向依赖——keybox 只写 `FunItem`，fish 只读和消耗。
+
+**钥匙也只有一本账**：`FunItem` 的 `key_wood` / `key_iron` …；`FunKeybox`
+只管碎片、开箱计数和「今天掉没掉片」。早期两处都记账，结果钱包显示 5 把钥匙、
+开箱却说没有 —— 现在 `add_fragment` 只报「该合成了」，由 `hub.maybe_drop_fragment`
+写给 `FunItem`。
 
 ### 7.5 移植玩法不进功德经济
 
@@ -715,7 +746,7 @@ core 侧不会把它写进 `CoreGroup.group_name`，所以 WebConsole 群列表�
 2. **世界事件全局同步**——所有群同一时刻同一事件。想每群不同需要给 `slot` 加群号盐。
 3. **钓鱼图鉴按「群 + 人」隔离**——同一个人在 A/B 群的图鉴分开。
 4. **超能力是全局共享**——与原版一致，一天一题、投票和评论不分群。
-5. **稀有券自动消耗**——不能攒着等渔汛。要改的话加一个 `用券` 命令即可。
+5. **抛竿券自动消耗**——不想被自动吃掉就把 `fish_ticket_auto` 关掉，改用 `用券`。
 6. **抢答的毫秒是进程内相对时间**——`time.monotonic()`，不能跨机器人比较。
 7. **QQ 官方 md 的表格渲染未真机验证**——代码层面是标准 GFM，但没连真 QQ 试过。
    如果客户端不渲染，需要在 `msg.py` 加开关回退到列表。
