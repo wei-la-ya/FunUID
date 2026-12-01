@@ -10,12 +10,30 @@ from typing import List
 
 MASK = "***"
 
+# 昵称默认屏蔽词：辱骂 / 引流广告 / 违规交易
+# 只放长度 ≥2 的词，避免「操作」「方便」这类正常词被误伤
+DEFAULT_NAME_BAN_WORDS: List[str] = [
+    # 辱骂
+    "傻逼", "傻子", "脑残", "智障", "弱智", "废物", "垃圾人", "狗东西",
+    "狗屎", "滚蛋", "你妈", "他妈", "尼玛", "妈的", "贱人", "婊子",
+    "畜生", "去死", "死全家", "全家死", "rnmsl", "nmsl", "cnm", "tmd",
+    # 引流 / 广告
+    "加微信", "加qq", "加群", "私聊我", "私我", "免费领", "免费送",
+    "一手货源", "代练", "代打", "刷钻", "刷单", "兼职日结", "日赚",
+    "抖音号", "公众号", "扫码进", "点击链接", "网址",
+    # 违规交易
+    "出售账号", "收号", "买号", "卖号", "外挂", "辅助脚本", "破解版",
+]
+
 
 def _words() -> List[str]:
     from ..funuid_config import cfg_bool, cfg_list
     from .superpower import BUILTIN_BAN_WORDS
 
     words: List[str] = []
+    # 昵称默认词：开关默认开，老配置里存的是空列表也能生效
+    if cfg_bool("name_filter_builtin"):
+        words.extend(DEFAULT_NAME_BAN_WORDS)
     if cfg_bool("superpower_builtin"):
         words.extend(BUILTIN_BAN_WORDS)
     words.extend(cfg_list("superpower_banwords"))
