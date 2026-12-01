@@ -2724,6 +2724,95 @@ _MERGE_PLAN: List[Tuple[str, Tuple[str, ...], Tuple[str, ...]]] = [
 ]
 
 
+
+
+async def _seed_wallets() -> None:
+    """把历史账本补成钱包行。
+
+    钱包是新增的表：老库里只有 ``FunMerit`` / ``FunPoint``（按群一行），
+    没有钱包就意味着这些人在全服榜、本群榜里都查不到 —— 榜会直接空掉。
+    这里按 (user, bot) 汇总一次，补齐缺的钱包。
+    """
+    from gsuid_core.utils.database import base_models as _base_models
+
+    async with _base_models.async_maker() as session:
+        # ---- 功德 ----
+        merit_rows = (
+            await session.execute(
+                select(
+                    FunMerit.user_id,
+                    FunMerit.bot_id,
+                    func.coalesce(func.sum(FunMerit.merit), 0),
+                    func.coalesce(func.sum(FunMerit.knocks), 0),
+                    func.coalesce(func.sum(FunMerit.incense), 0),
+                    func.max(FunMerit.nickname),
+                ).group_by(FunMerit.user_id, FunMerit.bot_id)
+            )
+        ).all()
+        have = set(
+            (
+                await session.execute(
+                    select(FunMeritWallet.user_id, FunMeritWallet.bot_id)
+                )
+            ).all()
+        )
+        seeded = 0
+        for user_id, bot_id, merit, knocks, incense, nickname in merit_rows:
+            if (user_id, bot_id) in have:
+                continue
+            session.add(
+                FunMeritWallet(
+                    user_id=user_id,
+                    bot_id=bot_id,
+                    merit=int(merit or 0),
+                    knocks=int(knocks or 0),
+                    incense=int(incense or 0),
+                    nickname=str(nickname or ""),
+                )
+            )
+            seeded += 1
+
+        # ---- 积分 ----
+        point_rows = (
+            await session.execute(
+                select(
+                    FunPoint.user_id,
+                    FunPoint.bot_id,
+                    func.coalesce(func.sum(FunPoint.score), 0),
+                    func.coalesce(func.sum(FunPoint.earned), 0),
+                    func.coalesce(func.sum(FunPoint.spent), 0),
+                    func.coalesce(func.max(FunPoint.last_at), 0),
+                    func.max(FunPoint.nickname),
+                ).group_by(FunPoint.user_id, FunPoint.bot_id)
+            )
+        ).all()
+        have_points = set(
+            (
+                await session.execute(
+                    select(FunPointWallet.user_id, FunPointWallet.bot_id)
+                )
+            ).all()
+        )
+        for user_id, bot_id, score, earned, spent, last_at, nickname in point_rows:
+            if (user_id, bot_id) in have_points:
+                continue
+            session.add(
+                FunPointWallet(
+                    user_id=user_id,
+                    bot_id=bot_id,
+                    score=int(score or 0),
+                    earned=int(earned or 0),
+                    spent=int(spent or 0),
+                    last_at=int(last_at or 0),
+                    nickname=str(nickname or ""),
+                )
+            )
+            seeded += 1
+
+        if seeded:
+            await session.commit()
+            logger.info(f"[FunUID] 钱包补齐 {seeded} 条（历史账本 → 按人余额）")
+
 async def _merge_group_rows(model, keys: Tuple[str, ...], sums: Tuple[str, ...]) -> int:
     """把 ``group_id != ''`` 的历史行合并进一条 ``group_id=''`` 的行。
 
@@ -2783,6 +2872,40 @@ async def _merge_group_rows(model, keys: Tuple[str, ...], sums: Tuple[str, ...])
         return merged
 
 
+
+
+# 老代码 str(ev.group_id) 会把私聊写成字符串 "None"，gid() 之后写成 ""。
+# 这两种都不是真群，留着只会污染数据（余额已进钱包），启动时清理掉。
+# 只清理「余额已进钱包」的两张表。
+# 谐音梗 / 舒尔特没有钱包兜底，私聊那几行删了就真丢分，
+# 留着也不影响群榜（那些行的群号永远匹配不到真群）。
+_FAKE_GROUP_TABLES = (
+    "FunMerit",
+    "FunPoint",
+)
+
+
+async def _cleanup_fake_groups() -> None:
+    """删除 ``group_id`` 为 ``'None'`` / ``''`` 的假群行（余额已在钱包里）。"""
+    from sqlalchemy import delete
+    from gsuid_core.utils.database import base_models as _base_models
+
+    async with _base_models.async_maker() as session:
+        removed = 0
+        for name in _FAKE_GROUP_TABLES:
+            model = globals().get(name)
+            if model is None:
+                continue
+            if "group_id" not in model.__table__.columns:
+                continue
+            result = await session.execute(
+                delete(model).where(model.group_id.in_(("None", "")))
+            )
+            removed += int(result.rowcount or 0)
+        await session.commit()
+        if removed:
+            logger.info(f"[FunUID] 清理假群记录 {removed} 条（'None' / 空群号）")
+
 async def _migrate_per_user_tables() -> None:
     """启动时把各玩法表统一成「按人一份」。"""
     for name, keys, sums in _MERGE_PLAN:
@@ -2820,9 +2943,9 @@ async def _ensure_funuid_schema() -> None:
         return_exceptions=True,
     )
     # 历史各群行合并成「按人一份」，失败不影响启动
-    migrate_results = await asyncio.gather(
-        _migrate_per_user_tables(), return_exceptions=True
-    )
+    migrate_results = []
+    for step in (_seed_wallets, _cleanup_fake_groups, _migrate_per_user_tables):
+        migrate_results.append(await asyncio.gather(step(), return_exceptions=True))
     for result in migrate_results:
         if isinstance(result, BaseException):
             logger.debug(f"[FunUID] 按人合并失败: {result}")
