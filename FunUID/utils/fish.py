@@ -14,12 +14,14 @@ from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
 from ..utils.msg import tip, ActionResult, hr, btn, panel, text_msg, with_image
-from ..utils.dex_card import dex_card
+from ..utils.dex_card import RARITY_ORDER, dex_card, group_by_rarity
 from ..utils.points import award_points
 from ..utils.shop import merit_price
 from ..utils.sprites import icon as sprite_icon
 from ..utils.sprites import strip as sprite_strip
-from ..utils.list_card import Row, list_card
+from ..utils.list_card import Row, list_card, section_card
+from ..utils.water import unlock_price, unlocked_waters
+from ..utils.data import water_item
 from ..utils.achievements import achievement_lines, check_achievements
 from ..utils.data import (
     FISH,
@@ -322,11 +324,11 @@ async def do_cast(
         return ActionResult(tip(f"今天已经钓了 {cap} 竿，鱼也要休息。", [[btn("看图鉴", "图鉴"), btn("回首页", "首页")]]))
 
     water = stat.water if stat.water in WATERS else "pond"
-    progress = await FunMerit.progress_of(user_id, bot_id)
-    if not is_water_unlocked(water, progress):
+    unlocked = await unlocked_waters(user_id, bot_id, group_id)
+    if not is_water_unlocked(water, unlocked):
         return ActionResult(tip(
-            f"{WATERS[water].name} 还没解锁，需要累计功德 {WATERS[water].unlock_merit}"
-            f"（你现在累计 {progress}）。",
+            f"{WATERS[water].name} 还没解锁：`#解锁钓点 {WATERS[water].name.split(' ')[-1]}` "
+            f"花 {WATERS[water].unlock_merit} 功德或积分买断。",
             [[btn("换钓点", "钓点"), btn("敲木鱼攒功德", "木鱼")]],
         ))
 
@@ -691,14 +693,17 @@ async def water_list(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     if not cfg_bool("fish_enable"):
         return tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
     merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
-    progress = await FunMerit.progress_of(user_id, bot_id)
+    unlocked = await unlocked_waters(user_id, bot_id, group_id)
     dex = await FunFishRecord.get_dex(user_id, bot_id, group_id)
     owned_map: Dict[str, int] = {row.fish_id: row.count for row in dex}
 
     rows: List[Sequence[str]] = []
     for key, water in WATERS.items():
         owned = sum(1 for fish in pool_of(key) if owned_map.get(fish.id, 0) > 0)
-        status = dex_summary(key, owned) if is_water_unlocked(key, progress) else f"🔒 {water.unlock_merit} 功德"
+        if is_water_unlocked(key, unlocked):
+            status = dex_summary(key, owned)
+        else:
+            status = f"🔒 {num(water.unlock_merit)}（功德或积分）"
         rows.append([water.name, status, water.desc])
 
     content = "\n".join([
@@ -706,13 +711,21 @@ async def water_list(user_id: str, bot_id: str, group_id: str) -> List[Message]:
         "",
         md_table(["钓点", "进度", "说明"], rows, ["left", "center", "left"]),
         "",
-        f"> 解锁看**累计功德 {num(progress)}**（花掉不会掉档），当前可花 **{num(_merit_of(merit_row))}**。",
+        f"> 当前功德 **{num(_merit_of(merit_row))}**；解锁一次买断，功德积分同价。",
     ])
+
+    water_buttons = []
+    for key, water in WATERS.items():
+        if key == "pond" or is_water_unlocked(key, unlocked):
+            continue
+        short = water.name.split(" ")[-1]
+        water_buttons.append([btn(f"解锁{short} {water.unlock_merit}", f"解锁钓点 {short}")])
 
     return panel(content, [
         [btn("池塘", "切池塘"), btn("河湾", "切河湾"), btn("月牙湖", "切月牙湖")],
-        [btn("外海", "切外海"), btn("温泉", "切温泉"), btn("雾泽", "切雾泽")],
-        [btn("深渊", "切深渊"), btn("回首页", "首页")],
+        [btn("外海", "切外海"), btn("温泉", "切温泉"), btn("雾泽", "切雾泽"), btn("深渊", "切深渊")],
+        *water_buttons[:2],
+        [btn("回首页", "首页")],
     ])
 
 
@@ -724,66 +737,143 @@ async def switch_water(user_id: str, bot_id: str, group_id: str, water_key: str)
         await FunFishStat.set_water(user_id, bot_id, group_id, "pond")
         return tip("已回到村口池塘。", [[btn("抛竿", "抛竿"), btn("钓点", "钓点")]])
 
-    progress = await FunMerit.progress_of(user_id, bot_id)
-    if not is_water_unlocked(water_key, progress):
+    unlocked = await unlocked_waters(user_id, bot_id, group_id)
+    if not is_water_unlocked(water_key, unlocked):
+        short = WATERS[water_key].name.split(" ")[-1]
         return tip(
-            f"{WATERS[water_key].name} 需要累计功德 {WATERS[water_key].unlock_merit}"
-            f"（你现在累计 {progress}）。",
-            [[btn("换钓点", "钓点"), btn("敲木鱼攒功德", "木鱼")]],
+            f"{WATERS[water_key].name} 还没解锁：花 {WATERS[water_key].unlock_merit} "
+            f"功德或积分买断。",
+            [
+                [btn(f"解锁{short}", f"解锁钓点 {short}"), btn("换钓点", "钓点")],
+            ],
         )
 
     await FunFishStat.set_water(user_id, bot_id, group_id, water_key)
     return tip(f"已切换到 {WATERS[water_key].name}。", [[btn("抛竿", "抛竿"), btn("钓点", "钓点")]])
 
 
+async def unlock_water(
+    user_id: str,
+    bot_id: str,
+    group_id: str,
+    water_key: str,
+    currency: str = "merit",
+) -> List[Message]:
+    """花功德或积分买断一个钓点（一次付费，永久有效）。"""
+    water = WATERS.get(water_key)
+    if water is None:
+        return tip("没有这个钓点。", [[btn("看钓点", "钓点"), btn("回首页", "首页")]])
+
+    unlocked = await unlocked_waters(user_id, bot_id, group_id)
+    if is_water_unlocked(water_key, unlocked):
+        return tip(f"{water.name} 已经解锁了。", [[btn("切过去", f"切{water.key}"), btn("看钓点", "钓点")]])
+
+    price = max(0, water.unlock_merit)
+    today = today_key()
+    if currency == "merit":
+        row = await FunMerit.get_merit(user_id, bot_id, group_id)
+        have = _merit_of(row)
+        if have < price:
+            return tip(
+                f"功德不够：{water.name} 要 {num(price)} 功德（你有 {num(have)}）。",
+                [[btn("敲木鱼", "木鱼"), btn("换积分付", f"解锁钓点 {water.name.split(' ')[-1]} 积分")]],
+            )
+        await FunMerit.add_merit(user_id, bot_id, group_id, -price, today)
+    else:
+        point_row = await FunPoint.get_points(user_id, bot_id, group_id)
+        have = point_row.score if point_row is not None else 0
+        if have < price:
+            return tip(
+                f"积分不够：{water.name} 要 {num(price)} 积分（你有 {num(have)}）。",
+                [[btn("我的积分", "我的积分"), btn("换功德付", f"解锁钓点 {water.name.split(' ')[-1]}")]],
+            )
+        spent = await FunPoint.spend_points(user_id, bot_id, group_id, price)
+        if spent < price:  # 并发兜底
+            await FunPoint.add_points(user_id, bot_id, group_id, spent)
+            return tip(f"积分不够：{water.name} 要 {num(price)} 积分。", [[btn("我的积分", "我的积分")]])
+
+    await FunItem.add(user_id, bot_id, group_id, water_item(water_key), 1)
+    unit = "功德" if currency == "merit" else "积分"
+    logger.info(f"[FunUID] {user_id} 解锁钓点 {water.name}（{price} {unit}）")
+    return panel(
+        "\n".join(
+            [
+                f"## 🗺️ 解锁了 {water.name}",
+                "",
+                f"> {water.desc}",
+                "",
+                f"花费：**{num(price)}** {unit}（一次买断，永久有效）",
+                "",
+                f"> 已经切到 {water.name}，直接 `#抛竿` 就行。",
+            ]
+        ),
+        [[btn("抛竿", "抛竿"), btn("图鉴", f"图鉴 {water.name.split(' ')[-1]}")], [btn("钓点", "钓点"), btn("回首页", "首页")]],
+    )
+
+
 async def dex_overview(user_id: str, bot_id: str, group_id: str) -> List[Message]:
-    """图鉴总览。"""
+    """图鉴总览（**出图**）：按水域 + 按稀有度两张小表，不再堆一张长表格。"""
     if not cfg_bool("fish_enable"):
         return tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
     dex = await FunFishRecord.get_dex(user_id, bot_id, group_id)
     owned_ids = {row.fish_id for row in dex if row.count > 0}
+    unlocked = await unlocked_waters(user_id, bot_id, group_id)
 
-    rows: List[Sequence[str]] = []
+    water_rows: List[Row] = []
     for key, water in WATERS.items():
-        owned = sum(1 for fish in pool_of(key) if fish.id in owned_ids)
-        rows.append([water.name, dex_summary(key, owned)])
+        pool = pool_of(key)
+        owned = sum(1 for fish in pool if fish.id in owned_ids)
+        status = "已解锁" if is_water_unlocked(key, unlocked) else f"🔒 {num(water.unlock_merit)}"
+        water_rows.append([None, [water.name, f"{owned} / {len(pool)}", status]])
 
-    legends = [fish for fish in FISH if fish.rarity == "legend"]
-    legend_owned = sum(1 for fish in legends if fish.id in owned_ids)
+    rarity_rows: List[Row] = []
+    for rarity_key in RARITY_ORDER:
+        rarity = rarity_of(rarity_key)
+        pool = [fish for fish in FISH if fish.rarity == rarity_key]
+        if not pool:
+            continue
+        owned = sum(1 for fish in pool if fish.id in owned_ids)
+        sample = next((fish for fish in pool if fish.id in owned_ids), pool[0])
+        rarity_rows.append([sample.id, [f"{rarity.stars} {rarity.label}", f"{owned} / {len(pool)}", ""]])
 
-    content = "\n".join([
-        "## 📖 钓鱼图鉴",
-        "",
-        f"总收集 **{len(owned_ids)} / {TOTAL_FISH}**",
-        "",
-        md_table(["水域", "进度"], rows, ["left", "right"]),
-        "",
-        hr(),
-        f"传说鱼 **{legend_owned} / {len(legends)}**",
-        "",
-        md_table(
-            ["传说鱼", "状态"],
-            [
-                [
-                    fish.name if fish.id in owned_ids else "🔒 ？？？",
-                    "已收藏" if fish.id in owned_ids else "未发现",
-                ]
-                for fish in legends
-            ],
-            ["left", "center"],
-        ),
-        "",
-        f"> {event_line()}",
-    ])
-
-    return panel(content, [
-        [btn("池塘", "图鉴 池塘"), btn("河湾", "图鉴 河湾")],
+    image = await section_card(
+        "钓鱼图鉴",
+        f"总收集 {len(owned_ids)} / {TOTAL_FISH}",
+        [
+            (
+                "按水域",
+                ["钓点", "收集", "解锁"],
+                [420, 160, 160],
+                ["left", "right", "right"],
+                water_rows,
+            ),
+            (
+                "按稀有度",
+                ["档位", "收集", ""],
+                [420, 160, 160],
+                ["left", "right", "right"],
+                rarity_rows,
+            ),
+        ],
+    )
+    caption = f"> 总收集 **{len(owned_ids)} / {TOTAL_FISH}**　点水域名看分段图鉴"
+    buttons = [
+        [btn("池塘", "图鉴 池塘"), btn("河湾", "图鉴 河湾"), btn("月牙湖", "图鉴 月牙湖")],
+        [btn("外海", "图鉴 外海"), btn("温泉", "图鉴 温泉"), btn("雾泽", "图鉴 雾泽"), btn("深渊", "图鉴 深渊")],
         [btn("抛竿", "抛竿"), btn("回首页", "首页")],
-    ])
+    ]
+    if image is None:
+        return panel(caption, buttons)
+    return with_image(image, panel(caption, buttons))
 
 
-async def dex_of_water(user_id: str, bot_id: str, group_id: str, water_key: str) -> List[Message]:
-    """单个水域的图鉴（**出图**）：解锁的正常展示，未解锁只有黑色轮廓。"""
+async def dex_of_water(
+    user_id: str, bot_id: str, group_id: str, water_key: str, rarity_key: str = "all"
+) -> List[Message]:
+    """单个水域的图鉴（**出图**）：按稀有度分段，未解锁只有黑色轮廓。
+
+    ``rarity_key`` 不是 ``all`` 时只出那一档（图短很多，适合手机上翻）。
+    """
     if not cfg_bool("fish_enable"):
         return tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
     if water_key not in WATERS:
@@ -799,14 +889,33 @@ async def dex_of_water(user_id: str, bot_id: str, group_id: str, water_key: str)
     ]
     owned = sum(1 for _fish, unlocked, _count in entries if unlocked)
 
-    image = await dex_card(WATERS[water_key].name, entries, owned, len(pool))
+    if rarity_key in RARITY_ORDER:
+        picked = [entry for entry in entries if entry[0].rarity == rarity_key]
+        groups = group_by_rarity(picked)
+        suffix = rarity_of(rarity_key).label
+        title = f"{WATERS[water_key].name} · {suffix}"
+    else:
+        groups = group_by_rarity(entries)
+        title = WATERS[water_key].name
+
+    image = await dex_card(title, f"收集 {owned} / {len(pool)}　按稀有度分段", groups)
     encoded = base64.b64encode(image).decode()
-    caption = f"> 收集 **{owned} / {len(pool)}**　黑色轮廓是还没解锁的"
+    caption = f"> 收集 **{owned} / {len(pool)}**　黑色轮廓是还没钓到的"
+
+    short = WATERS[water_key].name.split(" ")[-1]
+    rarity_buttons = [
+        [btn(label, f"图鉴 {short} {word}") for label, word in (
+            ("普通", "普通"), ("稀有", "稀有"), ("史诗", "史诗"),
+        )],
+        [btn(label, f"图鉴 {short} {word}") for label, word in (
+            ("传说", "传说"), ("珍品", "珍品"), ("全部", "全部"),
+        )],
+    ]
     return [
         Message(type="image", data=f"base64://{encoded}"),
         *panel(caption, [
-            [btn("总览", "图鉴"), btn("抛竿", "抛竿")],
-            [btn("换钓点", "钓点"), btn("回首页", "首页")],
+            *rarity_buttons,
+            [btn("总览", "图鉴"), btn("抛竿", "抛竿"), btn("回首页", "首页")],
         ]),
     ]
 

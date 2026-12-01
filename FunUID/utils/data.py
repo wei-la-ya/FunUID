@@ -36,7 +36,7 @@ RARITY_LADDER: Tuple[str, ...] = ("common", "rare", "epic", "legend", "treasure"
 
 @dataclass(frozen=True)
 class Water:
-    """水域（钓点）。"""
+    """水域（钓点）。``unlock_merit`` 是**解锁价**：功德或积分同价，一次买断。"""
 
     key: str
     name: str
@@ -328,6 +328,22 @@ SELL_PRICE: Dict[str, int] = {
 }
 
 CHEST_BY_KEY: Dict[str, ChestTier] = {tier.key: tier for tier in CHEST_TIERS}
+
+
+# 图鉴/掉落用的稀有度别名（中文档名与英文 key 都认）
+RARITY_ALIAS: Dict[str, str] = {
+    "普通": "common", "常见": "common", "common": "common",
+    "稀有": "rare", "rare": "rare",
+    "史诗": "epic", "epic": "epic",
+    "传说": "legend", "legend": "legend",
+    "珍品": "treasure", "treasure": "treasure",
+    "全部": "all", "all": "all",
+}
+
+
+def water_item(key: str) -> str:
+    """解锁凭证的背包 id：``water_river`` = 已买断下游河湾。"""
+    return f"water_{key}"
 
 
 @dataclass(frozen=True)

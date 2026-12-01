@@ -10,6 +10,7 @@ from ..utils.fish import (
     achievement_panel,
     buy_bait,
     rod_panel,
+    unlock_water,
     sell_items,
     warehouse_panel,
     do_cast,
@@ -21,7 +22,7 @@ from ..utils.fish import (
     switch_water,
 )
 from ..utils.event_fields import sender_name, gid
-from ..utils.data import tier_from_text
+from ..utils.data import RARITY_ALIAS, tier_from_text
 from ..utils.database.models import FunFishStat, FunItem
 
 sv_fish: SV = SV("FunUID 钓鱼", pm=6, priority=5)
@@ -104,6 +105,33 @@ async def fish_water(bot: Bot, ev: Event) -> None:
     await bot.send(await switch_water(str(ev.user_id), str(ev.bot_id), gid(ev), water_key))
 
 
+@sv_fish.on_command(("解锁钓点", "解锁水域"))
+async def fish_unlock_water(bot: Bot, ev: Event) -> None:
+    """``#解锁钓点 河湾`` 用功德买断；``#解锁钓点 河湾 积分`` 用积分。"""
+    raw = str(ev.text or "").strip()
+    if not raw:
+        await bot.send(
+            tip(
+                "解锁哪个钓点？发 `#钓点` 看价目，然后 `#解锁钓点 河湾`"
+                "（默认花功德，结尾加「积分」就用积分）。",
+                [[btn("看钓点", "钓点"), btn("回首页", "首页")]],
+            )
+        )
+        return
+
+    currency = "merit"
+    if "积分" in raw:
+        currency = "point"
+        raw = raw.replace("积分", "").strip()
+    elif "功德" in raw:
+        raw = raw.replace("功德", "").strip()
+
+    water_key = WATER_ALIAS.get(raw.replace("钓点", "").strip(), "")
+    await bot.send(
+        await unlock_water(str(ev.user_id), str(ev.bot_id), gid(ev), water_key, currency)
+    )
+
+
 @sv_fish_water.on_command(("切池塘", "切河湾", "切月牙湖", "切外海", "切温泉", "切雾泽", "切深渊"))
 async def fish_switch(bot: Bot, ev: Event) -> None:
     """按钮直达：切池塘 / 切河湾 / 切月牙湖 / 切外海 / 切温泉 / 切雾泽 / 切深渊。"""
@@ -114,14 +142,27 @@ async def fish_switch(bot: Bot, ev: Event) -> None:
 
 @sv_fish_dex.on_command("图鉴")
 async def fish_dex(bot: Bot, ev: Event) -> None:
-    """不带参数看图鉴总览，带参数看单水域。"""
+    """不带参数看总览；``#图鉴 池塘`` 看该水域分段图；``#图鉴 池塘 传说`` 只开一档。"""
     arg = ev.text.strip()
     if not arg:
         await bot.send(await dex_overview(str(ev.user_id), str(ev.bot_id), gid(ev)))
         return
 
-    water_key = WATER_ALIAS.get(arg, "")
-    await bot.send(await dex_of_water(str(ev.user_id), str(ev.bot_id), gid(ev), water_key))
+    water_key, rarity_key = "", "all"
+    for part in arg.split():
+        if part in RARITY_ALIAS:
+            rarity_key = RARITY_ALIAS[part]
+        elif WATER_ALIAS.get(part):
+            water_key = WATER_ALIAS[part]
+    if not water_key:  # 只写了等级，比如 `#图鉴 传说`：按当前水域看那一档
+        stat = await FunFishStat.get_or_create(str(ev.user_id), str(ev.bot_id), gid(ev))
+        water_key = stat.water if stat.water in WATER_ALIAS.values() else "pond"
+
+    await bot.send(
+        await dex_of_water(
+            str(ev.user_id), str(ev.bot_id), gid(ev), water_key, rarity_key
+        )
+    )
 
 
 @sv_fish_key.on_command(("钥匙", "宝箱"))

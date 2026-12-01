@@ -127,6 +127,20 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
+      },
+      {
+        "name": "解锁钓点",
+        "eg": "#解锁钓点 河湾",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "图鉴（单档）",
+        "eg": "#图鉴 池塘 传说",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
       }
     ]
   },
