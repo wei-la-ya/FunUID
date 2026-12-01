@@ -27,6 +27,13 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
 from ..utils.msg import btn, hr, panel, text_msg
+from ..utils.rank_card import (
+    RANK_LIMIT,
+    RankDelivery,
+    RankRow,
+    my_rank_line,
+    rank_card,
+)
 from ..utils.card import ACCENT_SHORE, result_card
 from ..utils.logic import num, medal, md_table
 from ..utils.points import point_line, award_points
@@ -520,57 +527,71 @@ async def click(
     )
 
 
-async def rank(bot_id: str, user_id: str = "", nickname: str = "") -> List[Message]:
-    """守岸人排行榜：按**成功次数**排序，同次数比最快用时。"""
+async def rank_view(
+    bot_id: str, user_id: str = "", nickname: str = ""
+) -> RankDelivery:
+    """守岸人全服榜（出图）：成功次数降序，同次数比最快用时。"""
     if not cfg_bool("shore_enable"):
-        return panel("找守岸人未开启。", [[btn("回首页", "首页")]])
-
-    rows = await FunShoreScore.top_success(bot_id, 200)
-    if not rows:
-        return panel(
-            "\n".join(
-                [
-                    "## 🏆 守岸人排行榜",
-                    "",
-                    "还没有人成功找到守岸人。",
-                    "",
-                    "发 `#找守岸人` 抢先上榜。",
-                ]
-            ),
-            [[btn("找守岸人", "找守岸人")]],
+        return RankDelivery(
+            None, panel("找守岸人未开启。", [[btn("回首页", "首页")]])
         )
 
-    # 同成功次数：最快用时靠前（0 视为没有有效记录，排最后）
-    rows.sort(key=lambda row: (-row.success, row.best_ms if row.best_ms > 0 else 10**9, row.user_id))
-    top = rows[:10]
+    rows_db = await FunShoreScore.top_success(bot_id, RANK_LIMIT)
+    if not rows_db:
+        return RankDelivery(
+            None,
+            panel(
+                "\n".join(
+                    [
+                        "## 🏆 守岸人排行榜",
+                        "",
+                        "还没有人成功找到守岸人。",
+                        "",
+                        "发 `#找守岸人` 抢先上榜。",
+                    ]
+                ),
+                [[btn("找守岸人", "找守岸人")]],
+            ),
+        )
 
-    table_rows = [
-        [
-            medal(index),
+    rows = [
+        RankRow(
+            row.user_id,
             row.nickname or short_uid(row.user_id, "选手"),
-            f"**{num(row.success)}** 次",
-            _fmt_ms(row.best_ms) if row.best_ms else "—",
-        ]
-        for index, row in enumerate(top)
+            int(row.success),
+        )
+        for row in rows_db
     ]
+    image = await rank_card(
+        "🏆 守岸人排行榜",
+        f"全服 Top {len(rows)}（按成功次数）",
+        rows,
+        bot_id,
+        "次",
+    )
 
     my_rank = await FunShoreScore.rank_of(user_id, bot_id) if user_id else 0
-    my_line = f"你的成功次数排第 **{my_rank}** 名。" if my_rank else "你还没成功过，发 `#找守岸人` 试试。"
+    my_value = 0
+    if user_id:
+        mine = await FunShoreScore.get_score(user_id, bot_id)
+        my_value = int(mine.success) if mine is not None else 0
 
-    content = "\n".join(
-        [
-            "## 🏆 守岸人排行榜",
-            "",
-            md_table(["名次", "选手", "成功", "最快"], table_rows, ["center", "left", "right", "right"]),
-            "",
-            hr(),
-            "> 按**成功次数**排序，同次数按最快用时。",
-            my_line,
-        ]
+    return RankDelivery(
+        image,
+        panel(
+            my_rank_line(my_rank, my_value, "次", with_di=False, comma=False),
+            [
+                [btn("找守岸人", "找守岸人"), btn("我的战绩", "守岸人战绩")],
+                [btn("回首页", "首页")],
+            ],
+        ),
     )
-    return panel(content, [
-        [btn("找守岸人", "找守岸人"), btn("我的战绩", "守岸人战绩")],
-    ])
+
+
+async def rank(bot_id: str, user_id: str = "", nickname: str = "") -> List[Message]:
+    """文字兼容版：图 + 文案。"""
+    delivery = await rank_view(bot_id, user_id, nickname)
+    return delivery.messages if delivery.image is None else delivery.messages
 
 
 async def stats(user_id: str, bot_id: str, nickname: str) -> List[Message]:
