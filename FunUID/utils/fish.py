@@ -18,13 +18,17 @@ from ..utils.dex_card import dex_card
 from ..utils.points import award_points
 from ..utils.shop import merit_price
 from ..utils.sprites import icon as sprite_icon
+from ..utils.achievements import achievement_lines, check_achievements
 from ..utils.data import (
     FISH,
     WATERS,
     TOTAL_FISH,
+    BAIT_TIERS,
     CHEST_TIERS,
+    ROD_TIERS,
     ChestTier,
     FISH_BY_ID,
+    RodTier,
     SELL_PRICE,
     key_item,
     pool_of,
@@ -45,7 +49,7 @@ from ..utils.logic import (
     multiplier_of,
     is_water_unlocked,
 )
-from ..funuid_config import cfg_int, cfg_bool
+from ..funuid_config import cfg_float, cfg_int, cfg_bool
 from ..utils.database.models import (
     FunItem,
     FunMerit,
@@ -110,6 +114,19 @@ CAST_FLAVOR: Dict[str, Tuple[str, ...]] = {
         "这玩意儿……应该不是第一次被人钓到。",
     ),
 }
+
+
+# 空军（什么都钓不到）的文案
+MISS_LINES = [
+    "浮漂动了一下，又不动了。你等了很久，什么都没发生。",
+    "收线的时候轻得像没挂东西——确实没有。",
+    "钩子回来的时候，饵没了，鱼也没了。",
+    "水面很平静，平静得像在嘲笑你。",
+    "你换了个姿势，又等了十分钟。还是空的。",
+    "旁边的人钓上来第三条了，你还在第一竿。",
+    "这一竿只钓上来一点水。",
+    "线松了。你叹了口气，重新挂饵。",
+]
 
 
 def _cast_flavor(rarity: str) -> str:
@@ -222,6 +239,39 @@ async def _inventory(user_id: str, bot_id: str, group_id: str) -> Dict[str, int]
     return await FunItem.list_of(user_id, bot_id, group_id)
 
 
+async def _take_rod(
+    user_id: str, bot_id: str, group_id: str
+) -> tuple[Optional[RodTier], int]:
+    """取背包里档位最高的一根鱼竿并扣 1 点耐久，返回 ``(鱼竿, 剩余耐久)``。
+
+    耐久直接就是 ``FunItem.count``：买到手 = 满耐久，抛一竿 -1，扣光即断（count=0）。
+    没有竿就是「徒手」，加成 1.0，不阻塞玩法。
+    """
+    for rod in reversed(ROD_TIERS):
+        if await FunItem.get_count(user_id, bot_id, group_id, rod.item) <= 0:
+            continue
+        left, ok = await FunItem.spend(user_id, bot_id, group_id, rod.item, 1)
+        if ok:
+            return rod, left
+    return None, 0
+
+
+def _bait_label(used_plus: bool) -> str:
+    """卡片上那行鱼饵说明。"""
+    if used_plus:
+        return f"**高级饵**（×{BAIT_TIERS[1].boost:g}）"
+    return "普通饵"
+
+
+def _rod_label(rod: Optional[RodTier], left: int, broken: bool) -> str:
+    """卡片上那行鱼竿说明。"""
+    if rod is None:
+        return "徒手（无加成，`#商店 鱼竿` 有卖）"
+    if broken:
+        return f"**{rod.name}鱼竿断了**（耐久耗尽，`#商店 鱼竿` 换一根）"
+    return f"{rod.name}鱼竿（×{rod.boost:g}，剩 **{left}** 竿）"
+
+
 async def do_cast(
     user_id: str,
     bot_id: str,
@@ -279,18 +329,29 @@ async def do_cast(
             [[btn("换钓点", "钓点"), btn("敲木鱼攒功德", "木鱼")]],
         ))
 
-    # 鱼饵：每天送 fixed 个，用完要买
-    stat, has_bait = await FunFishStat.consume_bait(
-        user_id, bot_id, group_id, today, daily_bait
-    )
-    if not has_bait:
-        return ActionResult(
-            tip(
-                f"🎣 鱼饵用完了（每天送 {daily_bait} 个）。\n"
-                f"发 `#买鱼饵` 用积分买，或 `买鱼饵 功德` 用功德买。",
-                [[btn("买鱼饵", "买鱼饵"), btn("回首页", "首页")]],
-            )
+    # 鱼饵：先看有没有高级饵（自动优先用），没有再吃每天的普通饵配额
+    used_plus_bait = False
+    if cfg_bool("fish_plus_bait_auto"):
+        _left_plus, used_plus_bait = await FunItem.spend(
+            user_id, bot_id, group_id, "bait_plus", 1
         )
+    if used_plus_bait:
+        # 高级饵也是"一竿一次"，但要保证展示用的普通饵配额已经刷新
+        stat = await FunFishStat.ensure_daily_bait(
+            user_id, bot_id, group_id, today, daily_bait
+        )
+    else:
+        stat, has_bait = await FunFishStat.consume_bait(
+            user_id, bot_id, group_id, today, daily_bait
+        )
+        if not has_bait:
+            return ActionResult(
+                tip(
+                    f"🎣 鱼饵用完了（每天送 {daily_bait} 个）。\n"
+                    f"发 `#买鱼饵` 用积分买，高级饵在 `#商店 材料`。",
+                    [[btn("买鱼饵", "买鱼饵"), btn("商店 材料", "商店 材料")]],
+                )
+            )
 
     # DB 检查期间可能另一个请求已成功抛竿；在同步点再次确认避免并发双结算。
     last_cast = _CAST_LAST.get(cooldown_key)
@@ -308,9 +369,49 @@ async def do_cast(
             if now - stamp > 120:
                 _CAST_LAST.pop(stale_key, None)
 
+    # 鱼竿：自动用背上档位最高的那根，每抛一竿扣 1 点耐久，扣光就断
+    rod, rod_left = await _take_rod(user_id, bot_id, group_id)
+    rod_broken = rod is not None and rod_left <= 0
+
+    # 空军：这一竿什么都没钓到。**先判空军再碰券/符**，
+    # 否则运气背的时候会白白吃掉一张稀有券和一张渔汛符（只耗鱼饵）。
+    miss_chance = max(0.0, min(0.9, cfg_float("fish_miss_chance")))
+    if miss_chance > 0 and random.random() < miss_chance:
+        # 手动 `#用符` / `#用券` 是玩家主动指定的：就算空军，也已经"用掉了"，
+        # 不然玩家会觉得按钮没生效。自动模式则不吃（运气差不该扣东西）。
+        if force_charm:
+            await FunItem.spend(user_id, bot_id, group_id, "charm_rare", 1)
+        if force_ticket:
+            await _consume_best_ticket(user_id, bot_id, group_id)
+        stat = await FunFishStat.consume_cast(user_id, bot_id, group_id, today)
+        merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
+        lines = [
+            "## 🎣 空军",
+            "",
+            f"> {random.choice(MISS_LINES)}",
+            "",
+            hr(),
+            f"今日第 **{stat.today_casts}** 竿　图鉴 **{len(await FunFishRecord.get_dex(user_id, bot_id, group_id))} / {TOTAL_FISH}**",
+            f"鱼饵 {_bait_label(used_plus_bait)}　鱼竿 {_rod_label(rod, rod_left, rod_broken)}",
+            f"功德 **{num(_merit_of(merit_row))}**",
+            "",
+            "> 空军只吃鱼饵、只磨鱼竿，不消耗稀有券和渔汛符。",
+        ]
+        return ActionResult(
+            panel("\n".join(lines), [
+                [btn("再抛一竿", "抛竿"), btn("换个钓点", "钓点"), btn("鱼竿", "鱼竿")],
+                [btn("商店", "商店"), btn("成就", "成就"), btn("回首页", "首页")],
+            ]),
+            succeeded=True,
+        )
+
     # 稀有券：默认每竿自动用**最高级**一张；关掉自动后可用「#用券」手动指定
     used_ticket = None
     boost = multiplier_of("rare")
+    if used_plus_bait:
+        boost *= BAIT_TIERS[1].boost
+    if rod is not None:
+        boost *= rod.boost
     want_ticket = force_ticket or cfg_bool("fish_ticket_auto")
     if want_ticket:
         used_ticket = await _consume_best_ticket(user_id, bot_id, group_id)
@@ -356,7 +457,8 @@ async def do_cast(
         "",
         hr(),
         f"今日第 **{stat.today_casts}** 竿　图鉴 **{owned} / {TOTAL_FISH}**",
-        f"鱼饵 **{stat.bait}** 个　功德 **+{gain}**　当前 **{num(merit_row.merit)}**",
+        f"鱼饵 {_bait_label(used_plus_bait)}　鱼竿 {_rod_label(rod, rod_left, rod_broken)}",
+        f"功德 **+{gain}**　当前 **{num(merit_row.merit)}**",
     ]
 
     if used_ticket is not None:
@@ -364,7 +466,12 @@ async def do_cast(
     if used_charm:
         lines.extend(["", f"🎏 **渔汛符**生效：这竿稀有率再 ×{CHARM_RARE_BOOST:g}"])
     if boost > 1:
-        lines.append(f"🎯 这一竿稀有率合计 **×{boost:g}**（世界事件 × 券 × 符，乘算）")
+        lines.append(
+            f"🎯 这一竿稀有率合计 **×{boost:g}**"
+            "（世界事件 × 鱼竿 × 鱼饵 × 券 × 符，全乘算）"
+        )
+    if rod_broken:
+        lines.extend(["", f"💔 **{rod.name}鱼竿耐久耗尽，断了。** 去 `#商店 鱼竿` 换一根。"])
 
     # 攒着符没用的玩家，顺着卡片提醒一句（只在没自动用的时候说）
     if not used_charm and not cfg_bool("fish_charm_auto"):
@@ -379,12 +486,15 @@ async def do_cast(
         "📖 **第一次钓到，已记入图鉴**" if is_new else f"这条你已经钓过 **{record.count}** 次了",
     ])
 
+    # 成就：抛竿是主要触发点（图鉴 / 传说 / 竿数都在这里涨）
+    lines.extend(achievement_lines(await check_achievements(user_id, bot_id, group_id)))
+
     logger.info(f"[FunUID] {user_id} 在 {water} 钓到 {fish.name}({fish.rarity})")
 
     messages = panel("\n".join(lines), [
         [btn("再抛一竿", "抛竿"), btn("换个钓点", "钓点"), btn("看图鉴", "图鉴")],
-        [btn("买鱼饵", "买鱼饵"), btn("仓库", "仓库"), btn("钥匙", "钥匙")],
-        [btn("回首页", "首页")],
+        [btn("鱼竿", "鱼竿"), btn("商店", "商店"), btn("仓库", "仓库")],
+        [btn("钥匙", "钥匙"), btn("回首页", "首页")],
     ])
 
     # 钓到的那条鱼的像素 sprite：有图就贴在卡片前面，没有就只用文字
@@ -395,6 +505,68 @@ async def do_cast(
         messages = with_image(buffer.getvalue(), messages)
 
     return ActionResult(messages, succeeded=True)
+
+
+async def rod_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
+    """鱼竿面板：当前在用哪根、各档还剩多少耐久、下一根多少钱。"""
+    inventory = await FunItem.list_of(user_id, bot_id, group_id)
+    rows: List[Sequence[str]] = []
+    current = ""
+    for rod in reversed(ROD_TIERS):
+        have = inventory.get(rod.item, 0)
+        if have > 0 and not current:
+            current = f"{rod.emoji} {rod.name}鱼竿（剩 **{have}** / {rod.durability} 竿，×{rod.boost:g}）"
+        rows.append([
+            f"{rod.emoji} {rod.name}鱼竿",
+            f"×{rod.boost:g}",
+            f"{rod.durability} 竿",
+            f"**{have}**" if have else "—",
+            f"{rod.price}",
+        ])
+
+    if not current:
+        current = "徒手（没有加成，`#商店 鱼竿` 买一根）"
+
+    content = "\n".join([
+        "## 🎣 我的鱼竿",
+        "",
+        f"> 当前：{current}",
+        "",
+        md_table(
+            ["鱼竿", "稀有率", "耐久", "剩余", "价格"],
+            rows,
+            ["left", "right", "right", "right", "right"],
+        ),
+        "",
+        hr(),
+        "> 每抛一竿扣 1 点耐久，扣光就断；耐久就是背包里的数量。",
+        "> 多根竿可以同时持有，**自动用档位最高的那根**（有耐久的）。",
+        "> 稀有率与鱼饵、抛竿券、渔汛符、世界事件**乘算**。",
+    ])
+    return panel(content, [
+        [btn("商店 鱼竿", "商店 鱼竿"), btn("抛一竿", "抛竿")],
+        [btn("回首页", "首页")],
+    ])
+
+
+async def achievement_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
+    """成就面板：拿到几个、还差什么。"""
+    from ..utils.achievements import ACHIEVEMENTS, achievement_panel as build
+
+    got, rows = await build(user_id, bot_id, group_id)
+    content = "\n".join([
+        f"## 🏅 成就（{got}）",
+        "",
+        md_table(["", "成就", "条件", "奖励"], rows, ["center", "left", "left", "right"]),
+        "",
+        hr(),
+        "> 达成时自动发奖，卡上会立刻提示，不用手动领。",
+        f"> 成就一共 {len(ACHIEVEMENTS)} 条，全部靠正常玩就能拿满。",
+    ])
+    return panel(content, [
+        [btn("抛一竿", "抛竿"), btn("看图鉴", "图鉴")],
+        [btn("回首页", "首页")],
+    ])
 
 
 async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
@@ -667,9 +839,9 @@ async def fish_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
 
     return panel(content, [
         [btn("抛竿", "抛竿"), btn("图鉴", "图鉴"), btn("换钓点", "钓点")],
-        [btn("用券", "用券"), btn("用符", "用符"), btn("买鱼饵", "买鱼饵")],
-        [btn("仓库", "仓库"), btn("钥匙", "钥匙"), btn("商店", "商店")],
-        [btn("回首页", "首页")],
+        [btn("鱼竿", "鱼竿"), btn("用券", "用券"), btn("用符", "用符")],
+        [btn("买鱼饵", "买鱼饵"), btn("仓库", "仓库"), btn("商店", "商店")],
+        [btn("钥匙", "钥匙"), btn("成就", "成就"), btn("回首页", "首页")],
     ])
 
 

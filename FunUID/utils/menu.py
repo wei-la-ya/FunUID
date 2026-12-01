@@ -25,6 +25,15 @@ ECONOMY: Sequence[Feature] = (
     ("📅 签到", "签到"),
 )
 
+SKILL: Sequence[Feature] = (
+    ("🎯 谐音梗", "谐音梗挑战"),
+    ("🧩 舒尔特", "开始训练"),
+    ("🔍 找守岸人", "找守岸人"),
+    ("🎏 鱼竿", "鱼竿"),
+    ("🏅 成就", "成就"),
+    ("🏪 商店", "商店"),
+)
+
 DAILY: Sequence[Feature] = (
     ("🐷 今日小猪", "今日小猪"),
     ("🔮 今日超能力", "今日超能力"),
@@ -33,14 +42,7 @@ DAILY: Sequence[Feature] = (
     ("🌍 世界事件", "世界事件"),
 )
 
-SKILL: Sequence[Feature] = (
-    ("🎯 谐音梗", "谐音梗挑战"),
-    ("🧩 舒尔特", "开始训练"),
-    ("🔍 找守岸人", "找守岸人"),
-)
-
 ACCOUNT: Sequence[Feature] = (
-    ("🏪 商店", "商店"),
     ("⭐ 我的积分", "我的积分"),
     ("🏠 我的进度", "首页"),
 )
@@ -48,8 +50,8 @@ ACCOUNT: Sequence[Feature] = (
 ALL_FEATURES: Sequence[Feature] = (*ECONOMY, *DAILY, *SKILL, *ACCOUNT)
 
 
-def _rows(features: Sequence[Feature], per_row: int = 3) -> List[List]:
-    """每行 3 个；QQ 键盘最多 5 行，15 个入口正好 5 行。"""
+def _rows(features: Sequence[Feature], per_row: int = 4) -> List[List]:
+    """每行 4 个，最多 5 行（QQ 键盘上限），17 个入口正好 5 行。"""
     rows: List[List] = []
     for index in range(0, len(features), per_row):
         chunk = features[index : index + per_row]

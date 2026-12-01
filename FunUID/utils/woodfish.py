@@ -31,6 +31,7 @@ from ..utils.rank_card import (
     rank_card,
 )
 from ..utils.database.models import FunItem, FunKeybox, FunMerit
+from ..utils.achievements import achievement_lines, check_achievements
 
 KNOCK_TEXTS = [
     "咚——",
@@ -500,6 +501,11 @@ async def incense(
         lines.insert(3, f"> 今日香烛已备好：免费线香 +{granted}。")
     if milestone_lines:
         lines.extend(["", hr(), *milestone_lines])
+    lines.extend(
+        achievement_lines(
+            await check_achievements(user_id, bot_id, group_id)
+        )
+    )
     lines.extend(["", hr(), _random_text(INCENSE_TAILS)])
 
     return panel("\n".join(lines), [

@@ -8,3 +8,7 @@ test/
 tools/
 .preview/
 .sshtmp/
+
+# 像素素材的中间产物（模型原图，可用 tools/gen_sprites.py 重新生成）
+resources/fish_sprites/_sheets/
+

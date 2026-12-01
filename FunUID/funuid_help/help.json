@@ -1,6 +1,6 @@
 {
   "钓鱼": {
-    "desc": "7 个钓点、1050 条图鉴（鱼 + 物品，含珍品）；每天送 5 个鱼饵；渔汛符/抛竿券在抛竿时自动生效",
+    "desc": "7 个钓点、1340 条图鉴（鱼 + 物品，含珍品）；每天送 5 个鱼饵；渔汛符/抛竿券在抛竿时自动生效",
     "data": [
       {
         "name": "钓鱼",
@@ -110,6 +110,20 @@
       {
         "name": "用符（手动指定）",
         "eg": "#用符",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "鱼竿",
+        "eg": "#鱼竿",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "成就",
+        "eg": "#成就",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
