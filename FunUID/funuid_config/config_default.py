@@ -25,6 +25,11 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         "config.smallButton 开关，两者任一开启都能生效",
         data=False,
     ),
+    "name_banwords": GsListStrConfig(
+        title="昵称屏蔽词",
+        desc="昵称命中就显示成 ***；内置词与超能力违禁词也会生效",
+        data=[],
+    ),
     "command_cooldowns": GsStrConfig(
         title="命令冷却（秒/人）",
         desc="每行「命令=秒」，例如 敲=10；没列出的命令默认 0（无冷却）。"

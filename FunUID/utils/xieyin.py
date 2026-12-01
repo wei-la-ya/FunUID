@@ -35,7 +35,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
 from ..utils.card import ACCENT_ROAST, ACCENT_XIEYIN, result_card
-from ..utils.msg import hr, btn, panel, buttons_message, text_msg
+from ..utils.msg import with_image, hr, btn, panel, buttons_message, text_msg
 from ..utils.logic import medal, md_table, today_key
 from ..utils.points import point_line, award_points
 from ..utils.rank_card import (
@@ -439,7 +439,11 @@ async def _question_messages(
             Message(
                 type="buttons",
                 data=[
-                    [btn("查看答案", "查看答案"), btn("结束挑战", "结束挑战")],
+                    [
+                        btn("抢答", "抢答 ", action=2, enter=False),
+                        btn("查看答案", "查看答案"),
+                    ],
+                    [btn("结束挑战", "结束挑战"), btn("排行榜", "谐音梗排行榜")],
                 ],
             )
         )
@@ -478,9 +482,9 @@ async def _pick_level() -> Optional[Level]:
     if cfg_bool("xieyin_remote_image"):
         available |= set(image_urls())
     if available:
-        with_image = [level for level in pool if level["id"] in available]
-        if with_image:
-            return random.choice(with_image)
+        usable = [level for level in pool if level["id"] in available]
+        if usable:
+            return random.choice(usable)
     return random.choice(pool)
 
 
@@ -501,10 +505,23 @@ async def _announce_timeout(bot: Bot, key: str, running: Round) -> None:
         return
 
     ROUNDS.pop(key, None)
+    COOLDOWN.pop(key, None)
+    content = "\n".join(
+        [
+            "## ⏰ 答题时间到",
+            "",
+            _answer_text(current.level),
+            "",
+            "> 没人答对，本题作废。发送 `#谐音梗挑战` 再来一局。",
+        ]
+    )
     await bot.send(
-        panel(
-            f"⏰ 答题时间到！\n\n{_answer_text(current.level)}\n\n{hr()}\n发送 `#谐音梗挑战` 再来一局。",
-            [[btn("继续挑战", "谐音梗挑战"), btn("排行榜", "谐音梗排行榜")]],
+        with_image(
+            _banner("answer_reveal"),
+            panel(
+                content,
+                [[btn("再来一局", "谐音梗挑战"), btn("排行榜", "谐音梗排行榜")]],
+            ),
         )
     )
 
@@ -602,39 +619,14 @@ async def guess(
     if not correct:
         await FunXieyinScore.add_stat(user_id, bot_id, group_id, "failed", nickname)
         running.participants[user_id] = name
-        remaining = _remaining(running)
-
-        # 答错：一张「答错了」卡 + 文案 + 按钮，合成一条消息发出
-        card = await result_card(
-            "❌ 谐音梗抢答",
-            f"{name} 答错了",
-            [
-                "答案不对，再猜猜看！",
-                f"题目类型：{level['category'] or '词语'}",
-                f"剩余时间：{remaining} 秒",
-            ],
-            ACCENT_ROAST,
-            subtitle=f"提示：{blanks(level['answer'])}",
-        )
+        # 跟原版一致：重发整张题面（含两张图），再补一句作答错误 + 剩余时间
         return [
             Delivery(
-                card,
-                panel(
-                    "\n".join(
-                        [
-                            f"❌ **{name}** 答案不对，再猜猜看！",
-                            "",
-                            f"> 提示：题面类型为 **{level['category'] or '词语'}**",
-                            f"> 当前剩余时间：**{remaining} 秒**",
-                        ]
-                    ),
-                    [
-                        [
-                            btn("抢答", "抢答 ", action=2, enter=False),
-                            btn("查看答案", "查看答案"),
-                        ],
-                        [btn("结束挑战", "结束挑战"), btn("排行榜", "谐音梗排行榜")],
-                    ],
+                None,
+                await _question_messages(
+                    level,
+                    error=f"**{name}** 答案不对，再猜猜看！",
+                    remaining=_remaining(running),
                 ),
             )
         ]
