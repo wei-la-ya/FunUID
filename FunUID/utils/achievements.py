@@ -15,7 +15,8 @@ from typing import List, Tuple
 from gsuid_core.logger import logger
 
 from ..utils.data import FISH, WATERS
-from ..utils.logic import num, today_key
+from ..utils.logic import is_water_unlocked, num, today_key
+from ..utils.water import unlocked_waters
 from ..utils.database.models import (
     FunFishRecord,
     FunFishStat,
@@ -73,10 +74,10 @@ async def _snapshot(user_id: str, bot_id: str, group_id: str) -> dict:
         and row.fish_id in {fish.id for fish in FISH if fish.rarity == "legend"}
     )
     stat = await FunFishStat.get_or_create(user_id, bot_id, group_id)
-    progress = await FunMerit.progress_of(user_id, bot_id)
+    unlocked_set = await unlocked_waters(user_id, bot_id, group_id)
     wallet = await FunMerit.get_merit(user_id, bot_id, group_id)
     box = await FunKeybox.get_or_create(user_id, bot_id, group_id)
-    unlocked = sum(1 for key in WATERS if progress >= WATERS[key].unlock_merit)
+    unlocked = sum(1 for key in WATERS if is_water_unlocked(key, unlocked_set))
     return {
         "owned": owned,
         "legends": legends,

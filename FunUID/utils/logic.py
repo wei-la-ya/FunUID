@@ -206,15 +206,14 @@ def cast_merit(rarity: str, merit_multiplier: float = 1.0, base: int = 2) -> int
     return max(1, int(round(raw)))
 
 
-def is_water_unlocked(water: str, progress: int) -> bool:
-    """水域是否解锁：看**累计获得功德**（只增不减），不是当前余额。
+def is_water_unlocked(water: str, unlocked: set) -> bool:
+    """水域是否已解锁：看**已买断的凭证集合**（``water_river`` 之类）。
 
-    传进来的应该是 ``FunMerit.progress_of(...)``：上香、买鱼饵、买钥匙把余额花掉
-    之后，已解锁的钓点不会突然上锁（DESIGN.md 7.2）。
+    池塘永远开着，其余要在钓点面板花功德/积分买断（见 ``fish.unlock_water``）。
     """
     if water not in WATERS:
         return False
-    return progress >= WATERS[water].unlock_merit
+    return water == "pond" or water in unlocked
 
 
 def fish_label(fish_id: str) -> str:

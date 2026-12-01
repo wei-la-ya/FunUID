@@ -29,6 +29,8 @@ from ..utils.data import (
 from ..utils.logic import num, md_table, today_key, event_line, merit_multiplier
 from ..utils.points import point_line
 from ..utils.shop import merit_price
+from ..utils.water import unlocked_waters
+from ..utils.logic import is_water_unlocked
 from ..utils.achievements import achievement_lines, check_achievements
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
 from ..utils.pig_resource import catalog as pig_catalog
@@ -49,9 +51,8 @@ async def wallet(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
     merit = merit_row.merit if merit_row is not None else 0
     today_merit = merit_row.today_merit if merit_row is not None and merit_row.today_date == today_key() else 0
-    # 解锁进度看累计获得，不看可花余额（上香花掉不该把钓点锁回去）
-    progress = await FunMerit.progress_of(user_id, bot_id)
-
+    # 解锁进度看**已买断的钓点凭证**（消耗制：功德或积分付一次，永久有效）
+    unlocked_set = await unlocked_waters(user_id, bot_id, group_id)
     dex = await FunFishRecord.get_dex(user_id, bot_id, group_id)
     owned = sum(1 for row in dex if row.count > 0)
     stat = await FunFishStat.get_or_create(user_id, bot_id, group_id)
@@ -64,7 +65,7 @@ async def wallet(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     pieces = box.pieces
     need = max(1, cfg_int("keybox_fragments"))
     water = stat.water if stat.water in WATERS else "pond"
-    unlocked = sum(1 for key in WATERS if progress >= WATERS[key].unlock_merit)
+    unlocked = sum(1 for key in WATERS if is_water_unlocked(key, unlocked_set))
 
     # 移植玩法也进同一张进度表：谐音梗积分、猪圈收藏率
     xieyin_row = await FunXieyinScore.get_score(user_id, bot_id, group_id)
@@ -82,11 +83,11 @@ async def wallet(user_id: str, bot_id: str, group_id: str) -> List[Message]:
             [
                 ["功德", f"**{num(merit)}**"],
                 ["今日获得", f"+{num(today_merit)}"],
-                ["累计功德", f"{num(progress)}（解锁进度）"],
+                ["累计获得", f"{num(merit_row.earned if merit_row is not None else 0)}"],
                 ["钓鱼图鉴", f"**{owned} / {TOTAL_FISH}**"],
                 ["累计抛竿", f"{num(stat.total_casts)} 竿"],
                 ["钥匙", f"🗝️ ×{keys}" if keys else "无"],
-                ["已解锁钓点", f"{unlocked} / {len(WATERS)}"],
+                ["已解锁钓点", f"{unlocked} / {len(WATERS)}（买断）"],
                 ["当前钓点", WATERS[water].name],
                 ["谐音梗答对", f"**{num(xieyin_score)}** 题"],
                 ["猪圈", f"**{len(pig_rows)} / {pig_total}**"],

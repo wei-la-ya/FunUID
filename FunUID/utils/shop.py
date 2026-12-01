@@ -21,7 +21,7 @@ from gsuid_core.models import Message
 from ..utils.msg import btn, hr, panel, tip, with_image
 from ..utils.logic import num, md_table, today_key
 from ..utils.bag_card import bag_card, entries_of
-from ..utils.list_card import Row, list_card
+from ..utils.list_card import Cell, Row, grid_card, list_card
 from ..utils.data import (
     BAIT_TIERS,
     CHEST_TIERS,
@@ -330,39 +330,33 @@ async def shop_panel(
     else:
         shown = list(SHOP_ITEMS)
 
-    rows: List[Row] = []
+    cells: List[Cell] = []
     for item in shown:
         number = SHOP_ITEMS.index(item) + 1
         point_price = price_point_of(item)
         merit_price = price_merit_of(item)
-        rows.append([
-            item.item or item.key,
-            [
-                f"{number:>2}. {item.name}",
-                num(point_price),
-                num(merit_price) if merit_price else "—",
-            ],
-        ])
+        price_text = (
+            f"{num(point_price)} / {num(merit_price)}"
+            if merit_price
+            else f"{num(point_price)} / —"
+        )
+        cells.append((item.item or item.key, str(number), item.name, price_text))
 
-    image = await list_card(
+    image = await grid_card(
         "杂货铺" if not category else f"杂货铺 · {category}",
-        f"积分 {num(points)}　功德 {num(merit)}　共 {len(SHOP_ITEMS)} 件",
-        ["商品", "积分", "功德"],
-        [400, 120, 120],
-        ["left", "right", "right"],
-        rows,
+        f"积分 {num(points)}　功德 {num(merit)}",
+        cells,
+        note="每格：编号 · 名称 · 积分价 / 功德价（— 表示不收这种货币）",
     )
 
     caption = "\n".join([
-        f"> 积分 **{num(points)}**　功德 **{num(merit)}**",
+        f"> 积分 **{num(points)}**　功德 **{num(merit)}**　共 {len(shown)} 件",
         "",
-        "**按编号买**：`#购买 3`（图里最左边的数字就是编号，不写数量默认买 1 个）",
-        "**要多个 / 用功德**：`#购买 3 5`（编号 3 买 5 个）、`#购买 3 1 功德`",
-        "**按名字也行**：`#购买 线香 2`、`#购买 传说鱼竿 1 功德`",
+        "**按编号买**：`#购买 3`（不写数量默认买 1 个）",
+        "**要多个 / 用功德**：`#购买 3 5`、`#购买 3 1 功德`",
+        "**按名字也行**：`#购买 线香 2`",
         "",
-        "> 钥匙 / 宝箱 / 抛竿券的档位与图鉴品质同名：**普通 → 稀有 → 史诗 → 传说 → 珍品**。",
-        "> 抛竿券开箱有机会白拿，这里是给「等不及」的人准备的，所以很贵。",
-        "> 鱼饵 15，一竿期望卖 15~18 积分（买饵基本回本略赚）。",
+        "> 档位与图鉴品质同名：**普通 → 稀有 → 史诗 → 传说 → 珍品**。",
     ])
 
     buttons = [

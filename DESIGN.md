@@ -378,7 +378,7 @@ event = WORLD_EVENTS[hash(slot) % len(WORLD_EVENTS)]
 唯一的公共出口是商店（`utils/shop.py`）。
 
 ```
-功德：木鱼（200/天封顶）/ 钓鱼 → 解锁钓点、商店、香火
+功德：木鱼（200/天封顶）/ 钓鱼 → 买断钓点、商店、香火
 积分：签到 / 谐音梗 / 舒尔特 / 守岸人 / 小猪 / 卖鱼 → 商店、积分榜
 商店：两币同价买 材料 / 钥匙 / 抛竿券 / 符；聚德铃是唯一明码兑换（400 积分 → 100 功德）
 ```
@@ -392,16 +392,24 @@ event = WORLD_EVENTS[hash(slot) % len(WORLD_EVENTS)]
 **每日上限只限敲木鱼**（`woodfish_daily_cap`）：它不是「功德日上限」，钓鱼、开箱、
 香火里程碑都不受它约束。这样玩家不会因为上限到了就退出，还能换玩法继续产出。
 
-### 7.2 水域用「累计功德」判断，不是余额
+### 7.2 钓点用「功德/积分买断」，不是累计门槛
 
 ```python
-def is_water_unlocked(water, progress):      # progress = FunMerit.progress_of(...)
-    return progress >= WATERS[water].unlock_merit
+async def unlocked_waters(user_id, bot_id, group_id) -> set[str]   # utils/water.py
+def is_water_unlocked(water, unlocked) -> bool:
+    return water == "pond" or water in unlocked
 ```
 
-`progress` 取的是钱包里的**累计获得功德**（`FunMeritWallet.earned`，只增不减），
-不是可花余额。如果用余额，玩家上香/买鱼饵/买钥匙之后，已经解锁的钓点会突然上锁 ——
-早期版本就是这么踩的坑，现在有 `test_panels` / `test_db` 守着。
+买断凭证是背包物品 `water_<key>`，一次付费永久有效；价格 = `WATERS[key].unlock_merit`，
+**功德与积分同价**（`#解锁钓点 河湾` / `#解锁钓点 河湾 积分`）。
+
+演进过程（两个坑都踩过）：
+
+1. 最早用**可花余额**判定 → 上香/买饵之后已解锁的钓点被锁回去
+2. 改成**累计获得功德**（`earned`，只增不减）→ 不会倒退，但玩家没法主动决定
+   "先买河湾还是先买钥匙"，而且看着数字觉得"我明明花过钱的"
+3. 现在是**消耗制**：花钱买断、写入背包、永久有效。`earned` 只用来展示"累计获得"，
+   不再参与解锁判定
 
 ### 7.3 碎片挂在已有行为上
 
