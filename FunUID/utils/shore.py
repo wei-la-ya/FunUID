@@ -554,10 +554,7 @@ async def rank(bot_id: str, user_id: str = "", nickname: str = "") -> List[Messa
         for index, row in enumerate(top)
     ]
 
-    my_rank = next(
-        (index + 1 for index, row in enumerate(rows) if user_id and row.user_id == user_id),
-        0,
-    )
+    my_rank = await FunShoreScore.rank_of(user_id, bot_id) if user_id else 0
     my_line = f"你的成功次数排第 **{my_rank}** 名。" if my_rank else "你还没成功过，发 `#找守岸人` 试试。"
 
     content = "\n".join(

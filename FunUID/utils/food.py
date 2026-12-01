@@ -16,7 +16,8 @@ from pathlib import Path
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, panel, text_msg
+from ..utils.msg import btn, panel, text_msg, with_image
+from ..utils.recipe_card import recipe_card
 
 RES_DIR = Path(__file__).resolve().parents[2] / "resources"
 FOOD_DIR = RES_DIR / "food"
@@ -218,17 +219,41 @@ async def by_name(keyword: str) -> List[Message]:
 
     entry = matched[0]
     detail = await _dish_detail(entry)
+    name = str(entry.get("name", keyword))
+
+    # 做法正文化成图片：步骤铺开、材料/小贴士一起排版
+    step_texts: List[str] = []
+    for line in _steps_text(detail, max_items=16):
+        if line.startswith("▍"):
+            step_texts.append(line.lstrip("▍").strip())
+            continue
+        step_texts.append(line.split(". ", 1)[-1])
+    tips = [
+        str(item)
+        for item in (detail.get("tips") or [])
+        if str(item).strip() not in ("参考", "参考:")
+    ][:2]
+    ingredients = [
+        part.strip()
+        for part in _ingredients_text(detail, limit=12).split("、")
+        if part.strip()
+    ]
+
+    image = await recipe_card(
+        f"🍽️ {name}", _meta_line(entry).lstrip("> "), ingredients, step_texts, tips
+    )
+
     lines = [
-        f"## 🍽️ {entry.get('name', keyword)}",
+        f"## 🍽️ {name}",
         "",
         _meta_line(entry),
         "",
         str(entry.get("desc") or "")[:200],
     ]
-    ingredients = _ingredients_text(detail, limit=12)
-    if ingredients:
-        lines.extend(["", f"**材料**：{ingredients}"])
-    steps = _steps_text(detail, max_items=8)
-    if steps:
-        lines.extend(["", "**做法**", *steps])
-    return panel("\n".join(lines), [[btn("换一道", "吃什么"), btn("分类", "吃什么 分类")]])
+    return with_image(
+        image,
+        panel(
+            "\n".join(lines),
+            [[btn("换一道", "吃什么"), btn("分类", "吃什么 分类")]],
+        ),
+    )
