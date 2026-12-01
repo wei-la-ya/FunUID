@@ -133,6 +133,44 @@ class FunMerit(BaseModel, table=True):
         return row
 
     @classmethod
+    @with_session
+    async def ensure_member(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        nickname: str = "",
+    ) -> None:
+        """在群里出现过就登记一行（功德可以是 0）。
+
+        本群榜的「名额」来自这张表：只要在这个群触发过命令就算本群的人，
+        数值仍取全局余额。INSERT OR IGNORE，并发/重复调用都安全。
+        """
+        if not group_id:
+            return
+        exists = (
+            await session.execute(
+                select(cls.user_id)
+                .where(cls.user_id == user_id)
+                .where(cls.bot_id == bot_id)
+                .where(cls.group_id == group_id)
+                .limit(1)
+            )
+        ).first()
+        if exists is not None:
+            return
+        await session.execute(
+            text(
+                "INSERT OR IGNORE INTO funmerit "
+                "(user_id, bot_id, group_id, nickname, merit, today_merit, "
+                " today_date, knocks, incense, knock_today, knock_date) "
+                "VALUES (:u, :b, :g, :n, 0, 0, '', 0, 0, 0, '')"
+            ),
+            {"u": user_id, "b": bot_id, "g": group_id, "n": nickname},
+        )
+
+    @classmethod
     async def _bump_group(
         cls,
         session: AsyncSession,
@@ -1993,6 +2031,39 @@ class FunPoint(BaseModel, table=True):
         return row
 
     @classmethod
+    @with_session
+    async def ensure_member(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        nickname: str = "",
+    ) -> None:
+        """群内出现登记（本群积分榜的名额来源），INSERT OR IGNORE。"""
+        if not group_id:
+            return
+        exists = (
+            await session.execute(
+                select(cls.user_id)
+                .where(cls.user_id == user_id)
+                .where(cls.bot_id == bot_id)
+                .where(cls.group_id == group_id)
+                .limit(1)
+            )
+        ).first()
+        if exists is not None:
+            return
+        await session.execute(
+            text(
+                "INSERT OR IGNORE INTO funpoint "
+                "(user_id, bot_id, group_id, nickname, score, earned, spent, last_at) "
+                "VALUES (:u, :b, :g, :n, 0, 0, 0, 0)"
+            ),
+            {"u": user_id, "b": bot_id, "g": group_id, "n": nickname},
+        )
+
+    @classmethod
     async def _bump_group(
         cls,
         session: AsyncSession,
@@ -2689,6 +2760,10 @@ exec_list.extend(
         "CREATE INDEX IF NOT EXISTS idx_funshorescore_rank ON FunShoreScore (bot_id, success)",
         "CREATE INDEX IF NOT EXISTS idx_funxieyin_rank ON FunXieyinScore (bot_id, user_id, score)",
         "CREATE INDEX IF NOT EXISTS idx_funschulte_rank ON FunSchulteRecord (bot_id, user_id, duration_ms)",
+        "DELETE FROM FunMerit WHERE id NOT IN (SELECT MIN(id) FROM FunMerit GROUP BY user_id, bot_id, group_id)",
+        "DELETE FROM FunPoint WHERE id NOT IN (SELECT MIN(id) FROM FunPoint GROUP BY user_id, bot_id, group_id)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_funmerit_member ON FunMerit (user_id, bot_id, group_id)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_funpoint_member ON FunPoint (user_id, bot_id, group_id)",
     ]
 )
 
@@ -2828,6 +2903,43 @@ async def _cleanup_fake_groups() -> None:
         if removed:
             logger.info(f"[FunUID] 清理假群记录 {removed} 条（'None' / 空群号）")
 
+
+
+async def _seed_membership() -> None:
+    """用「用户档案里最近出现的群」补一批本群成员。
+
+    本群榜要的是「谁在这个群出现过」，而老数据里这张名册几乎是空的
+    （大部分活动都在私聊），导致本群榜看着像空的。
+    ``FunUserProfile.group_id`` 记着每个人最近活跃的群，正好拿来补。
+    """
+    from sqlalchemy import text as _text
+    from gsuid_core.utils.database import base_models as _base_models
+
+    statements = [
+        """
+        INSERT OR IGNORE INTO funmerit
+            (user_id, bot_id, group_id, nickname, merit, today_merit, today_date,
+             knocks, incense, knock_today, knock_date)
+        SELECT user_id, bot_id, group_id, nickname, 0, 0, '', 0, 0, 0, ''
+        FROM funuserprofile WHERE group_id != ''
+        """,
+        """
+        INSERT OR IGNORE INTO funpoint
+            (user_id, bot_id, group_id, nickname, score, earned, spent, last_at)
+        SELECT user_id, bot_id, group_id, nickname, 0, 0, 0, 0
+        FROM funuserprofile WHERE group_id != ''
+        """,
+    ]
+
+    async with _base_models.async_maker() as session:
+        seeded = 0
+        for statement in statements:
+            result = await session.execute(_text(statement))
+            seeded += int(result.rowcount or 0)
+        await session.commit()
+        if seeded:
+            logger.info(f"[FunUID] 本群名册补齐 {seeded} 条（来自用户档案）")
+
 async def _migrate_per_user_tables() -> None:
     """启动时把各玩法表统一成「按人一份」。"""
     for name, keys, sums in _MERGE_PLAN:
@@ -2866,7 +2978,12 @@ async def _ensure_funuid_schema() -> None:
     )
     # 历史各群行合并成「按人一份」，失败不影响启动
     migrate_results = []
-    for step in (_seed_wallets, _cleanup_fake_groups, _migrate_per_user_tables):
+    for step in (
+        _seed_wallets,
+        _cleanup_fake_groups,
+        _seed_membership,
+        _migrate_per_user_tables,
+    ):
         migrate_results.append(await asyncio.gather(step(), return_exceptions=True))
     for result in migrate_results:
         if isinstance(result, BaseException):
