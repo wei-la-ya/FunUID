@@ -172,7 +172,39 @@ async def rank_view(
 ) -> RankDelivery:
     """本群功德榜（图）：前 50 位，图下带「你的排名」。"""
     rows_db = await FunMerit.top_members(bot_id, group_id, RANK_LIMIT)
+
+    fallback_note = ""
     if not rows_db:
+        # 本群还没人攒过功德（老数据当年记在私聊里，已经并进钱包）：
+        # 直接用全服榜兜底，别给一张空图。
+        global_rows = await FunMerit.top_global(bot_id, RANK_LIMIT)
+        if global_rows:
+            rows = [
+                RankRow(uid, name or short_uid(uid, "施主"), total)
+                for uid, name, total in global_rows
+            ]
+            image = await rank_card(
+                "🏆 功德榜（全服）",
+                f"本群暂无功德记录，先看全服 Top {len(rows)}",
+                rows,
+                bot_id,
+                "功德",
+            )
+            my_rank = await FunMerit.rank_global_of(user_id, bot_id) if user_id else 0
+            my_value = await FunMerit.total_of(user_id, bot_id) if user_id else 0
+            return RankDelivery(
+                image,
+                panel(
+                    my_rank_line(
+                        my_rank, my_value, "功德", with_di=False, comma=False
+                    ),
+                    [
+                        [btn("敲一下", "敲"), btn("全服功德榜", "功德全服榜")],
+                        [btn("回首页", "首页")],
+                    ],
+                ),
+            )
+
         return RankDelivery(
             None,
             panel(
