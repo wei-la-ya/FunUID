@@ -8,7 +8,7 @@ from typing import List, Sequence
 
 from gsuid_core.models import Message
 
-from ..utils.msg import ActionResult, hr, btn, panel, text_msg
+from ..utils.msg import nav, ActionResult, hr, btn, panel, text_msg
 from ..utils.logic import num, medal, md_table, today_key, event_line, merit_multiplier
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.event_fields import short_uid
@@ -198,10 +198,12 @@ async def rank_view(
                     my_rank_line(
                         my_rank, my_value, "功德", with_di=False, comma=False
                     ),
-                    [
-                        [btn("敲一下", "敲"), btn("全服功德榜", "功德全服榜")],
-                        [btn("回首页", "首页")],
-                    ],
+                    nav(
+                        [
+                            [btn("敲一下", "敲"), btn("全服功德榜", "功德全服榜")],
+                            [btn("回首页", "首页")],
+                        ]
+                    ),
                 ),
             )
 
@@ -225,10 +227,15 @@ async def rank_view(
     my_value = await FunMerit.total_of(user_id, bot_id)
     return RankDelivery(
         image,
-        panel(my_rank_line(my_rank, my_value, "功德", with_di=False, comma=False), [
-            [btn("敲一下", "敲"), btn("全服功德榜", "功德全服榜")],
-            [btn("回首页", "首页")],
-        ]),
+        panel(
+            my_rank_line(my_rank, my_value, "功德", with_di=False, comma=False),
+            nav(
+                [
+                    [btn("敲一下", "敲"), btn("全服功德榜", "功德全服榜")],
+                    [btn("回首页", "首页")],
+                ]
+            ),
+        ),
     )
 
 
@@ -253,10 +260,15 @@ async def rank_global_view(bot_id: str, user_id: str = "") -> RankDelivery:
     my_value = await FunMerit.total_of(user_id, bot_id) if user_id else 0
     return RankDelivery(
         image,
-        panel(my_rank_line(my_rank, my_value, "功德", with_di=False, comma=False), [
-            [btn("本群功德榜", "功德榜"), btn("敲一下", "敲")],
-            [btn("回首页", "首页")],
-        ]),
+        panel(
+            my_rank_line(my_rank, my_value, "功德", with_di=False, comma=False),
+            nav(
+                [
+                    [btn("本群功德榜", "功德榜"), btn("敲一下", "敲")],
+                    [btn("回首页", "首页")],
+                ]
+            ),
+        ),
     )
 
 

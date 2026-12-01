@@ -215,6 +215,24 @@ def with_image(image: Optional[bytes], messages: Sequence[Message]) -> List[Mess
     return out
 
 
+GROUP_NAV_PREFIX = "本群"
+
+
+def nav(rows: Sequence[Sequence[Button]]) -> List[List[Button]]:
+    """排行面板的导航行：私聊去掉「本群…」按钮，群聊原样保留。"""
+    from .adapter import is_private_context
+
+    if not is_private_context():
+        return [list(row) for row in rows if row]
+
+    out: List[List[Button]] = []
+    for row in rows:
+        kept = [item for item in row if not str(item.text).startswith(GROUP_NAV_PREFIX)]
+        if kept:
+            out.append(kept)
+    return out
+
+
 def append_text(msgs: List[Message], tail: str) -> List[Message]:
     """在首条 markdown 消息末尾追加一段文本（原地修改并返回）。
 

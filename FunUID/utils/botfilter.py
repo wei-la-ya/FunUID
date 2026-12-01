@@ -15,7 +15,12 @@ from gsuid_core.logger import logger
 from gsuid_core.models import Event
 
 from . import cooldown
-from .adapter import degrade, is_rich, set_current_bot_id
+from .adapter import (
+    degrade,
+    is_rich,
+    set_current_bot_id,
+    set_current_private,
+)
 
 _HOOK_NAMES = (
     "on_fullmatch",
@@ -72,6 +77,7 @@ def _remember_adapter(func: Callable[..., Any]) -> Callable[..., Any]:
             return await func(*args, **kwargs)
 
         set_current_bot_id(str(ev.bot_id or ""))
+        set_current_private(str(ev.user_type or "") == "direct")
 
         command = str(ev.command or "")
         left = cooldown.remaining(str(ev.user_id), str(ev.bot_id), command)

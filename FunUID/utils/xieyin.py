@@ -35,7 +35,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
 from ..utils.card import ACCENT_ROAST, ACCENT_XIEYIN, result_card
-from ..utils.msg import with_image, hr, btn, panel, buttons_message, text_msg
+from ..utils.msg import nav, with_image, hr, btn, panel, buttons_message, text_msg
 from ..utils.logic import medal, md_table, today_key
 from ..utils.points import point_line, award_points
 from ..utils.rank_card import (
@@ -782,10 +782,12 @@ async def rank_view(
             None,
             panel(
                 f"{where}还没有谐音梗战绩，发 `#谐音梗挑战` 来一局吧~",
-                [
-                    [btn("谐音梗挑战", "谐音梗挑战"), btn("全服排行", "谐音梗排行榜")],
-                    [btn("本群排行", "本群谐音梗排行"), btn("回首页", "首页")],
-                ],
+                nav(
+                    [
+                        [btn("谐音梗挑战", "谐音梗挑战"), btn("全服排行", "谐音梗排行榜")],
+                        [btn("本群排行", "本群谐音梗排行"), btn("回首页", "首页")],
+                    ]
+                ),
             ),
         )
 
@@ -807,11 +809,13 @@ async def rank_view(
         image,
         panel(
             my_rank_line(my_rank, my_value, "题"),
-            [
-                [btn("谐音梗挑战", "谐音梗挑战"), btn("我的战绩", "我的战绩")],
-                [btn("全服排行", "谐音梗排行榜"), btn("本群排行", "本群谐音梗排行")],
-                [btn("回首页", "首页")],
-            ],
+            nav(
+                [
+                    [btn("谐音梗挑战", "谐音梗挑战"), btn("我的战绩", "我的战绩")],
+                    [btn("全服排行", "谐音梗排行榜"), btn("本群排行", "本群谐音梗排行")],
+                    [btn("回首页", "首页")],
+                ]
+            ),
         ),
     )
 

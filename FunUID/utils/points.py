@@ -20,7 +20,7 @@ from typing import List, Tuple
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, panel
+from ..utils.msg import nav, btn, panel
 from ..utils.logic import num, medal, md_table
 from ..utils.event_fields import short_uid
 from ..utils.rank_card import (
@@ -110,10 +110,12 @@ async def rank_view(
                     image,
                     panel(
                         my_rank_line(my_rank, my_value),
-                        [
-                            [btn("我的积分", "我的积分"), btn("全服积分榜", "积分榜")],
-                            [btn("回首页", "首页")],
-                        ],
+                        nav(
+                            [
+                                [btn("我的积分", "我的积分"), btn("全服积分榜", "积分榜")],
+                                [btn("回首页", "首页")],
+                            ]
+                        ),
                     ),
                 )
         rows = [
@@ -154,10 +156,15 @@ async def rank_view(
 
     return RankDelivery(
         image,
-        panel(my_rank_line(my_rank, my_value), [
-            [btn("我的积分", "我的积分"), btn("本群积分榜", "本群积分榜")],
-            [btn("回首页", "首页")],
-        ]),
+        panel(
+            my_rank_line(my_rank, my_value),
+            nav(
+                [
+                    [btn("我的积分", "我的积分"), btn("全服积分榜", "积分榜")],
+                    [btn("本群积分榜", "本群积分榜"), btn("回首页", "首页")],
+                ]
+            ),
+        ),
     )
 
 
