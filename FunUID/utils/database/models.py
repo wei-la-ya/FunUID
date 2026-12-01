@@ -429,7 +429,6 @@ class FunFishRecord(BaseModel, table=True):
             select(cls)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
         )
         result = await session.execute(stmt)
         return list(result.scalars().all())
@@ -444,7 +443,6 @@ class FunFishRecord(BaseModel, table=True):
             select(cls)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
             .where(cls.fish_id == fish_id)
         )
         result = await session.execute(stmt)
@@ -452,7 +450,7 @@ class FunFishRecord(BaseModel, table=True):
 
         if row is None:
             row = cls(
-                user_id=user_id, bot_id=bot_id, group_id=group_id, fish_id=fish_id, count=1
+                user_id=user_id, bot_id=bot_id, group_id="", fish_id=fish_id, count=1
             )
             session.add(row)
         else:
@@ -470,7 +468,6 @@ class FunFishRecord(BaseModel, table=True):
             select(cls)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
         )
         rows = (await session.execute(stmt)).scalars().all()
         return {row.fish_id: row.count - row.sold for row in rows if row.count - row.sold > 0}
@@ -491,7 +488,6 @@ class FunFishRecord(BaseModel, table=True):
             select(cls)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
             .where(cls.fish_id == fish_id)
         )
         row = (await session.execute(stmt)).scalar_one_or_none()
@@ -530,13 +526,13 @@ class FunFishStat(BaseModel, table=True):
             select(cls)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
         )
         result = await session.execute(stmt)
         row = result.scalar_one_or_none()
 
         if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id)
+            # 背包/统计按人一份，不再按群拆
+            row = cls(user_id=user_id, bot_id=bot_id, group_id="")
             session.add(row)
         return row
 
@@ -666,12 +662,11 @@ class FunItem(BaseModel, table=True):
             select(cls)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
             .where(cls.item == item)
         )
         row = (await session.execute(stmt)).scalar_one_or_none()
         if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id, item=item, count=0)
+            row = cls(user_id=user_id, bot_id=bot_id, group_id="", item=item, count=0)
             session.add(row)
         row.count = max(0, row.count + delta)
         return row.count
@@ -692,7 +687,6 @@ class FunItem(BaseModel, table=True):
             select(cls)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
             .where(cls.item == item)
         )
         row = (await session.execute(stmt)).scalar_one_or_none()
@@ -710,7 +704,6 @@ class FunItem(BaseModel, table=True):
             select(cls)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
             .where(cls.item == item)
         )
         row = (await session.execute(stmt)).scalar_one_or_none()
@@ -725,7 +718,6 @@ class FunItem(BaseModel, table=True):
             select(cls)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
         )
         rows = (await session.execute(stmt)).scalars().all()
         return {row.item: row.count for row in rows if row.count > 0}
@@ -759,13 +751,13 @@ class FunKeybox(BaseModel, table=True):
             select(cls)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
         )
         result = await session.execute(stmt)
         row = result.scalar_one_or_none()
 
         if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id)
+            # 背包/统计按人一份，不再按群拆
+            row = cls(user_id=user_id, bot_id=bot_id, group_id="")
             session.add(row)
         return row
 
@@ -1485,7 +1477,7 @@ class FunPigDaily(BaseModel, table=True):
             bot_id=bot_id,
             date=date,
             pig_id=pig_id,
-            group_id=group_id,
+            group_id="",
             is_new=is_new,
             copies_after=copies_after,
             growth=growth,
@@ -1519,7 +1511,6 @@ class FunPigDaily(BaseModel, table=True):
         stmt = (
             select(cls)
             .where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id)
             .where(cls.date == date)
         )
         result = await session.execute(stmt)
@@ -2444,7 +2435,7 @@ class FunUserProfile(BaseModel, table=True):
             row = cls(
                 user_id=user_id,
                 bot_id=bot_id,
-                group_id=group_id,
+                group_id="",
                 nickname=nickname,
                 avatar_url=avatar_url,
                 updated_at=int(time.time()),
@@ -2705,6 +2696,95 @@ _FUNUID_SCHEMA_PATCHES = [
 ]
 
 
+
+
+# ---------------- 老数据合并（群维度 → 按人一份） ----------------
+
+# (模型, 额外主键列, 需要求和的列)
+_MERGE_PLAN: List[Tuple[str, Tuple[str, ...], Tuple[str, ...]]] = [
+    ("FunFishRecord", ("fish_id",), ("count", "sold")),
+    ("FunItem", ("item",), ("count",)),
+    ("FunFishStat", (), ("today_casts", "total_casts", "tickets", "bait")),
+    ("FunKeybox", (), ("pieces", "keys", "opens")),
+    ("FunPigDaily", ("date",), ()),
+    ("FunPigCollection", ("pig_id",), ("copies", "growth_bonus")),
+    ("FunPigRoast", ("target_id", "date"), ()),
+    ("FunPigCharge", (), ("charges",)),
+    ("FunUserProfile", (), ()),
+]
+
+
+async def _merge_group_rows(model, keys: Tuple[str, ...], sums: Tuple[str, ...]) -> int:
+    """把 ``group_id != ''`` 的历史行合并进一条 ``group_id=''`` 的行。
+
+    数值列求和，其余列取最新那条（id 最大）的值；合并后删除旧行。
+    只在启动时跑一次，没旧数据时零开销。
+    """
+    # 运行时取工厂：测试/框架会替换 base_models.async_maker
+    from gsuid_core.utils.database import base_models as _base_models
+
+    async with _base_models.async_maker() as session:
+        rows = list(
+            (
+                await session.execute(select(model).where(model.group_id != ""))
+            ).scalars().all()
+        )
+        if not rows:
+            return 0
+
+        buckets: Dict[Tuple[str, ...], List[object]] = {}
+        for row in rows:
+            key = (
+                str(row.user_id),
+                str(row.bot_id),
+                *[str(getattr(row, field)) for field in keys],
+            )
+            buckets.setdefault(key, []).append(row)
+
+        merged = 0
+        for key, group in buckets.items():
+            stmt = select(model).where(model.user_id == key[0]).where(model.bot_id == key[1])
+            stmt = stmt.where(model.group_id == "")
+            for field, value in zip(keys, key[2:]):
+                stmt = stmt.where(getattr(model, field) == value)
+            target = (await session.execute(stmt)).scalar_one_or_none()
+            if target is None:
+                target = model(user_id=key[0], bot_id=key[1], group_id="")
+                for field, value in zip(keys, key[2:]):
+                    setattr(target, field, value)
+                session.add(target)
+
+            latest = max(group, key=lambda item: item.id)
+            for field in sums:
+                total = sum(getattr(item, field) for item in group)
+                setattr(target, field, getattr(target, field) + total)
+            for column in model.__table__.columns.keys():
+                if column in ("id", "user_id", "bot_id", "group_id"):
+                    continue
+                if column in sums or column in keys:
+                    continue
+                setattr(target, column, getattr(latest, column))
+
+            for item in group:
+                await session.delete(item)
+            merged += len(group)
+
+        await session.commit()
+        return merged
+
+
+async def _migrate_per_user_tables() -> None:
+    """启动时把各玩法表统一成「按人一份」。"""
+    for name, keys, sums in _MERGE_PLAN:
+        model = globals().get(name)
+        if model is None:
+            continue
+        if "group_id" not in model.__table__.columns:
+            continue  # 本来就没有群维度的表不用合并
+        count = await _merge_group_rows(model, keys, sums)
+        if count:
+            logger.info(f"[FunUID] {name} 合并历史群记录 {count} 条 → 按人一份")
+
 async def _apply_schema_patch(statement: str) -> Optional[str]:
     """执行一条 ALTER；列已存在时把错误信息返回给调用方，不抛异常。"""
     async with async_maker() as session:
@@ -2729,6 +2809,13 @@ async def _ensure_funuid_schema() -> None:
         *(_apply_schema_patch(statement) for statement in _FUNUID_SCHEMA_PATCHES),
         return_exceptions=True,
     )
+    # 历史各群行合并成「按人一份」，失败不影响启动
+    migrate_results = await asyncio.gather(
+        _migrate_per_user_tables(), return_exceptions=True
+    )
+    for result in migrate_results:
+        if isinstance(result, BaseException):
+            logger.debug(f"[FunUID] 按人合并失败: {result}")
     for statement, result in zip(_FUNUID_SCHEMA_PATCHES, results):
         if isinstance(result, BaseException):
             logger.debug(f"[FunUID] schema patch 失败: {statement} -> {result}")
