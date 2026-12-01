@@ -24,7 +24,7 @@ from dataclasses import field, dataclass
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, panel, tip
+from ..utils.msg import nav, btn, panel, tip
 from ..utils.card import ACCENT_SCHULTE, result_card
 from ..utils.logic import md_table
 from ..utils.points import point_line, award_points
@@ -395,10 +395,12 @@ async def rank_view(
             None,
             panel(
                 f"{where}还没有人完成过训练，发 `#开始训练` 抢个第一。",
-                [
-                    [btn("开始训练", "开始训练"), btn("全服排行", "舒尔特排行")],
-                    [btn("本群排行", "本群舒尔特排行"), btn("回首页", "首页")],
-                ],
+                nav(
+                    [
+                        [btn("开始训练", "开始训练"), btn("全服排行", "舒尔特排行")],
+                        [btn("本群排行", "本群舒尔特排行"), btn("回首页", "首页")],
+                    ]
+                ),
             ),
         )
 
@@ -420,10 +422,12 @@ async def rank_view(
         image,
         panel(
             my_rank_line(my_rank, my_value, "ms"),
-            [
-                [btn("开始训练", "开始训练"), btn("全服排行", "舒尔特排行")],
-                [btn("本群排行", "本群舒尔特排行"), btn("回首页", "首页")],
-            ],
+            nav(
+                [
+                    [btn("开始训练", "开始训练"), btn("全服排行", "舒尔特排行")],
+                    [btn("本群排行", "本群舒尔特排行"), btn("回首页", "首页")],
+                ]
+            ),
         ),
     )
 

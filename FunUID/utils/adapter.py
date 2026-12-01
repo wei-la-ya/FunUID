@@ -24,6 +24,7 @@ BUTTON_ONLY_TIP = (
 )
 
 _CURRENT_BOT_ID: ContextVar[str] = ContextVar("funuid_bot_id", default="")
+_CURRENT_PRIVATE: ContextVar[bool] = ContextVar("funuid_private", default=False)
 
 
 def set_current_bot_id(bot_id: str) -> None:
@@ -33,6 +34,16 @@ def set_current_bot_id(bot_id: str) -> None:
 
 def current_bot_id() -> str:
     return _CURRENT_BOT_ID.get()
+
+
+def set_current_private(flag: bool) -> None:
+    """记录本次事件是不是私聊。"""
+    _CURRENT_PRIVATE.set(bool(flag))
+
+
+def is_private_context() -> bool:
+    """当前会话是否私聊（按钮拼装用）。"""
+    return bool(_CURRENT_PRIVATE.get())
 
 
 def is_rich(bot_id: Optional[str] = None) -> bool:
@@ -175,6 +186,8 @@ def degrade(messages: object) -> object:
 
 __all__ = [
     "BUTTON_ONLY_TIP",
+    "is_private_context",
+    "set_current_private",
     "RICH_BOT_IDS",
     "current_bot_id",
     "degrade",
