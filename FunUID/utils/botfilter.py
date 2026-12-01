@@ -33,6 +33,28 @@ _PATCH_MARK = "_funuid_adapter_installed"
 # 已经包过的函数（用 id 记录，避免往函数对象上挂标记）
 _WRAPPED: set[int] = set()
 
+# 已经登记过群名的 (bot, group, user)，避免每条命令都写库
+_MEMBER_SEEN: set[tuple[str, str, str]] = set()
+_MEMBER_SEEN_MAX = 20000
+
+
+async def _ensure_member(ev: Event) -> None:
+    """群聊里触发过就算本群的人（本群榜的名额来源）。"""
+    group_id = str(ev.group_id or "")
+    if not group_id:
+        return
+    key = (str(ev.bot_id), group_id, str(ev.user_id))
+    if key in _MEMBER_SEEN:
+        return
+    if len(_MEMBER_SEEN) > _MEMBER_SEEN_MAX:
+        _MEMBER_SEEN.clear()
+    _MEMBER_SEEN.add(key)
+
+    from .database.models import FunMerit, FunPoint
+
+    await FunMerit.ensure_member(str(ev.user_id), str(ev.bot_id), group_id)
+    await FunPoint.ensure_member(str(ev.user_id), str(ev.bot_id), group_id)
+
 
 def _is_our_func(func: Callable[..., Any]) -> bool:
     return "FunUID" in func.__module__
@@ -59,6 +81,7 @@ def _remember_adapter(func: Callable[..., Any]) -> Callable[..., Any]:
 
         result = await func(*args, **kwargs)
         cooldown.mark(str(ev.user_id), str(ev.bot_id), command)
+        await _ensure_member(ev)
         return result
 
     _WRAPPED.add(id(wrapper))
