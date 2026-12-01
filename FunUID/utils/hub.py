@@ -29,6 +29,7 @@ from ..utils.data import (
 from ..utils.logic import num, md_table, today_key, event_line, merit_multiplier
 from ..utils.points import point_line
 from ..utils.shop import merit_price
+from ..utils.achievements import achievement_lines, check_achievements
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
 from ..utils.pig_resource import catalog as pig_catalog
 from ..utils.database.models import (
@@ -113,8 +114,8 @@ async def wallet(user_id: str, bot_id: str, group_id: str) -> List[Message]:
         [btn("抛竿", "抛竿"), btn("图鉴", "图鉴"), btn("换钓点", "钓点")],
         [btn("敲木鱼", "木鱼"), btn("签到", "签到"), btn("开箱", "开宝箱")],
         [btn("谐音梗", "谐音梗"), btn("今日小猪", "今日小猪"), btn("猪圈", "猪圈")],
-        [btn("舒尔特", "开始训练"), btn("守岸人", "找守岸人"), btn("商店", "商店"), btn("我的积分", "我的积分")],
-        [btn("今日超能力", "今日超能力"), btn("吃什么", "吃什么"), btn("每日密码", "每日密码")],
+        [btn("舒尔特", "开始训练"), btn("守岸人", "找守岸人"), btn("鱼竿", "鱼竿"), btn("商店", "商店")],
+        [btn("我的积分", "我的积分"), btn("成就", "成就"), btn("今日超能力", "今日超能力"), btn("吃什么", "吃什么"), btn("每日密码", "每日密码")],
     ])
 
 
@@ -226,6 +227,11 @@ async def open_box(
     if charm_used:
         lines.append("> 🧭 探宝符生效：本次至少两件掉落（符已用掉）。")
     lines.append(f"> {_chest_tail()}")
+    lines.extend(
+        achievement_lines(
+            await check_achievements(user_id, bot_id, group_id)
+        )
+    )
 
     return panel("\n".join(lines), [
         [btn("去钓鱼", "抛竿"), btn("再开一个", "开宝箱"), btn("回首页", "首页")],

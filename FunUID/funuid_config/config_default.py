@@ -58,6 +58,13 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         data=2,
         max_value=60,
     ),
+    "fish_miss_chance": GsFloatConfig(
+        title="空军概率",
+        desc="一竿什么都钓不到的概率（0~0.9，默认 0.08）。空军只消耗鱼饵，"
+        "不消耗稀有券和渔汛符，也不给功德",
+        data=0.08,
+        max_value=0.9,
+    ),
     "fish_daily_cap": GsIntConfig(
         title="每日竿数上限",
         desc="0 表示不限（默认由鱼饵数量自然限制）",
@@ -80,6 +87,12 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         title="渔汛符自动使用",
         desc="开（默认）：每竿自动烧 1 张渔汛符（稀有率再 ×3），卡片上会写明「渔汛符生效」；"
         "关：符留着，玩家发「用符」才用",
+        data=True,
+    ),
+    "fish_plus_bait_auto": GsBoolConfig(
+        title="高级饵自动使用",
+        desc="开（默认）：背包里有高级饵时优先用它（稀有率 ×1.3），用完才吃每天的普通饵；"
+        "关：高级饵留着，永远只吃普通饵",
         data=True,
     ),
     "fish_bait_price": GsIntConfig(

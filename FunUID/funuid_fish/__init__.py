@@ -7,7 +7,9 @@ from gsuid_core.models import Event
 from ..utils.hub import buy_key, craft_key, open_box, maybe_drop_fragment
 from ..utils.msg import append_text, btn, tip
 from ..utils.fish import (
+    achievement_panel,
     buy_bait,
+    rod_panel,
     sell_items,
     warehouse_panel,
     do_cast,
@@ -76,6 +78,18 @@ async def fish_cast(bot: Bot, ev: Event) -> None:
     result = await do_cast(user_id, bot_id, group_id, sender_name(ev))
     frag_tip = await maybe_drop_fragment(user_id, bot_id, group_id) if result.succeeded else ""
     await bot.send(append_text(result.messages, frag_tip))
+
+
+@sv_fish.on_fullmatch(("鱼竿", "我的鱼竿", "钓竿"), block=True)
+async def fish_rod(bot: Bot, ev: Event) -> None:
+    """鱼竿状态：在用哪根、各档耐久、价格。"""
+    await bot.send(await rod_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
+
+
+@sv_fish.on_fullmatch(("成就", "我的成就", "钓鱼成就"), block=True)
+async def fish_achievement(bot: Bot, ev: Event) -> None:
+    """成就清单：拿到几个、还差什么。"""
+    await bot.send(await achievement_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
 
 
 @sv_fish_water.on_command(("钓点", "换钓点"))

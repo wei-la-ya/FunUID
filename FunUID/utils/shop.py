@@ -22,8 +22,10 @@ from ..utils.msg import btn, hr, panel, tip, with_image
 from ..utils.logic import num, md_table, today_key
 from ..utils.bag_card import bag_card, entries_of
 from ..utils.data import (
+    BAIT_TIERS,
     CHEST_TIERS,
     INCENSE_TIERS,
+    ROD_TIERS,
     key_item,
     ticket_item,
     tier_of,
@@ -38,7 +40,7 @@ from ..utils.database.models import (
 )
 
 # 商品分类（面板按这个顺序分组）
-CATEGORY_ORDER: Sequence[str] = ("材料", "钥匙", "抛竿券", "道具", "纪念")
+CATEGORY_ORDER: Sequence[str] = ("材料", "鱼竿", "钥匙", "抛竿券", "道具", "纪念")
 
 
 @dataclass(frozen=True)
@@ -121,6 +123,29 @@ def _build_items() -> List[ShopItem]:
                 desc=f"{incense.desc}（上香 1 次耗 1 支，香火值 +{incense.value}）",
                 base_point=incense.price,
                 item=incense.item,
+            )
+        )
+
+    # 高级饵：进背包、按次消耗，稀有率 ×1.3（普通饵是每日免费配额，不走商店计数）
+    plus_bait = BAIT_TIERS[1]
+    items.append(
+        ShopItem(
+            key="bait_plus", name=f"{plus_bait.name}饵", emoji=plus_bait.emoji,
+            category="材料",
+            desc=f"{plus_bait.desc}（稀有率 ×{plus_bait.boost:g}，抛竿时自动使用）",
+            base_point=plus_bait.price, item=plus_bait.item,
+        )
+    )
+
+    # 鱼竿：稀有率加成 + 耐久（耐久就是背包里的数量）
+    for rod in ROD_TIERS:
+        items.append(
+            ShopItem(
+                key=rod.item, name=f"{rod.name}鱼竿", emoji=rod.emoji,
+                category="鱼竿",
+                desc=f"稀有率 ×{rod.boost:g}，可抛 {rod.durability} 竿，"
+                     "耐久耗尽会断。买到即装备（同等级取最好的一根）。",
+                base_point=rod.price, item=rod.item,
             )
         )
 
@@ -240,6 +265,7 @@ def normalize_category(text: str) -> str:
     """
     mapping = {
         "材料": "材料", "香": "材料", "线香": "材料", "鱼饵": "材料", "碎片": "材料",
+        "鱼竿": "鱼竿", "竿": "鱼竿", "钓竿": "鱼竿",
         "钥匙": "钥匙",
         "券": "抛竿券", "抛竿券": "抛竿券", "稀有券": "抛竿券",
         "道具": "道具", "符": "道具", "铃": "道具",
@@ -306,16 +332,17 @@ async def shop_panel(
         "",
         hr(),
         "**怎么买**：`#购买 线香 2`（默认用积分），`#购买 沉香 1 功德` 用功德。",
-        "**看分类**：`#商店 材料` / `#商店 钥匙` / `#商店 券` / `#商店 道具` / `#商店 纪念`",        "",
+        "**看分类**：`#商店 材料` / `#商店 鱼竿` / `#商店 钥匙` / `#商店 券` / "
+        "`#商店 道具` / `#商店 纪念`",        "",
         "> 钥匙 / 宝箱 / 抛竿券的档位与图鉴品质同名：**普通 → 稀有 → 史诗 → 传说 → 珍品**。",
         "> 抛竿券开箱有机会白拿，这里是给「等不及」的人准备的，所以很贵。",
         "> 香是上香的门票：每天送 1 支线香，更贵的香香火值更高。",
     ]
 
     return panel("\n".join(lines), [
-        [btn("材料", "商店 材料"), btn("钥匙", "商店 钥匙"), btn("抛竿券", "商店 券")],
-        [btn("道具", "商店 道具"), btn("纪念", "商店 纪念"), btn("行囊", "行囊")],
-        [btn("回首页", "首页")],
+        [btn("材料", "商店 材料"), btn("鱼竿", "商店 鱼竿"), btn("钥匙", "商店 钥匙")],
+        [btn("抛竿券", "商店 券"), btn("道具", "商店 道具"), btn("纪念", "商店 纪念")],
+        [btn("行囊", "行囊"), btn("回首页", "首页")],
     ])
 
 
@@ -461,7 +488,8 @@ async def buy_item(
     if usage:
         lines.append(f"> {usage}")
     return panel("\n".join(lines), [
-        [btn("再买一个", f"购买 {item.name}"), btn("商店", "商店")],
+        # 「购买 X」是完整命令（数量默认 1、默认用积分），点了直接下单 → enter=True
+        [btn("再买一个", f"购买 {item.name}", enter=True), btn("商店", "商店")],
         [btn("回首页", "首页")],
     ])
 
@@ -476,6 +504,12 @@ _TAILS: Dict[str, Sequence[str]] = {
     "charm_rare": ("画得挺潦草，但据说真管用。", "贴竿上，别沾水。"),
     "charm_chest": ("指针一直抖，说明下面有东西。", "按老规矩，开箱前晃三下。"),
     "skin_knock": ("说明书只有一句话：换个响法。", "装上去之后，木鱼听起来贵了。"),
+    "bait_plus": ("腥味很冲，隔壁的猫都看了你一眼。", "小心别洒了。"),
+    "rod_common": ("老板说这根他用了三年，你掂了掂，还行。",),
+    "rod_rare": ("竿袋上绣着两条鱼。", "轻得有点不像话。"),
+    "rod_epic": ("抽出来的时候「唰」的一声。",),
+    "rod_legend": ("握把上有个浅浅的手印，不是你的。",),
+    "rod_mythic": ("老板没报价，只是把手套戴上了。",),
 }
 
 # 用法提示：买了不知道怎么用的，这里说一句
@@ -483,6 +517,7 @@ _USAGE: Dict[str, str] = {
     "charm_rare": "用法：抛竿时**自动**烧 1 张（卡片上会写明）；想指定哪一竿就发 `#用符`。",
     "charm_chest": "用法：下次 `#开宝箱` 自动生效，不用手动指定。",
     "skin_knock": "用法：已永久生效，`#敲` 的时候就能听出来。",
+    "bait_plus": "用法：抛竿时自动优先用高级饵（稀有率 ×1.3），用完才吃普通饵。",
 }
 
 
@@ -496,6 +531,9 @@ async def my_bag(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     point_row = await FunPoint.get_points(user_id, bot_id, group_id)
 
     rows: List[Tuple[str, str, int]] = []
+    for rod in ROD_TIERS:
+        # 鱼竿的数量就是剩余耐久
+        rows.append((rod.item, f"{rod.name}鱼竿", inventory.get(rod.item, 0)))
     for tier in CHEST_TIERS:
         rows.append((key_item(tier), f"{tier.name}钥匙", inventory.get(key_item(tier), 0)))
     for tier in CHEST_TIERS:
@@ -505,7 +543,7 @@ async def my_bag(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     for incense in INCENSE_TIERS:
         rows.append((incense.item, incense.name, inventory.get(incense.item, 0)))
     for entry in SHOP_ITEMS:
-        if entry.key in ("charm_rare", "charm_chest", "skin_knock"):
+        if entry.key in ("charm_rare", "charm_chest", "skin_knock", "bait_plus"):
             rows.append((entry.item, entry.name, inventory.get(entry.item, 0)))
     rows.append(("bait", "鱼饵", stat.bait))
     rows.append(("fragment", "碎片", box.pieces))
@@ -540,7 +578,10 @@ async def my_bag(user_id: str, bot_id: str, group_id: str) -> List[Message]:
         image,
         panel(
             caption,
-            [[btn("商店", "商店"), btn("钥匙", "钥匙"), btn("仓库", "仓库")]],
+            [
+                [btn("商店", "商店"), btn("鱼竿", "鱼竿"), btn("仓库", "仓库")],
+                [btn("钥匙", "钥匙"), btn("成就", "成就"), btn("回首页", "首页")],
+            ],
         ),
     )
 

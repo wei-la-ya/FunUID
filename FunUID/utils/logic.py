@@ -134,23 +134,69 @@ def merit_multiplier(ts: Optional[float] = None) -> float:
 
 # ---------------- 钓鱼抽取 ----------------
 
+# 稀有率加成按**档位**分配，再在档内抽具体鱼种。这样"传说率"完全可控，
+# 不会被"某个档鱼条数多"带偏（早先用"每条鱼权重 × boost"，稀有档条数多就把
+# 传说的相对占比挤没了 —— 加成越高传说反而越少，是个反直觉的坑）。
+#
+# 指数 >1 的档涨得比稀有档快，所以花钱买竿/券/符，越往上越有感。
+RARITY_BOOST_POWER = {
+    "common": 0.0,
+    "rare": 0.9,
+    "epic": 1.0,
+    "legend": 1.15,
+    "treasure": 1.15,
+}
+
+# 软上限：无论加成叠到多少，高档稀有度合计不超过这个概率，避免"人人传说"。
+LEGEND_PITY_CAP = 0.03          # 传说 + 珍品合计上限 3%
+
+
+def _tier_weights(pool: Sequence, boost: float) -> Dict[str, float]:
+    """按档位累计权重（``rare_boost`` 只放大非普通档）。"""
+    totals: Dict[str, float] = {}
+    for fish in pool:
+        base = float(rarity_of(fish.rarity).weight)
+        power = RARITY_BOOST_POWER.get(fish.rarity, 1.0)
+        weight = base if power <= 0 else base * (boost ** power)
+        totals[fish.rarity] = totals.get(fish.rarity, 0.0) + weight
+    return totals
+
 
 def roll_fish(water: str, rare_boost: float = 1.0) -> Optional[object]:
-    """按稀有度权重抽一条鱼。
+    """抽一条鱼：先按档位概率选档，再在档内按原权重抽。
 
-    ``rare_boost`` 只放大"稀有以上"，普通鱼永远 ×1 ——
-    否则稀有度比例不变，玩家感受不到渔汛。
+    加成只作用于档位概率（普通档 ×1），并且传说+珍品合计有 3% 的软上限，
+    所以叠满 ×80 也不会变成"全是传说"。
     """
     pool = pool_of(water)
-    if not pool:
+    if not pool or rare_boost <= 0:
         return None
 
-    weights: List[float] = []
-    for fish in pool:
-        base = rarity_of(fish.rarity).weight
-        weights.append(float(base) if fish.rarity == "common" else base * rare_boost)
+    totals = _tier_weights(pool, rare_boost)
+    grand = sum(totals.values())
+    if grand <= 0:
+        return None
 
-    return random.choices(pool, weights=weights, k=1)[0]
+    # 高档软上限：超了就按比例压回去，压出来的份额按其他档的权重分摊
+    high = totals.get("legend", 0.0) + totals.get("treasure", 0.0)
+    if high / grand > LEGEND_PITY_CAP:
+        rest = grand - high
+        if rest <= 0:  # 极端情况：池子里只有高档，直接不管上限
+            pass
+        else:
+            scale = (LEGEND_PITY_CAP * rest) / ((1 - LEGEND_PITY_CAP) * high)
+            for key in ("legend", "treasure"):
+                if key in totals:
+                    totals[key] *= scale
+            grand = sum(totals.values())
+
+    tiers = list(totals)
+    picked = random.choices(tiers, weights=[totals[t] for t in tiers], k=1)[0]
+    tier_pool = [fish for fish in pool if fish.rarity == picked]
+    if not tier_pool:
+        return roll_fish(water, rare_boost)
+    weights = [float(rarity_of(fish.rarity).weight) for fish in tier_pool]
+    return random.choices(tier_pool, weights=weights, k=1)[0]
 
 
 def cast_merit(rarity: str, merit_multiplier: float = 1.0, base: int = 2) -> int:

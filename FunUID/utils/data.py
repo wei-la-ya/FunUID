@@ -84,6 +84,9 @@ BASE_FISH: List[Fish] = [
     Fish("p15", "白鲢", "🐟", "pond", "common", "池塘里游得最佛的那一批。"),
     Fish("p16", "罗非鱼", "🐟", "pond", "common", "什么都吃，也因此什么都咬钩。"),
     Fish("p17", "红鲫", "🐟", "pond", "rare", "养在缸里好看，钓上来更好看。"),
+    Fish("p18", "鳑鲏", "🐟", "pond", "common", "小得能一口吞，彩色的时候很好看。"),
+    Fish("p19", "军鱼", "🐟", "pond", "rare", "池塘里横着走的那位。"),
+    Fish("p20", "塘鲺", "🐟", "pond", "epic", "胡子比鲫鱼长，脾气也比鲫鱼大。"),
     # ── 下游河湾 ──
     Fish("r01", "鲫鱼", "🐟", "river", "common", "和池塘那只长得一样，但更凶。"),
     Fish("r02", "白条", "🐟", "river", "common", "快得像一道闪光，然后咬钩了。"),
@@ -100,6 +103,9 @@ BASE_FISH: List[Fish] = [
     Fish("r16", "河鲟", "🐟", "river", "epic", "皮比鳞硬，钩子差点被它掰直。"),
     Fish("r17", "花鳗", "🐍", "river", "epic", "身上有花纹，力气比看起来大得多。"),
     Fish("r18", "逆流鲤", "🐟", "river", "epic", "它一直在往上游游，你只是拦了它一下。"),
+    Fish("r19", "银飘鱼", "🐟", "river", "common", "水面上一层银光，就是它们。"),
+    Fish("r20", "赤眼鳟", "🐟", "river", "rare", "眼睛上有一圈红，游得很快。"),
+    Fish("r21", "白甲鱼", "🐟", "river", "epic", "鳞片硬得能刮手。"),
     # ── 月牙湖 ──
     Fish("l01", "银鱼", "🐟", "lake", "common", "月光下像一根会动的针。"),
     Fish("l02", "螺蛳", "🐚", "lake", "common", "小而多，捡起来很解压。"),
@@ -115,6 +121,9 @@ BASE_FISH: List[Fish] = [
     Fish("l14", "冰湖白鲑", "🐟", "lake", "rare", "湖底最深处上来的，肉是冷的。"),
     Fish("l15", "银鳞鲑", "🐟", "lake", "epic", "逆着月光游，鳞片像碎镜子。"),
     Fish("l16", "月光鳟", "🐟", "lake", "rare", "只在月亮升起来的时候咬钩。"),
+    Fish("l17", "湖鲚", "🐟", "lake", "common", "细细一条，抓在手里能蹦很远。"),
+    Fish("l18", "月光鲤", "🐟", "lake", "rare", "鳞片在夜里像撒了一层粉。"),
+    Fish("l19", "冰湖鲟", "🐟", "lake", "epic", "湖底最冷那层才有的老鱼。"),
     # ── 断崖外海 ──
     Fish("s01", "小鱼干", "🐟", "sea", "common", "还没来得及长大就被钓上来了。"),
     Fish("s02", "海带", "🌿", "sea", "common", "很长，缠在钩上解了半天。"),
@@ -134,6 +143,10 @@ BASE_FISH: List[Fish] = [
     Fish("s16", "蓝鳍金枪", "🐟", "sea", "epic", "它一加速，卷线器就开始尖叫。"),
     Fish("s17", "秋刀鱼", "🐟", "sea", "common", "细长，出水时还在扭。"),
     Fish("s18", "鳐鱼", "🐟", "sea", "rare", "平得像块木板，提上来才发现是活的。"),
+    Fish("s19", "带鱼", "🐟", "sea", "common", "银亮的一条，像一把会动的刀。"),
+    Fish("s20", "石斑", "🐟", "sea", "rare", "躲在礁石缝里，力气大得吓人。"),
+    Fish("s21", "旗鱼", "🐟", "sea", "epic", "背鳍立起来像一面旗，冲得比船快。"),
+    Fish("s22", "巨型章鱼", "🐙", "sea", "epic", "它缠住鱼线的时候，你还以为钩住了礁石。"),
     # ── 硫磺温泉 ──
     Fish("h01", "温泉虾", "🦐", "spring", "common", "泡得通红，还以为是煮熟的。"),
     Fish("h02", "热泉螺", "🐚", "spring", "common", "壳是温的，握着很舒服。"),
@@ -148,6 +161,9 @@ BASE_FISH: List[Fish] = [
     Fish("h11", "熔岩鳅", "🐟", "spring", "common", "贴在滚烫的石头上，一点都不慌。"),
     Fish("h12", "雾凇鳟", "🐟", "spring", "rare", "出水之后表面立刻结了一层白霜。"),
     Fish("h13", "硫华鳟", "🐟", "spring", "epic", "鳞片上沉着淡黄色的硫华。"),
+    Fish("h14", "硫泉鲶", "🐟", "spring", "common", "在热水里待久了，皮都是红的。"),
+    Fish("h15", "汤烟鲤", "🐟", "spring", "rare", "出水时带着一团白汽。"),
+    Fish("h16", "温泉鲟", "🐟", "spring", "epic", "壳状硬鳞，摸起来像铠甲。"),
     # ── 雾隐沼泽 ──
     Fish("m01", "泥鳅王", "🪱", "mist", "common", "比普通泥鳅粗一圈，也更滑。"),
     Fish("m02", "沼泽蟹", "🦀", "mist", "common", "钳子上挂着水草，像戴了手套。"),
@@ -161,6 +177,9 @@ BASE_FISH: List[Fish] = [
     Fish("m12", "雾凇鳗", "🐍", "mist", "rare", "出水时身上挂满细小的水珠。"),
     Fish("m13", "苔背鲶", "🐟", "mist", "epic", "背上的苔藓能养小虾。"),
     Fish("m14", "雾泽巨鲵", "🦎", "mist", "legend", "它一动，整片沼泽的水位都要变。"),
+    Fish("m15", "雾泽鲶", "🐟", "mist", "common", "胡子比身体还长，专在浑水里找路。"),
+    Fish("m16", "沼虾", "🦐", "mist", "rare", "透明到能看见内脏，抓起来有点瘆人。"),
+    Fish("m17", "泥沼鳝", "🐍", "mist", "epic", "泥里钻了一天，出来还是滑的。"),
     # ── 无光深渊 ──
     Fish("a01", "苍白虾", "🦐", "abyss", "common", "没有色素，白得像纸。"),
     Fish("a02", "碎骨", "🦴", "abyss", "common", "不知道是谁的，最好别问。"),
@@ -173,14 +192,21 @@ BASE_FISH: List[Fish] = [
     Fish("a11", "幽光鳐", "🐟", "abyss", "rare", "滑过时像一块会动的暗影。"),
     Fish("a12", "骨甲鱼", "🦴", "abyss", "common", "鳞片退成了硬骨板。"),
     Fish("a13", "深渊巨口鱼", "🐟", "abyss", "legend", "嘴巴张开时，能吞下整条鱼线。"),
+    Fish("a14", "幽光鳗", "🐍", "abyss", "common", "身上有一串自己会亮的小点。"),
+    Fish("a15", "深渊鳐", "🐟", "abyss", "rare", "从底下滑过去，像一块会动的石头。"),
+    Fish("a16", "无光鲟", "🐟", "abyss", "epic", "没有眼睛，但能感觉到你在哪。"),
 ]
 
 # 变体前缀：给每条基础鱼派生 9 个同族变体（图鉴总量 ×10）
 VARIANT_PREFIXES: Tuple[str, ...] = ("斑", "银", "赤", "暗", "雾", "星", "古", "王", "巨")
 
-# 通用物品池：每个水域都会掉，rarity 覆盖普通到珍品
+# 通用物品池：每个水域都会掉，rarity 决定它有多难出（也决定卖价）。
+# 20 件按档分布：普通 6 / 稀有 6 / 史诗 5 / 传说 2 / 珍品 1。
+# 索引顺序 = sprite id（item-00 … item-19），**只能追加、不能重排**，否则图和名字会错位。
 ITEMS: List[Tuple[str, str, str, str]] = [
+    # ── 稀有（1~5）──
     ("锈铁钥匙", "🗝️", "rare", "开不了任何锁，但很沉。"),
+    # ── 普通（2~7）──
     ("漂流瓶", "🍾", "common", "里面的纸条被泡烂了。"),
     ("古钱币", "🪙", "rare", "不知道哪个朝代的，反正很旧。"),
     ("玻璃珠", "🔮", "common", "小时候谁没玩过。"),
@@ -190,6 +216,17 @@ ITEMS: List[Tuple[str, str, str, str]] = [
     ("星尘碎片", "✨", "treasure", "碰一下会掉下一点光。"),
     ("鲸落之骨", "🦴", "epic", "大到能当长凳。"),
     ("金鳞", "🐟", "epic", "据说整片水域只有一片。"),
+    # ── 第二批（item-10 … item-19）──
+    ("空贝壳", "🐚", "common", "螺已经搬走了，壳还留着。"),
+    ("水草团", "🌿", "common", "缠在钩上一整团，绿得发亮。"),
+    ("旧木塞", "🍶", "common", "泡得发白，还带着酒味。"),
+    ("铜镜残片", "🪞", "rare", "照出来的人比你老一点。"),
+    ("珍珠", "🫧", "rare", "从河蚌里摸出来的，圆得不像真的。"),
+    ("渔夫酒壶", "🍺", "rare", "空的，但还温着。"),
+    ("锈船钉", "🔩", "rare", "沉船上拆下来的，弯了。"),
+    ("琥珀", "🟡", "epic", "里面封着一只很久以前的小虫。"),
+    ("海图残页", "🗺️", "epic", "只剩一角，画的好像是这片海。"),
+    ("海妖之泪", "💧", "legend", "据说是唱歌的时候掉下来的。"),
 ]
 
 
@@ -289,6 +326,78 @@ SELL_PRICE: Dict[str, int] = {
 }
 
 CHEST_BY_KEY: Dict[str, ChestTier] = {tier.key: tier for tier in CHEST_TIERS}
+
+
+@dataclass(frozen=True)
+class RodTier:
+    """鱼竿：稀有率加成（乘算）+ 耐久（可抛竿次数）。
+
+    耐久直接存在 ``FunItem.count`` 里：买一把 = count 设成耐久值，每抛一竿 -1，
+    归零就把这根竿从背包删掉（不用额外建表，也不用"装备"命令）。
+    """
+
+    key: str
+    name: str
+    emoji: str
+    item: str
+    boost: float
+    durability: int
+    price: int
+    desc: str
+
+
+ROD_TIERS: List[RodTier] = [
+    RodTier(
+        "common", "普通", "🎣", "rod_common", 1.00, 60, 600,
+        "一根结实的竹竿，钓什么都行，也钓不到什么。",
+    ),
+    RodTier(
+        "rare", "稀有", "🎣", "rod_rare", 1.15, 120, 1800,
+        "碳素竿，轻，抛得远，稀有鱼更容易咬。",
+    ),
+    RodTier(
+        "epic", "史诗", "🎣", "rod_epic", 1.30, 200, 4800,
+        "高碳竿，竿梢一顿就知道水下是什么。",
+    ),
+    RodTier(
+        "legend", "传说", "🎣", "rod_legend", 1.50, 300, 12000,
+        "骨制握把，据说是用某种大鱼做的。",
+    ),
+    RodTier(
+        "mythic", "珍品", "🎣", "rod_mythic", 1.80, 480, 30000,
+        "竿身泛着暗光，拿在手里水自己会让路。",
+    ),
+]
+
+ROD_BY_KEY: Dict[str, RodTier] = {tier.key: tier for tier in ROD_TIERS}
+ROD_BY_ITEM: Dict[str, RodTier] = {tier.item: tier for tier in ROD_TIERS}
+
+
+@dataclass(frozen=True)
+class BaitTier:
+    """鱼饵：普通饵是每日免费配额（``FunFishStat.bait``），高级饵进背包、按次消耗。"""
+
+    key: str
+    name: str
+    emoji: str
+    item: str
+    boost: float
+    price: int
+    desc: str
+
+
+BAIT_TIERS: List[BaitTier] = [
+    BaitTier(
+        "plain", "普通", "🪱", "bait", 1.00, 50,
+        "每天免费送，钓什么都靠它。",
+    ),
+    BaitTier(
+        "plus", "高级", "🦐", "bait_plus", 1.30, 180,
+        "鲜虾做的，腥味重；稀有以上的鱼更买账。",
+    ),
+]
+
+BAIT_BY_ITEM: Dict[str, BaitTier] = {tier.item: tier for tier in BAIT_TIERS}
 
 
 @dataclass(frozen=True)
