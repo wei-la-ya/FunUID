@@ -710,7 +710,7 @@ async def pigsty(user_id: str, bot_id: str) -> PigDelivery:
         image,
         panel(content, [
             [btn("今日小猪", "今日小猪"), btn("烤猪", "烤猪")],
-            [btn("图鉴详情", "小猪图鉴详情"), btn("小猪排行", "小猪排行")],
+            [btn("图鉴详情", "小猪图鉴详情 ", enter=False), btn("小猪排行", "小猪排行")],
         ]),
     )
 
