@@ -82,24 +82,53 @@ def _ingredients_text(detail: Dict, limit: int = 8) -> str:
     return "、".join(picked)
 
 
-def _steps_text(detail: Dict, limit: int = 5) -> List[str]:
+def _steps_text(detail: Dict, max_items: int = 12) -> List[str]:
+    """把 steps 里的**所有**条目按顺序铺开。
+
+    题库结构是 ``steps = [{title, items: [{text, sub}]}, ...]``，
+    很多菜只有一个大步骤、里面塞十几条 —— 只取 ``items[0]`` 就变成"做法只有一步"。
+    """
     steps = detail.get("steps") or []
     if not isinstance(steps, list):
         return []
-    lines: List[str] = []
-    for index, step in enumerate(steps[:limit], start=1):
+
+    total = 0
+    for step in steps:
         if not isinstance(step, dict):
             continue
-        title = str(step.get("title") or f"步骤 {index}")
         items = step.get("items") or []
-        first = ""
-        if isinstance(items, list) and items:
-            first_item = items[0]
-            if isinstance(first_item, dict):
-                first = str(first_item.get("text") or "")
+        if isinstance(items, list):
+            total += sum(1 for item in items if item)
+        else:
+            total += 1
+
+    lines: List[str] = []
+    index = 0
+    for step in steps:
+        if not isinstance(step, dict):
+            continue
+        title = str(step.get("title") or "").strip()
+        if title:
+            lines.append(f"▍{title}")
+        items = step.get("items") or []
+        if not isinstance(items, list):
+            items = [items]
+        for item in items:
+            if isinstance(item, dict):
+                text = str(item.get("text") or "").strip()
+                sub = bool(item.get("sub"))
             else:
-                first = str(first_item)
-        lines.append(f"{index}. **{title}**" + (f"：{first}" if first else ""))
+                text = str(item).strip()
+                sub = False
+            if not text:
+                continue
+            index += 1
+            indent = "　　" if sub else ""
+            lines.append(f"{index}. {indent}{text}")
+            if index >= max_items:
+                if total > index:
+                    lines.append(f"…（共 {total} 步，其余省略）")
+                return lines
     return lines
 
 
@@ -199,7 +228,7 @@ async def by_name(keyword: str) -> List[Message]:
     ingredients = _ingredients_text(detail, limit=12)
     if ingredients:
         lines.extend(["", f"**材料**：{ingredients}"])
-    steps = _steps_text(detail, limit=8)
+    steps = _steps_text(detail, max_items=8)
     if steps:
         lines.extend(["", "**做法**", *steps])
     return panel("\n".join(lines), [[btn("换一道", "吃什么"), btn("分类", "吃什么 分类")]])
