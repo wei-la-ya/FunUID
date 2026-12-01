@@ -11,6 +11,8 @@
 独立命令，``on_command`` 是前缀匹配，用「买」会把它们一起吃进来，造成一次下单买两份。
 """
 
+import re
+
 from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
@@ -39,7 +41,10 @@ async def funuid_shop(bot: Bot, ev: Event) -> None:
 
 @sv_shop.on_command(("购买", "选购"))
 async def funuid_buy(bot: Bot, ev: Event) -> None:
-    """``#购买 线香 2`` / ``#购买 沉香 1 功德``。
+    """``#购买 3``（按编号买 1 个）/ ``#购买 3 5``（买 5 个）/ ``#购买 线香 2``。
+
+    **编号优先**：开头是数字就当编号（图里最左边那个数字），后面的数字才是数量。
+    这样最省事 —— 看一遍商店图，记个数字就能买。
 
     不用「买」当命令：``买鱼饵`` / ``买钥匙`` 是钓鱼模块的独立命令，
     ``on_command`` 走前缀匹配，用「买」会把它们连带触发，一次下单买两份。
@@ -48,18 +53,23 @@ async def funuid_buy(bot: Bot, ev: Event) -> None:
     if not raw:
         await bot.send(
             tip(
-                "买什么？发 `#商店` 看价目，然后 `#购买 线香 2`。",
+                "买什么？发 `#商店` 看价目图，然后按编号买：`#购买 3`。",
                 [[btn("商店", "商店"), btn("回首页", "首页")]],
             )
         )
         return
 
-    digits = "".join(ch for ch in raw if ch.isdigit())
-    count = int(digits) if digits else 1
-    keyword = "".join(
-        ch for ch in raw if not ch.isdigit() and ch not in " 　"
-    )
-    keyword = keyword.replace("功德", "").replace("积分", "").strip()
+    by_number = re.match(r"^(\d+)\s*(.*)$", raw)
+    if by_number:
+        keyword = by_number.group(1)
+        tail = by_number.group(2)
+        digits = "".join(ch for ch in tail if ch.isdigit())
+        count = int(digits) if digits else 1
+    else:
+        digits = "".join(ch for ch in raw if ch.isdigit())
+        count = int(digits) if digits else 1
+        keyword = "".join(ch for ch in raw if not ch.isdigit())
+        keyword = keyword.replace("功德", "").replace("积分", "").strip()
     currency = shop_currency_of(raw)
 
     await bot.send(

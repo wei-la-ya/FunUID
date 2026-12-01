@@ -178,6 +178,36 @@ def icon(fish_id: str, size: int = 64, locked: bool = False) -> Optional[Image.I
     return image.resize((size, size), resample)
 
 
+def strip(
+    fish_id: str,
+    max_width: int = 240,
+    max_height: int = 140,
+    locked: bool = False,
+) -> Optional[Image.Image]:
+    """**裁掉透明边再等比缩放**，宽高各设上限 —— 给"图 + 文案"的卡片用。
+
+    之前的做法是把 64×64 的正方形整张贴上去：鱼是横的，上下全是透明留白，
+    一张图就把消息撑得老高（还把消息推得很长）。这里按 alpha 裁到内容边界，
+    再**取宽/高两个方向的较小缩放比**，所以：
+    - 横的鱼 → 高度被压到 140 以内，宽度撑满
+    - 方的物品 → 高度也是 140 以内，不会反过来把消息撑高
+    """
+    image = silhouette(fish_id) if locked else sprite(fish_id)
+    if image is None:
+        return None
+    bbox = image.getbbox()
+    if bbox is None:
+        return image
+    cropped = image.crop(bbox)
+    scale = min(max_width / cropped.width, max_height / cropped.height)
+    size = (
+        max(1, int(round(cropped.width * scale))),
+        max(1, int(round(cropped.height * scale))),
+    )
+    resample = Image.NEAREST if scale >= 1 else Image.LANCZOS
+    return cropped.resize(size, resample)
+
+
 def has_sprites() -> bool:
     """是否已经生成过任何 sprite（没生成时调用方直接用 emoji，别白跑一圈）。"""
     return SPRITE_DIR.exists() and any(SPRITE_DIR.glob("*.png"))

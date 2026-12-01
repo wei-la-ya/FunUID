@@ -18,6 +18,8 @@ from ..utils.dex_card import dex_card
 from ..utils.points import award_points
 from ..utils.shop import merit_price
 from ..utils.sprites import icon as sprite_icon
+from ..utils.sprites import strip as sprite_strip
+from ..utils.list_card import Row, list_card
 from ..utils.achievements import achievement_lines, check_achievements
 from ..utils.data import (
     FISH,
@@ -496,8 +498,8 @@ async def do_cast(
         [btn("钥匙", "钥匙"), btn("回首页", "首页")],
     ])
 
-    # 钓到的那条鱼的像素 sprite：有图就贴在卡片前面，没有就只用文字
-    picture = sprite_icon(fish.id, size=176)
+    # 钓到的那条鱼：裁掉透明边后按宽度贴（横图，不会把消息撑高）
+    picture = sprite_strip(fish.id, max_width=240)
     if picture is not None:
         buffer = io.BytesIO()
         picture.save(buffer, format="PNG")
@@ -581,9 +583,11 @@ async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Mess
             [[btn("抛竿", "抛竿"), btn("图鉴", "图鉴")]],
         )
 
-    rows: List[Sequence[str]] = []
+    rows: List[Row] = []
     total_value = 0
-    for fish_id, count in sorted(stock.items(), key=lambda item: -SELL_PRICE.get(FISH_BY_ID[item[0]].rarity, 1)):
+    for fish_id, count in sorted(
+        stock.items(), key=lambda item: -SELL_PRICE.get(FISH_BY_ID[item[0]].rarity, 1)
+    ):
         fish = FISH_BY_ID.get(fish_id)
         if fish is None:
             continue
@@ -591,29 +595,38 @@ async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Mess
         subtotal = unit * count
         total_value += subtotal
         rows.append([
-            fish.name,
-            rarity_of(fish.rarity).label,
-            f"×{count}",
-            f"{unit}",
-            f"{subtotal}",
+            fish.id,
+            [
+                fish.name,
+                rarity_of(fish.rarity).label,
+                f"×{count}",
+                num(unit),
+                num(subtotal),
+            ],
         ])
 
-    content = "\n".join([
-        "## 🎒 我的仓库",
+    image = await list_card(
+        "我的仓库",
+        f"可出售总价值 {num(total_value)} 积分",
+        ["物品", "稀有", "数量", "单价", "小计"],
+        [300, 90, 90, 110, 130],
+        ["left", "right", "right", "right", "right"],
+        rows,
+    )
+
+    caption = "\n".join([
+        f"> 可出售总价值 **{num(total_value)}** 积分",
         "",
-        f"可出售总价值 **{num(total_value)}** 积分",
-        "",
-        md_table(["物品", "稀有", "数量", "单价", "小计"], rows, ["left", "center", "right", "right", "right"]),
-        "",
-        hr(),
-        "> `#出售 <名字> [数量]` 卖指定物品；`#出售 全部` 一键清仓。",
+        "`#出售 <名字> [数量]` 卖指定物品；`#出售 全部` 一键清仓。",
         "> 图鉴收集记录不会因为出售而消失。",
     ])
-
-    return panel(content, [
-        [btn("抛竿", "抛竿"), btn("图鉴", "图鉴")],
+    buttons = [
+        [btn("抛竿", "抛竿"), btn("图鉴", "图鉴"), btn("鱼竿", "鱼竿")],
         [btn("全部出售", "出售 全部"), btn("回首页", "首页")],
-    ])
+    ]
+    if image is None:
+        return panel(caption, buttons)
+    return with_image(image, panel(caption, buttons))
 
 
 async def sell_items(
