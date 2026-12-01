@@ -172,6 +172,13 @@ async def woodfish_incense(bot: Bot, ev: Event) -> None:
 @sv_woodfish_rank.on_fullmatch("功德榜")
 async def woodfish_rank(bot: Bot, ev: Event) -> None:
     """本群功德榜（出图 + 图下「你的排名」）。"""
+    # 私聊没有群维度，直接给全服总榜
+    if not gid(ev):
+        await send_rank(
+            bot, await rank_global_view(str(ev.bot_id), str(ev.user_id))
+        )
+        return
+
     delivery = await rank_view(
         str(ev.user_id),
         str(ev.bot_id),
