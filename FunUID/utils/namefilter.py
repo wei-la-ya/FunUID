@@ -26,9 +26,24 @@ DEFAULT_NAME_BAN_WORDS: List[str] = [
 ]
 
 
+_CACHE: List[str] = []
+_CACHE_KEY: tuple = ()
+
+
 def _words() -> List[str]:
+    """词表带缓存：配置没变就不重复解析（出榜单时会被调用几十次）。"""
+    global _CACHE, _CACHE_KEY
     from ..funuid_config import cfg_bool, cfg_list
     from .superpower import BUILTIN_BAN_WORDS
+
+    key = (
+        cfg_bool("name_filter_builtin"),
+        cfg_bool("superpower_builtin"),
+        tuple(cfg_list("superpower_banwords")),
+        tuple(cfg_list("name_banwords")),
+    )
+    if key == _CACHE_KEY and _CACHE:
+        return _CACHE
 
     words: List[str] = []
     # 昵称默认词：开关默认开，老配置里存的是空列表也能生效
@@ -38,7 +53,9 @@ def _words() -> List[str]:
         words.extend(BUILTIN_BAN_WORDS)
     words.extend(cfg_list("superpower_banwords"))
     words.extend(cfg_list("name_banwords"))
-    return [str(word).strip() for word in words if str(word).strip()]
+    _CACHE = [str(word).strip() for word in words if str(word).strip()]
+    _CACHE_KEY = key
+    return _CACHE
 
 
 def is_dirty(name: str) -> bool:

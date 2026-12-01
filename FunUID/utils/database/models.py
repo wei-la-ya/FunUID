@@ -33,6 +33,10 @@ from gsuid_core.utils.database.base_models import (
 
 
 
+# 「没有有效用时」用一个足够大的值排在最后
+BIG_MS = 10**9
+
+
 class FunMeritWallet(BaseModel, table=True):
     """功德余额：**按人（user + bot）一本账**，与群无关。
 
@@ -271,7 +275,7 @@ class FunMerit(BaseModel, table=True):
             .where(FunMeritWallet.bot_id == bot_id)
             .where(col(FunMeritWallet.user_id).in_(member_ids))
             .where(FunMeritWallet.merit > 0)
-            .order_by(desc(col(FunMeritWallet.merit)))
+            .order_by(desc(col(FunMeritWallet.merit)), asc(col(FunMeritWallet.user_id)))
             .limit(limit)
         )
         result = await session.execute(stmt)
@@ -291,7 +295,7 @@ class FunMerit(BaseModel, table=True):
             )
             .where(FunMeritWallet.bot_id == bot_id)
             .where(FunMeritWallet.merit > 0)
-            .order_by(desc(col(FunMeritWallet.merit)))
+            .order_by(desc(col(FunMeritWallet.merit)), asc(col(FunMeritWallet.user_id)))
             .limit(limit)
         )
         result = await session.execute(stmt)
@@ -1327,24 +1331,28 @@ class FunXieyinScore(BaseModel, table=True):
         cls, session: AsyncSession, bot_id: str, limit: int = 10
     ) -> List[Tuple[str, str, int, int]]:
         """全局排行（跨群汇总）：``[(user_id, nickname, 答对, 抢答成功)]``。"""
-        stmt = select(cls).where(cls.bot_id == bot_id).where(cls.score > 0)
+        # 跨群按人汇总交给 SQL，不再整表读进内存
+        totals = (
+            select(
+                cls.user_id,
+                func.sum(cls.score).label("score"),
+                func.sum(cls.solved).label("solved"),
+                func.max(cls.nickname).label("nickname"),
+            )
+            .where(cls.bot_id == bot_id)
+            .where(cls.score > 0)
+            .group_by(cls.user_id)
+            .subquery()
+        )
+        stmt = (
+            select(totals.c.user_id, totals.c.nickname, totals.c.score, totals.c.solved)
+            .order_by(desc(totals.c.score), asc(totals.c.user_id))
+            .limit(limit)
+        )
         result = await session.execute(stmt)
-        rows = list(result.scalars().all())
-
-        totals: Dict[str, List[int]] = {}
-        names: Dict[str, str] = {}
-        for row in rows:
-            bucket = totals.setdefault(row.user_id, [0, 0])
-            bucket[0] += row.score
-            bucket[1] += row.solved
-            if row.nickname:
-                names[row.user_id] = row.nickname
-
-        # 排行只看答对次数（答题命令本身就是抢答，solved 与 score 同源，不参与排序）
-        ranked = sorted(totals.items(), key=lambda item: (-item[1][0], item[0]))
         return [
-            (user_id, names.get(user_id, ""), score, solved)
-            for user_id, (score, solved) in ranked[:limit]
+            (row[0], row[1] or "", int(row[2] or 0), int(row[3] or 0))
+            for row in result.all()
         ]
 
 
@@ -1789,49 +1797,72 @@ class FunSchulteRecord(BaseModel, table=True):
     async def top(
         cls, session: AsyncSession, bot_id: str, limit: int = 10
     ) -> List["FunSchulteRecord"]:
-        """全服排行：每人只留最快一次，按用时升序。"""
-        stmt = (
-            select(cls)
+        """全服排行：每人取最快一次，按用时升序。
+
+        用 ``GROUP BY user_id + MIN(duration_ms)`` 在库里算，
+        不再把整表读进 Python 去重（记录多时会很慢）。
+        """
+        best = (
+            select(
+                cls.user_id,
+                func.min(cls.duration_ms).label("best"),
+                func.max(cls.nickname).label("nickname"),
+            )
             .where(cls.bot_id == bot_id)
             .where(cls.duration_ms > 0)
-            .order_by(asc(cls.duration_ms))
+            .group_by(cls.user_id)
+            .subquery()
+        )
+        stmt = (
+            select(best.c.user_id, best.c.nickname, best.c.best)
+            .order_by(asc(best.c.best), asc(best.c.user_id))
+            .limit(limit)
         )
         result = await session.execute(stmt)
-        rows = list(result.scalars().all())
-
-        best: Dict[str, "FunSchulteRecord"] = {}
-        for row in rows:
-            current = best.get(row.user_id)
-            if current is None or row.duration_ms < current.duration_ms:
-                best[row.user_id] = row
-
-        ranked = sorted(best.values(), key=lambda item: (item.duration_ms, item.user_id))
-        return ranked[:limit]
+        return [
+            cls(
+                user_id=row[0],
+                bot_id=bot_id,
+                nickname=row[1] or "",
+                duration_ms=int(row[2]),
+            )
+            for row in result.all()
+        ]
 
     @classmethod
     @with_read_session
     async def top_group(
         cls, session: AsyncSession, bot_id: str, group_id: str, limit: int = 10
     ) -> List["FunSchulteRecord"]:
-        """本群排行：每人只留本群最快一次，按用时升序。"""
-        stmt = (
-            select(cls)
+        """本群排行：每人取本群最快一次，按用时升序（SQL 聚合）。"""
+        best = (
+            select(
+                cls.user_id,
+                func.min(cls.duration_ms).label("best"),
+                func.max(cls.nickname).label("nickname"),
+            )
             .where(cls.bot_id == bot_id)
             .where(cls.group_id == group_id)
             .where(cls.duration_ms > 0)
-            .order_by(asc(cls.duration_ms))
+            .group_by(cls.user_id)
+            .subquery()
+        )
+        stmt = (
+            select(best.c.user_id, best.c.nickname, best.c.best)
+            .order_by(asc(best.c.best), asc(best.c.user_id))
+            .limit(limit)
         )
         result = await session.execute(stmt)
-        rows = list(result.scalars().all())
-
-        best: Dict[str, "FunSchulteRecord"] = {}
-        for row in rows:
-            current = best.get(row.user_id)
-            if current is None or row.duration_ms < current.duration_ms:
-                best[row.user_id] = row
-
-        ranked = sorted(best.values(), key=lambda item: (item.duration_ms, item.user_id))
-        return ranked[:limit]
+        return [
+            cls(
+                user_id=row[0],
+                bot_id=bot_id,
+                group_id=group_id,
+                nickname=row[1] or "",
+                duration_ms=int(row[2]),
+            )
+            for row in result.all()
+        ]
 
     @classmethod
     @with_read_session
@@ -1866,30 +1897,21 @@ class FunSchulteRecord(BaseModel, table=True):
     @classmethod
     @with_read_session
     async def rank_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
-        """全服名次（跨群取最快一次）；没成绩返回 0。"""
-        rows = (
-            await session.execute(
-                select(cls)
-                .where(cls.user_id == user_id)
-                .where(cls.bot_id == bot_id)
-                .where(cls.duration_ms > 0)
-            )
-        ).scalars().all()
-        if not rows:
+        """全服名次（跨群取最快一次）；没成绩返回 0。SQL 聚合，不整表加载。"""
+        best = (
+            select(cls.user_id, func.min(cls.duration_ms).label("best"))
+            .where(cls.bot_id == bot_id)
+            .where(cls.duration_ms > 0)
+            .group_by(cls.user_id)
+            .subquery()
+        )
+        mine = (
+            await session.execute(select(best.c.best).where(best.c.user_id == user_id))
+        ).scalar_one_or_none()
+        if mine is None:
             return 0
-        my_best = min(row.duration_ms for row in rows)
-
-        all_rows = (
-            await session.execute(
-                select(cls).where(cls.bot_id == bot_id).where(cls.duration_ms > 0)
-            )
-        ).scalars().all()
-        best: dict[str, int] = {}
-        for row in all_rows:
-            current = best.get(row.user_id)
-            if current is None or row.duration_ms < current:
-                best[row.user_id] = row.duration_ms
-        return sum(1 for value in best.values() if value < my_best) + 1
+        higher = select(func.count()).select_from(best).where(best.c.best < mine)
+        return int((await session.execute(higher)).scalar() or 0) + 1
 
     @classmethod
     @with_read_session
@@ -1899,34 +1921,21 @@ class FunSchulteRecord(BaseModel, table=True):
         """本群名次；本群没成绩返回 0。"""
         if not group_id:
             return 0
+        best = (
+            select(cls.user_id, func.min(cls.duration_ms).label("best"))
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .where(cls.duration_ms > 0)
+            .group_by(cls.user_id)
+            .subquery()
+        )
         mine = (
-            await session.execute(
-                select(cls)
-                .where(cls.user_id == user_id)
-                .where(cls.bot_id == bot_id)
-                .where(cls.group_id == group_id)
-                .where(cls.duration_ms > 0)
-            )
-        ).scalars().all()
-        if not mine:
+            await session.execute(select(best.c.best).where(best.c.user_id == user_id))
+        ).scalar_one_or_none()
+        if mine is None:
             return 0
-        my_best = min(row.duration_ms for row in mine)
-
-        rows = (
-            await session.execute(
-                select(cls)
-                .where(cls.bot_id == bot_id)
-                .where(cls.group_id == group_id)
-                .where(cls.duration_ms > 0)
-            )
-        ).scalars().all()
-        best: dict[str, int] = {}
-        for row in rows:
-            current = best.get(row.user_id)
-            if current is None or row.duration_ms < current:
-                best[row.user_id] = row.duration_ms
-        return sum(1 for value in best.values() if value < my_best) + 1
-
+        higher = select(func.count()).select_from(best).where(best.c.best < mine)
+        return int((await session.execute(higher)).scalar() or 0) + 1
 
 
 class FunPoint(BaseModel, table=True):
@@ -2107,7 +2116,7 @@ class FunPoint(BaseModel, table=True):
             )
             .where(FunPointWallet.bot_id == bot_id)
             .where(FunPointWallet.score > 0)
-            .order_by(desc(col(FunPointWallet.score)))
+            .order_by(desc(col(FunPointWallet.score)), asc(col(FunPointWallet.user_id)))
             .limit(limit)
         )
         result = await session.execute(stmt)
@@ -2129,7 +2138,7 @@ class FunPoint(BaseModel, table=True):
             .where(FunPointWallet.bot_id == bot_id)
             .where(col(FunPointWallet.user_id).in_(member_ids))
             .where(FunPointWallet.score > 0)
-            .order_by(desc(col(FunPointWallet.score)))
+            .order_by(desc(col(FunPointWallet.score)), asc(col(FunPointWallet.user_id)))
             .limit(limit)
         )
         result = await session.execute(stmt)
@@ -2232,26 +2241,43 @@ class FunShoreScore(BaseModel, table=True):
     @classmethod
     @with_read_session
     async def rank_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
-        """全服名次：成功次数降序、同次数比最快用时；没记录返回 0。"""
-        rows = (
-            await session.execute(select(cls).where(cls.bot_id == bot_id))
-        ).scalars().all()
-        mine = next((row for row in rows if row.user_id == user_id), None)
-        if mine is None or mine.success <= 0:
+        """全服名次：成功次数降序、同次数比最快用时；没记录返回 0。
+
+        用两条 COUNT 算名次，不把整张表读进内存。
+        """
+        mine = (
+            await session.execute(
+                select(cls.success, cls.best_ms)
+                .where(cls.user_id == user_id)
+                .where(cls.bot_id == bot_id)
+            )
+        ).first()
+        if mine is None or int(mine[0] or 0) <= 0:
             return 0
 
-        def key(row: "FunShoreScore") -> tuple[int, int, str]:
-            return (
-                -row.success,
-                row.best_ms if row.best_ms > 0 else 10**9,
-                row.user_id,
-            )
+        my_success = int(mine[0])
+        my_best = int(mine[1] or 0)
+        my_eff = my_best if my_best > 0 else BIG_MS
 
-        ranked = sorted(rows, key=key)
-        for index, row in enumerate(ranked, start=1):
-            if row.user_id == user_id:
-                return index
-        return 0
+        higher = (
+            select(func.count())
+            .select_from(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.success > my_success)
+        )
+        count = int((await session.execute(higher)).scalar() or 0)
+
+        # 同成功次数：比我更快的才算压在我前面（没有有效用时的排在最后）
+        same = (
+            select(func.count())
+            .select_from(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.success == my_success)
+            .where(cls.best_ms > 0)
+            .where(cls.best_ms < my_eff)
+        )
+        count += int((await session.execute(same)).scalar() or 0)
+        return count + 1
 
     @classmethod
     @with_session
@@ -2648,6 +2674,16 @@ exec_list.extend(
         'ALTER TABLE FunSuperpowerComment ADD COLUMN created_at INTEGER DEFAULT 0',
         'ALTER TABLE FunXieyinScore ADD COLUMN robbed INTEGER DEFAULT 0',
         'ALTER TABLE FunXieyinScore ADD COLUMN failed INTEGER DEFAULT 0',
+        # ---- 热表索引：排行/查询都按 (bot_id, group_id) 过滤 ----
+        "CREATE INDEX IF NOT EXISTS idx_funmerit_bot_group ON FunMerit (bot_id, group_id)",
+        "CREATE INDEX IF NOT EXISTS idx_funpoint_bot_group ON FunPoint (bot_id, group_id)",
+        "CREATE INDEX IF NOT EXISTS idx_funxieyin_bot_group ON FunXieyinScore (bot_id, group_id)",
+        "CREATE INDEX IF NOT EXISTS idx_funschulte_bot_group ON FunSchulteRecord (bot_id, group_id)",
+        "CREATE INDEX IF NOT EXISTS idx_funfishrecord_owner ON FunFishRecord (user_id, bot_id, group_id)",
+        "CREATE INDEX IF NOT EXISTS idx_funitem_owner ON FunItem (user_id, bot_id, group_id)",
+        "CREATE INDEX IF NOT EXISTS idx_funmeritwallet_bot ON FunMeritWallet (bot_id)",
+        "CREATE INDEX IF NOT EXISTS idx_funpointwallet_bot ON FunPointWallet (bot_id)",
+        "CREATE INDEX IF NOT EXISTS idx_funshorescore_bot ON FunShoreScore (bot_id)",
     ]
 )
 

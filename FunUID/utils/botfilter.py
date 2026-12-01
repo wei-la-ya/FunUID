@@ -12,6 +12,7 @@ import functools
 from typing import Any, Callable, List
 
 from gsuid_core.logger import logger
+from gsuid_core.models import Event
 
 from . import cooldown
 from .adapter import degrade, is_rich, set_current_bot_id
@@ -29,48 +30,50 @@ _HOOK_NAMES = (
 
 _PATCH_MARK = "_funuid_adapter_installed"
 
+# 已经包过的函数（用 id 记录，避免往函数对象上挂标记）
+_WRAPPED: set[int] = set()
+
 
 def _is_our_func(func: Callable[..., Any]) -> bool:
-    return "FunUID" in getattr(func, "__module__", "")
+    return "FunUID" in func.__module__
 
 
 def _remember_adapter(func: Callable[..., Any]) -> Callable[..., Any]:
-    if getattr(func, "_funuid_adapter_wrapped", False):
+    if id(func) in _WRAPPED:
         return func
 
     @functools.wraps(func)
     async def wrapper(*args: Any, **kwargs: Any) -> Any:
-        ev = kwargs.get("ev")
-        if ev is None:
-            for item in args:
-                if hasattr(item, "bot_id") and hasattr(item, "user_id"):
-                    ev = item
-                    break
+        ev = _find_event(args, kwargs)
         bot = args[0] if args else kwargs.get("bot")
-        if ev is not None:
-            set_current_bot_id(str(getattr(ev, "bot_id", "") or ""))
+        if ev is None:
+            return await func(*args, **kwargs)
 
-            command = str(getattr(ev, "command", "") or "")
-            left = cooldown.remaining(
-                str(getattr(ev, "user_id", "")),
-                str(getattr(ev, "bot_id", "")),
-                command,
-            )
-            if left > 0:
-                await _warn_cooldown(bot, command, left)
-                return None
+        set_current_bot_id(str(ev.bot_id or ""))
 
-            result = await func(*args, **kwargs)
-            cooldown.mark(
-                str(getattr(ev, "user_id", "")),
-                str(getattr(ev, "bot_id", "")),
-                command,
-            )
-            return result
-        return await func(*args, **kwargs)
+        command = str(ev.command or "")
+        left = cooldown.remaining(str(ev.user_id), str(ev.bot_id), command)
+        if left > 0:
+            await _warn_cooldown(bot, command, left)
+            return None
 
-    wrapper._funuid_adapter_wrapped = True  # type: ignore[attr-defined]
+        result = await func(*args, **kwargs)
+        cooldown.mark(str(ev.user_id), str(ev.bot_id), command)
+        return result
+
+    _WRAPPED.add(id(wrapper))
     return wrapper
+
+
+def _find_event(args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
+    """从 handler 入参里找出 Event（按类型判断，不做属性探测）。"""
+    candidate = kwargs.get("ev")
+    if isinstance(candidate, Event):
+        return candidate
+    for item in args:
+        if isinstance(item, Event):
+            return item
+    return None
 
 
 async def _warn_cooldown(bot: Any, command: str, left: float) -> None:
