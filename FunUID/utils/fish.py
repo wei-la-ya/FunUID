@@ -145,14 +145,12 @@ def _daily_bait() -> int:
 
 
 def _bait_price(currency: str = "point") -> int:
-    """鱼饵价格：积分价看 ``fish_bait_price``，功德价再乘商店的功德锚点比。
+    """鱼饵价格。**积分价与功德价一致**（钓一竿只回 15~18 积分、2~3 功德，
+    功德再乘锚点就没人买得起了）。
 
-    和商店同源（``shop.merit_price``），免得「#买鱼饵 功德」比「#购买 鱼饵 功德」便宜。
+    和商店同源，免得「#买鱼饵 功德」比「#购买 鱼饵 功德」报价不一样。
     """
-    base = max(1, cfg_int("fish_bait_price") or 50)
-    if currency != "merit":
-        return base
-    return merit_price(base)
+    return max(1, cfg_int("fish_bait_price") or BAIT_TIERS[0].price)
 
 
 async def buy_bait(
@@ -202,6 +200,7 @@ async def buy_bait(
                 "",
                 f"> 每天免费送 **{daily_bait}** 个；积分和功德同价，"
                 f"一个 {_bait_price()}。",
+                "> 一竿期望卖价约 15~18 积分，买饵基本回本略赚（稀有鱼才是利润）。",
                 f"> 抛竿冷却 {max(0, cfg_int('fish_cooldown'))} 秒。",
             ]
         ),
@@ -602,7 +601,7 @@ async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Mess
     content = "\n".join([
         "## 🎒 我的仓库",
         "",
-        f"可出售总价值 **{num(total_value)}** 积分（与功德同价）",
+        f"可出售总价值 **{num(total_value)}** 积分",
         "",
         md_table(["物品", "稀有", "数量", "单价", "小计"], rows, ["left", "center", "right", "right", "right"]),
         "",
@@ -667,7 +666,8 @@ async def sell_items(
             f"> 卖出 **{total_sold}** 件，获得 **+{total_gain}** 积分",
             f"> 当前积分 **{num(total_points)}**",
             "",
-            "> 积分与功德同价：钓到同稀有度给的功德和这里的售价一致。",
+            "> 卖价按稀有度：普通 10 / 稀有 30 / 史诗 90 / 传说 300 / 珍品 800 积分。",
+            "> 一竿期望约 15~18 积分，买饵（15/个）基本是回本略赚。",
         ]),
         [[btn("仓库", "仓库"), btn("抛竿", "抛竿")], [btn("回首页", "首页")]],
     )

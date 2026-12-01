@@ -97,8 +97,10 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     ),
     "fish_bait_price": GsIntConfig(
         title="鱼饵价格",
-        desc="积分与功德同价：买一个鱼饵要多少",
-        data=50,
+        desc="积分与功德同价：买一个鱼饵要多少。默认 15——"
+        "一竿期望卖价约 15~18 积分（普通 10 / 稀有 30 / 史诗 90 / 传说 300 / 珍品 800），"
+        "所以买饵钓鱼是「回本 + 略赚」，不是倒贴",
+        data=15,
         max_value=100000,
     ),
     "fish_merit": GsIntConfig(
