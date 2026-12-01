@@ -78,7 +78,7 @@ async def buy_bait(
 ) -> List[Message]:
     """买鱼饵：``currency`` 为 point（积分）或 merit（功德）。"""
     if not cfg_bool("fish_enable"):
-        return [text_msg("钓鱼功能未开启。")]
+        return tip("钓鱼功能未开启。", [[btn("钓鱼", "钓鱼"), btn("回首页", "首页")]])
 
     count = max(1, min(50, count))
     price = _bait_price(currency) * count
@@ -378,7 +378,7 @@ async def sell_items(
 async def water_list(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     """钓点列表。"""
     if not cfg_bool("fish_enable"):
-        return [text_msg("钓鱼功能未开启。")]
+        return tip("钓鱼功能未开启。", [[btn("钓鱼", "钓鱼"), btn("回首页", "首页")]])
     merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
     merit = _merit_of(merit_row)
     dex = await FunFishRecord.get_dex(user_id, bot_id, group_id)
@@ -406,7 +406,7 @@ async def water_list(user_id: str, bot_id: str, group_id: str) -> List[Message]:
 async def switch_water(user_id: str, bot_id: str, group_id: str, water_key: str) -> List[Message]:
     """切换钓点。"""
     if not cfg_bool("fish_enable"):
-        return [text_msg("钓鱼功能未开启。")]
+        return tip("钓鱼功能未开启。", [[btn("钓鱼", "钓鱼"), btn("回首页", "首页")]])
     if water_key not in WATERS:
         await FunFishStat.set_water(user_id, bot_id, group_id, "pond")
         return tip("已回到村口池塘。", [[btn("抛竿", "抛竿"), btn("钓点", "钓点")]])
@@ -425,7 +425,7 @@ async def switch_water(user_id: str, bot_id: str, group_id: str, water_key: str)
 async def dex_overview(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     """图鉴总览。"""
     if not cfg_bool("fish_enable"):
-        return [text_msg("钓鱼功能未开启。")]
+        return tip("钓鱼功能未开启。", [[btn("钓鱼", "钓鱼"), btn("回首页", "首页")]])
     dex = await FunFishRecord.get_dex(user_id, bot_id, group_id)
     owned_ids = {row.fish_id for row in dex if row.count > 0}
 
@@ -471,7 +471,7 @@ async def dex_overview(user_id: str, bot_id: str, group_id: str) -> List[Message
 async def dex_of_water(user_id: str, bot_id: str, group_id: str, water_key: str) -> List[Message]:
     """单个水域的图鉴（**出图**）：解锁的正常展示，未解锁只有黑色轮廓。"""
     if not cfg_bool("fish_enable"):
-        return [text_msg("钓鱼功能未开启。")]
+        return tip("钓鱼功能未开启。", [[btn("钓鱼", "钓鱼"), btn("回首页", "首页")]])
     if water_key not in WATERS:
         return await dex_overview(user_id, bot_id, group_id)
 
@@ -500,7 +500,7 @@ async def dex_of_water(user_id: str, bot_id: str, group_id: str, water_key: str)
 async def fish_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     """钓鱼主面板。"""
     if not cfg_bool("fish_enable"):
-        return [text_msg("钓鱼功能未开启。")]
+        return tip("钓鱼功能未开启。", [[btn("钓鱼", "钓鱼"), btn("回首页", "首页")]])
 
     stat = await FunFishStat.get_or_create(user_id, bot_id, group_id)
     merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)

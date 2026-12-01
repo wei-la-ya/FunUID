@@ -16,7 +16,7 @@ import aiohttp
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, panel, text_msg
+from ..utils.msg import tip, btn, panel, text_msg
 
 API = "http://sjz-mrmm.api.xt-url.com/"
 CACHE_TTL = 6 * 60 * 60
@@ -42,7 +42,7 @@ async def daily_password() -> List[Message]:
     data = await _fetch()
     passwords = data.get("passwords") or {}
     if not passwords:
-        return [text_msg("今天还没更新密码，稍后再试。")]
+        return tip("今天还没更新密码，稍后再试。", [[btn("每日密码", "每日密码"), btn("回首页", "首页")]])
 
     lines = ["## 🔐 三角洲每日密码", ""]
     updated = data.get("UpdatedData")

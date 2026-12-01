@@ -16,7 +16,7 @@ from pathlib import Path
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, panel, text_msg, with_image
+from ..utils.msg import tip, btn, panel, text_msg, with_image
 from ..utils.recipe_card import recipe_card
 
 RES_DIR = Path(__file__).resolve().parents[2] / "resources"
@@ -154,14 +154,14 @@ async def random_dish(category: str = "") -> List[Message]:
     data = await _index()
     dishes = data.get("dishes") or []
     if not dishes:
-        return [text_msg("菜谱库为空，检查 resources/food/index.json。")]
+        return tip("菜谱库为空，检查 resources/food/index.json。", [[btn("吃什么", "吃什么"), btn("回首页", "首页")]])
 
     pool = dishes
     if category:
         pool = [item for item in dishes if item.get("categoryName") == category]
         if not pool:
             names = "、".join(item["name"] for item in data.get("categories", []))
-            return [text_msg(f"没有「{category}」这个分类。可选：{names}")]
+            return tip(f"没有「{category}」这个分类。可选：{names}", [[btn("吃什么", "吃什么"), btn("回首页", "首页")]])
 
     entry = random.choice(pool)
     detail = await _dish_detail(entry)
@@ -215,7 +215,7 @@ async def by_name(keyword: str) -> List[Message]:
     keyword = keyword.strip()
     matched = [item for item in data.get("dishes") or [] if keyword and keyword in str(item.get("name", ""))]
     if not matched:
-        return [text_msg(f"没找到「{keyword}」这道菜，发 `吃什么 全部` 看看菜名。")]
+        return tip(f"没找到「{keyword}」这道菜，发 `吃什么 全部` 看看菜名。", [[btn("吃什么", "吃什么"), btn("回首页", "首页")]])
 
     entry = matched[0]
     detail = await _dish_detail(entry)

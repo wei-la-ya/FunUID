@@ -72,6 +72,30 @@ def text_msg(data: str) -> Message:
     return Message(type="text", data=_with_no_btn(data))
 
 
+# 需要用户补充内容的命令：按钮点击只把命令填进输入框，不自动发送。
+# 判定条件是「data 里只有命令词本身」—— 已经带了参数（如「通过评论 3」）就不算。
+NEEDS_INPUT: frozenset = frozenset(
+    {
+        "评论",
+        "抢答",
+        "出售",
+        "小猪图鉴详情",
+        "点赞评论",
+        "点踩评论",
+        "通过评论",
+        "拒绝评论",
+        "通过审核",
+        "拒绝审核",
+    }
+)
+
+
+def _needs_input(data: str) -> bool:
+    """data 是否只是「一个还需要补参数的命令词」。"""
+    word = str(data or "").strip().lstrip("#/").strip()
+    return word in NEEDS_INPUT
+
+
 class FunButton(Button):
     """多一个 ``enter_override``：显式控制「点了是否直接发送」。
 
@@ -116,6 +140,10 @@ def btn(
     调用方照旧写 ``btn("抛竿", "抛竿")`` 即可。两类不补：
 
     - ``action == 0 / -1``（跳转 / 自适应，data 不是命令）
+
+    **enter 规范**：命令本身还需要用户补内容的（``NEEDS_INPUT`` 里的命令，
+    且 data 里没带参数），自动设成 ``enter=False`` —— 点了只把
+    ``#命令 `` 填进输入框，等用户打字；其余命令按钮 ``enter=True``，点了直接发。
     """
     # 回调(1)/命令(2)按钮的 data 都会作为「用户消息」回流，插件有 # 前缀，
     # 所以这里统一补 #（格子 payload 也补，正则侧写 ^#? 兼容两种）。
@@ -123,7 +151,10 @@ def btn(
         data = f"#{data}"
 
     button = FunButton(text=text, data=data, pressed_text=text, action=action)
-    if enter is not None:
+    if enter is None and action == 2 and _needs_input(data):
+        # 统一规范：需要用户补内容的命令按钮不自动发送
+        button.enter_override = False
+    elif enter is not None:
         button.enter_override = enter
     if owner:
         # permisson=0 = 指定用户可按，specify_user_ids 里列出来的才点得动。
@@ -190,12 +221,18 @@ def with_feedback(content: str) -> str:
     return f"{content}\n\n{feedback_line()}"
 
 
+def default_nav() -> List[List[Button]]:
+    """短回复的兜底导航：保证每条回复都有出口。"""
+    return [[btn("回首页", "首页"), btn("娱乐菜单", "娱乐菜单")]]
+
+
 def tip(content: str, rows: Sequence[Sequence[Button]] = ()) -> List[Message]:
     """一句提示 + 下一步按钮（错误/冷却/买不起这类短回复统一走这里）。
 
-    短回复一律带上「使用反馈」的引用行。
+    - 没传按钮时自动补「回首页 / 娱乐菜单」，不留裸文本
+    - 短回复一律带上「使用反馈」的引用行
     """
-    return panel(with_feedback(content), rows)
+    return panel(with_feedback(content), list(rows) or default_nav())
 
 
 def with_image(image: Optional[bytes], messages: Sequence[Message]) -> List[Message]:
