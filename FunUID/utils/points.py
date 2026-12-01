@@ -87,6 +87,35 @@ async def rank_view(
     """
     if group_id:
         rows_db = await FunPoint.top_group(bot_id, group_id, RANK_LIMIT)
+        if not rows_db:
+            # 本群还没人拿过积分：用全服榜兜底，别给空图
+            global_raw = await FunPoint.top(bot_id, RANK_LIMIT)
+            if global_raw:
+                rows = [
+                    RankRow(uid, name or short_uid(uid, "玩家"), score)
+                    for uid, name, score in global_raw
+                ]
+                image = await rank_card(
+                    "⭐ 积分榜（全服）",
+                    f"本群暂无积分记录，先看全服 Top {len(rows)}",
+                    rows,
+                    bot_id,
+                    "分",
+                )
+                my_rank = (
+                    await FunPoint.rank_global_of(user_id, bot_id) if user_id else 0
+                )
+                my_value = await FunPoint.total_of(user_id, bot_id) if user_id else 0
+                return RankDelivery(
+                    image,
+                    panel(
+                        my_rank_line(my_rank, my_value),
+                        [
+                            [btn("我的积分", "我的积分"), btn("全服积分榜", "积分榜")],
+                            [btn("回首页", "首页")],
+                        ],
+                    ),
+                )
         rows = [
             RankRow(row.user_id, row.nickname or short_uid(row.user_id, "玩家"), row.score)
             for row in rows_db
