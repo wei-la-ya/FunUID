@@ -4,16 +4,20 @@
 ``FunFishRecord`` 存图鉴（每鱼一行），``FunFishStat`` 存当日/累计竿数、当前钓点、稀有券。
 """
 
-import time
 import base64
-from typing import Dict, List, Optional, Sequence
+import io
+import random
+import time
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import tip, ActionResult, hr, btn, panel, tip, text_msg
+from ..utils.msg import tip, ActionResult, hr, btn, panel, text_msg, with_image
 from ..utils.dex_card import dex_card
 from ..utils.points import award_points
+from ..utils.shop import merit_price
+from ..utils.sprites import icon as sprite_icon
 from ..utils.data import (
     FISH,
     WATERS,
@@ -53,10 +57,65 @@ from ..utils.database.models import (
 
 # 稀有抛竿券的加成倍率（来自开箱奖励）
 RARE_TICKET_BOOST = 5.0
+# 渔汛符（商店道具）：一次性 ×3 稀有率，与券、世界事件**乘算**
+CHARM_RARE_BOOST = 3.0
+# 稀有率倍率的硬上限：正常玩法最高 ×72（渔汛 ×2 × 秘银券 ×12 × 符 ×3），
+# 这里留一截余量，防的是以后加新道具把数值叠爆
+RARE_BOOST_CAP = 80.0
 _CAST_LAST: Dict[str, float] = {}
 
 # 每种稀有度钓到后给的功德倍率
 RARITY_MERIT = {"common": 1, "rare": 3, "epic": 8, "legend": 25, "treasure": 60}
+
+# 上钩那一瞬间的画面感：按稀有度分池，纯文案，不参与任何数值
+CAST_FLAVOR: Dict[str, Tuple[str, ...]] = {
+    "common": (
+        "浮漂抖了两下就沉了，没什么悬念。",
+        "拉力很轻，你甚至能单手收线。",
+        "提上来的时候它还在甩尾巴，很有精神。",
+        "水面连圈都没起几个，就这么上来了。",
+        "手感像挂了一袋湿毛巾。",
+        "你叹了口气：又是它。",
+    ),
+    "rare": (
+        "线一下子绷紧，你差点把手里的杯子掉了。",
+        "它先往深处钻，再猛地横切，绕了两圈才服气。",
+        "水花炸开的一瞬间，隔壁钓位的人抬起头看你。",
+        "你收线收了半分钟，胳膊开始有点酸。",
+        "它出水的样子比你想的好看很多。",
+        "竿尖几乎是折着的，好在没断。",
+    ),
+    "epic": (
+        "水下像有东西在拽着你走，你被迫往前挪了两步。",
+        "竿身弯成一张弓，你听见线在耳边唱歌。",
+        "它浮上来时，水面像被人从底下顶开了一瞬。",
+        "整片水域静了一下，然后才开始翻腾。",
+        "你下意识压低了重心，像在跟它摔跤。",
+        "拉锯了两分钟，最后是它先放弃。",
+    ),
+    "legend": (
+        "水面先是一点涟漪，接着是一整圈往外推的浪。",
+        "有那么三秒，你怀疑自己钓到了水底本身。",
+        "竿子几乎要脱手，你换了个姿势才稳住。",
+        "它出现时，周围的鱼都不动了。",
+        "你听见自己的心跳，比收线声还响。",
+        "这一竿，回去能讲一整年。",
+    ),
+    "treasure": (
+        "钩子像是勾住了某段不属于这条河的历史。",
+        "出水时它在光里反了一下，你没看清是什么。",
+        "沉甸甸的，不像活物，但你也不敢松手。",
+        "水面泛起一层不正常的微光，很快又暗下去。",
+        "你把它捧在手里，忽然觉得有点凉。",
+        "这玩意儿……应该不是第一次被人钓到。",
+    ),
+}
+
+
+def _cast_flavor(rarity: str) -> str:
+    """按稀有度随机挑一句上钩描写。"""
+    pool = CAST_FLAVOR.get(rarity) or CAST_FLAVOR["common"]
+    return random.choice(pool)
 
 
 def _merit_of(row: FunMerit | None) -> int:
@@ -69,8 +128,14 @@ def _daily_bait() -> int:
 
 
 def _bait_price(currency: str = "point") -> int:
-    """鱼饵价格：积分与功德同价。"""
-    return max(1, cfg_int("fish_bait_price") or 50)
+    """鱼饵价格：积分价看 ``fish_bait_price``，功德价再乘商店的功德锚点比。
+
+    和商店同源（``shop.merit_price``），免得「#买鱼饵 功德」比「#购买 鱼饵 功德」便宜。
+    """
+    base = max(1, cfg_int("fish_bait_price") or 50)
+    if currency != "merit":
+        return base
+    return merit_price(base)
 
 
 async def buy_bait(
@@ -91,9 +156,21 @@ async def buy_bait(
             return tip(f"功德不够：买 {count} 个鱼饵要 {price} 功德。", [[btn("敲木鱼", "木鱼"), btn("签到", "签到")]])
         await FunMerit.add_merit(user_id, bot_id, group_id, -price, today)
     else:
+        # 先查余额再扣：spend_points 是「扣到 0 为止」，
+        # 直接扣会出现「积分被扣光、鱼饵没到手」（见 ECOSYSTEM.md 的结算约定）
+        have = await FunPoint.total_of(user_id, bot_id)
+        if have < price:
+            return tip(
+                f"积分不够：买 {count} 个鱼饵要 {price} 积分（你有 {have}，还差 {price - have}）。",
+                [[btn("签到", "签到"), btn("我的积分", "我的积分")]],
+            )
         spent = await FunPoint.spend_points(user_id, bot_id, group_id, price)
-        if spent < price:
-            return tip(f"积分不够：买 {count} 个鱼饵要 {price} 积分。", [[btn("签到", "签到"), btn("我的积分", "我的积分")]])
+        if spent < price:  # 并发兜底：钱不够就把扣掉的还回去
+            await FunPoint.add_points(user_id, bot_id, group_id, spent)
+            return tip(
+                f"积分不够：买 {count} 个鱼饵要 {price} 积分。",
+                [[btn("签到", "签到"), btn("我的积分", "我的积分")]],
+            )
 
     stat = await FunFishStat.add_bait(
         user_id, bot_id, group_id, count, today, daily_bait
@@ -151,10 +228,26 @@ async def do_cast(
     group_id: str,
     nickname: str = "",
     force_ticket: bool = False,
+    force_charm: bool = False,
 ) -> ActionResult:
-    """抛一竿。``nickname`` 允许为空串（私聊 / 适配器没给昵称）。"""
+    """抛一竿。``nickname`` 允许为空串（私聊 / 适配器没给昵称）。
+
+    稀有效率加成是**乘算**：世界事件 × 稀有券 × 渔汛符，上限 ``RARE_BOOST_CAP``。
+    ``force_ticket`` / ``force_charm`` 对应 `#用券` / `#用符` 的手动用法。
+    """
     if not cfg_bool("fish_enable"):
         return ActionResult(tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
+
+    # `#用符` 但没符：先说清楚，别把鱼饵和冷却一起搭进去
+    if force_charm:
+        charm_left = await FunItem.get_count(user_id, bot_id, group_id, "charm_rare")
+        if charm_left <= 0:
+            return ActionResult(
+                tip(
+                    "🎏 你手上没有渔汛符，用不了这一竿。`#商店 道具` 里 250 积分一张。",
+                    [[btn("商店 道具", "商店 道具"), btn("抛竿", "抛竿")]],
+                )
+            )
 
     cooldown_key = f"{bot_id}:{user_id}"
     now = time.monotonic()
@@ -178,10 +271,11 @@ async def do_cast(
         return ActionResult(tip(f"今天已经钓了 {cap} 竿，鱼也要休息。", [[btn("看图鉴", "图鉴"), btn("回首页", "首页")]]))
 
     water = stat.water if stat.water in WATERS else "pond"
-    merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
-    if not is_water_unlocked(water, _merit_of(merit_row)):
+    progress = await FunMerit.progress_of(user_id, bot_id)
+    if not is_water_unlocked(water, progress):
         return ActionResult(tip(
-            f"{WATERS[water].name} 还没解锁，需要累计功德 {WATERS[water].unlock_merit}。",
+            f"{WATERS[water].name} 还没解锁，需要累计功德 {WATERS[water].unlock_merit}"
+            f"（你现在累计 {progress}）。",
             [[btn("换钓点", "钓点"), btn("敲木鱼攒功德", "木鱼")]],
         ))
 
@@ -223,6 +317,19 @@ async def do_cast(
         if used_ticket is not None:
             boost *= used_ticket.ticket_boost
 
+    # 渔汛符（商店道具）：默认**不自动吃** —— 它是强化卡，该由玩家挑一竿用。
+    # 想自动就开配置 `fish_charm_auto`，或者发 `#用符` 手动指定这一竿。
+    used_charm = False
+    if force_charm or cfg_bool("fish_charm_auto"):
+        _charm_left, used_charm = await FunItem.spend(
+            user_id, bot_id, group_id, "charm_rare", 1
+        )
+        if used_charm:
+            boost *= CHARM_RARE_BOOST
+
+    # 世界事件 × 券 × 符 全部相乘，但要有个天花板
+    boost = min(boost, RARE_BOOST_CAP)
+
     fish = roll_fish(water, boost)
     if fish is None:
         return ActionResult(tip("这个钓点好像没有鱼……换个钓点看看。", [[btn("换钓点", "钓点")]]))
@@ -244,6 +351,7 @@ async def do_cast(
         "",
         f"钓到：**{fish.emoji} {fish.name}**（{rarity.label} {rarity.stars}）",
         "",
+        f"> {_cast_flavor(fish.rarity)}",
         f"> {fish.desc}",
         "",
         hr(),
@@ -252,7 +360,19 @@ async def do_cast(
     ]
 
     if used_ticket is not None:
-        lines.extend(["", f"🎫 用掉一张 **{used_ticket.name}稀有券**（稀有率 ×{used_ticket.ticket_boost:g}）"])
+        lines.extend(["", f"🎫 用掉一张 **{used_ticket.name}抛竿券**（稀有率 ×{used_ticket.ticket_boost:g}）"])
+    if used_charm:
+        lines.extend(["", f"🎏 **渔汛符**生效：这竿稀有率再 ×{CHARM_RARE_BOOST:g}"])
+    if boost > 1:
+        lines.append(f"🎯 这一竿稀有率合计 **×{boost:g}**（世界事件 × 券 × 符，乘算）")
+
+    # 攒着符没用的玩家，顺着卡片提醒一句（只在没自动用的时候说）
+    if not used_charm and not cfg_bool("fish_charm_auto"):
+        charm_left = await FunItem.get_count(user_id, bot_id, group_id, "charm_rare")
+        if charm_left > 0:
+            lines.extend(
+                ["", f"🎏 你还压着 **{charm_left}** 张渔汛符，发 `#用符` 能让下一竿稀有率再 ×{CHARM_RARE_BOOST:g}。"]
+            )
 
     lines.extend([
         "",
@@ -261,14 +381,20 @@ async def do_cast(
 
     logger.info(f"[FunUID] {user_id} 在 {water} 钓到 {fish.name}({fish.rarity})")
 
-    return ActionResult(
-        panel("\n".join(lines), [
-            [btn("再抛一竿", "抛竿"), btn("换个钓点", "钓点"), btn("看图鉴", "图鉴")],
-            [btn("买鱼饵", "买鱼饵"), btn("仓库", "仓库"), btn("钥匙", "钥匙")],
-            [btn("回首页", "首页")],
-        ]),
-        succeeded=True,
-    )
+    messages = panel("\n".join(lines), [
+        [btn("再抛一竿", "抛竿"), btn("换个钓点", "钓点"), btn("看图鉴", "图鉴")],
+        [btn("买鱼饵", "买鱼饵"), btn("仓库", "仓库"), btn("钥匙", "钥匙")],
+        [btn("回首页", "首页")],
+    ])
+
+    # 钓到的那条鱼的像素 sprite：有图就贴在卡片前面，没有就只用文字
+    picture = sprite_icon(fish.id, size=176)
+    if picture is not None:
+        buffer = io.BytesIO()
+        picture.save(buffer, format="PNG")
+        messages = with_image(buffer.getvalue(), messages)
+
+    return ActionResult(messages, succeeded=True)
 
 
 async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
@@ -380,20 +506,22 @@ async def water_list(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     if not cfg_bool("fish_enable"):
         return tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
     merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
-    merit = _merit_of(merit_row)
+    progress = await FunMerit.progress_of(user_id, bot_id)
     dex = await FunFishRecord.get_dex(user_id, bot_id, group_id)
     owned_map: Dict[str, int] = {row.fish_id: row.count for row in dex}
 
     rows: List[Sequence[str]] = []
     for key, water in WATERS.items():
         owned = sum(1 for fish in pool_of(key) if owned_map.get(fish.id, 0) > 0)
-        status = dex_summary(key, owned) if is_water_unlocked(key, merit) else f"🔒 {water.unlock_merit} 功德"
+        status = dex_summary(key, owned) if is_water_unlocked(key, progress) else f"🔒 {water.unlock_merit} 功德"
         rows.append([water.name, status, water.desc])
 
     content = "\n".join([
         "## 🗺️ 选择钓点",
         "",
         md_table(["钓点", "进度", "说明"], rows, ["left", "center", "left"]),
+        "",
+        f"> 解锁看**累计功德 {num(progress)}**（花掉不会掉档），当前可花 **{num(_merit_of(merit_row))}**。",
     ])
 
     return panel(content, [
@@ -411,10 +539,11 @@ async def switch_water(user_id: str, bot_id: str, group_id: str, water_key: str)
         await FunFishStat.set_water(user_id, bot_id, group_id, "pond")
         return tip("已回到村口池塘。", [[btn("抛竿", "抛竿"), btn("钓点", "钓点")]])
 
-    merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
-    if not is_water_unlocked(water_key, _merit_of(merit_row)):
+    progress = await FunMerit.progress_of(user_id, bot_id)
+    if not is_water_unlocked(water_key, progress):
         return tip(
-            f"{WATERS[water_key].name} 需要累计功德 {WATERS[water_key].unlock_merit}。",
+            f"{WATERS[water_key].name} 需要累计功德 {WATERS[water_key].unlock_merit}"
+            f"（你现在累计 {progress}）。",
             [[btn("换钓点", "钓点"), btn("敲木鱼攒功德", "木鱼")]],
         )
 
@@ -520,24 +649,32 @@ async def fish_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
                 ["累计抛竿", f"{num(stat.total_casts)} 竿"],
                 ["当前钓点", WATERS[water].name],
                 ["鱼饵", f"**{stat.bait}** 个（每天送 {_daily_bait()} 个）"],
-                ["稀有券", _ticket_summary(inventory)],
+                ["抛竿券", _ticket_summary(inventory)],
+                [
+                    "渔汛符",
+                    f"**{inventory.get('charm_rare', 0)}** 张（`#用符` 用）"
+                    if inventory.get("charm_rare")
+                    else "无",
+                ],
             ],
             ["left", "right"],
         ),
         "",
+        f"> 稀有率加成是**乘算**：世界事件 × 券 × 符（最高 ×{RARE_BOOST_CAP:g}）。",
         hr(),
         f"> {event_line()}",
     ])
 
     return panel(content, [
         [btn("抛竿", "抛竿"), btn("图鉴", "图鉴"), btn("换钓点", "钓点")],
-        [btn("买鱼饵", "买鱼饵"), btn("用券", "用券"), btn("仓库", "仓库")],
-        [btn("钥匙", "钥匙"), btn("回首页", "首页")],
+        [btn("用券", "用券"), btn("用符", "用符"), btn("买鱼饵", "买鱼饵")],
+        [btn("仓库", "仓库"), btn("钥匙", "钥匙"), btn("商店", "商店")],
+        [btn("回首页", "首页")],
     ])
 
 
 async def keybox_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
-    """钥匙与碎片面板：按等级列出钥匙、稀有券，并给出合成/购买入口。"""
+    """钥匙与碎片面板：按等级列出钥匙、抛竿券，并给出合成/购买入口。"""
     need = max(1, cfg_int("keybox_fragments"))
     box = await FunKeybox.get_or_create(user_id, bot_id, group_id)
     inventory = await _inventory(user_id, bot_id, group_id)
@@ -555,20 +692,20 @@ async def keybox_panel(user_id: str, bot_id: str, group_id: str) -> List[Message
         count = inventory.get(ticket_item(tier), 0)
         if count:
             ticket_rows.append(
-                [f"{tier.name}稀有券", f"**{count}** 张（×{tier.ticket_boost:g}）"]
+                [f"{tier.name}抛竿券", f"**{count}** 张（×{tier.ticket_boost:g}）"]
             )
 
     lines = [
         "## 🗝️ 钥匙与宝箱",
         "",
-        f"碎片　**{bar}**　{pieces} / {need}（{need} 片 = 1 把木头钥匙）",
+        f"碎片　**{bar}**　{pieces} / {need}（{need} 片 = 1 把普通钥匙）",
         "",
         md_table(["钥匙", "数量"], key_rows, ["left", "right"]),
         "",
     ]
 
     if ticket_rows:
-        lines.extend([md_table(["稀有券", "数量"], ticket_rows, ["left", "right"]), ""])
+        lines.extend([md_table(["抛竿券", "数量"], ticket_rows, ["left", "right"]), ""])
 
     if box.last_drop != today:
         lines.append("> 今天还有一片碎片没领 —— 去抛一竿，或者敲几下木鱼。")
@@ -577,8 +714,8 @@ async def keybox_panel(user_id: str, bot_id: str, group_id: str) -> List[Message
     lines.extend(
         [
             "",
-            "**合成**：3 把低级钥匙 = 1 把高一级钥匙（`#合成钥匙 木头`）",
-            "**购买**：`#买钥匙 铁 2` 用积分，`#买钥匙 铁 2 功德` 用功德",
+            "**合成**：3 把低档钥匙 = 1 把上一档（`#合成钥匙 普通`）",
+            "**购买**：`#买钥匙 传说 2` 用积分，`#买钥匙 传说 2 功德` 用功德",
         ]
     )
 

@@ -40,6 +40,7 @@ SKILL: Sequence[Feature] = (
 )
 
 ACCOUNT: Sequence[Feature] = (
+    ("🏪 商店", "商店"),
     ("⭐ 我的积分", "我的积分"),
     ("🏠 我的进度", "首页"),
 )
@@ -48,7 +49,7 @@ ALL_FEATURES: Sequence[Feature] = (*ECONOMY, *DAILY, *SKILL, *ACCOUNT)
 
 
 def _rows(features: Sequence[Feature], per_row: int = 3) -> List[List]:
-    """每行 3 个；QQ 键盘最多 5 行，14 个玩法正好 5 行。"""
+    """每行 3 个；QQ 键盘最多 5 行，15 个入口正好 5 行。"""
     rows: List[List] = []
     for index in range(0, len(features), per_row):
         chunk = features[index : index + per_row]

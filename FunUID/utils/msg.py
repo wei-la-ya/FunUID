@@ -242,27 +242,29 @@ def nav(rows: Sequence[Sequence[Button]]) -> List[List[Button]]:
 
 
 def append_text(msgs: List[Message], tail: str) -> List[Message]:
-    """在首条 markdown 消息末尾追加一段文本（原地修改并返回）。
+    """在**第一条文字消息**末尾追加一段文字（原地修改并返回）。
 
-    用途：抛竿/敲木鱼之后要补一句钥匙碎片提示。这类「后半句」以前在三个地方
-    各写了一遍 ``data["content"]`` 拼装，既重复又容易被改漏，统一收在这里。
+    用途：抛竿/敲木鱼之后要补一句钥匙碎片提示。以前这里只认 ``msgs[0]``，
+    但图文混排时第一条是图片段（``with_image`` 会把 markdown 降级成 text），
+    追加就静默失效了。现在按「第一条能写字的消息」找：markdown 或 text 都行。
 
-    不是 markdown 消息（例如功能未开启时返回的纯文本）就原样返回，不冒险。
+    没有可写的段（纯图片 / 空列表）就原样返回，不冒险。
     """
     if not tail or not msgs:
         return msgs
 
-    first = msgs[0]
-    if first.type != "markdown" or not isinstance(first.data, dict):
-        return msgs
-    if "content" not in first.data:
-        return msgs
-
-    content = first.data["content"]
-    if not isinstance(content, str):
-        return msgs
-
-    msgs[0] = Message(type="markdown", data={"content": f"{content}{tail}"})
+    for index, msg in enumerate(msgs):
+        if msg.type == "markdown" and isinstance(msg.data, dict):
+            if not isinstance(msg.data.get("content"), str):
+                continue
+            msgs[index] = Message(
+                type="markdown",
+                data={**msg.data, "content": f"{msg.data['content']}{tail}"},
+            )
+            return msgs
+        if msg.type == "text" and isinstance(msg.data, str):
+            msgs[index] = Message(type="text", data=f"{msg.data}{tail}")
+            return msgs
     return msgs
 
 

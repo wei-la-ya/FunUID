@@ -16,7 +16,7 @@ from gsuid_core.models import Message
 from ..utils.msg import btn, hr, panel
 from ..utils.logic import today_key
 from ..funuid_config import cfg_int
-from ..utils.points import award_points, point_title
+from ..utils.points import award_points
 from ..utils.event_fields import short_uid
 from ..utils.database.models import FunPoint, FunSignIn
 
@@ -99,7 +99,7 @@ async def sign_in(
         lines.append(f"> 🎁 连签 **{streak}** 天奖励：额外 **+{bonus}** 积分")
     lines.extend(
         [
-            f"> 当前积分：**{current}**（{point_title(current)}）",
+            f"> 当前积分：**{current}**",
             "",
             hr(),
             f"> 距下一个连签奖励还差 **{next_milestone(streak)}** 天。",

@@ -72,7 +72,14 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     ),
     "fish_ticket_auto": GsBoolConfig(
         title="稀有券自动使用",
-        desc="开：每竿自动消耗 1 张稀有抛竿券（稀有率 ×5）；关：留着手动发「用券」",
+        desc="开：每竿自动消耗 1 张稀有抛竿券（稀有率 ×2~×12，取最高级那张）；"
+        "关：留着手动发「用券」",
+        data=True,
+    ),
+    "fish_charm_auto": GsBoolConfig(
+        title="渔汛符自动使用",
+        desc="开（默认）：每竿自动烧 1 张渔汛符（稀有率再 ×3），卡片上会写明「渔汛符生效」；"
+        "关：符留着，玩家发「用符」才用",
         data=True,
     ),
     "fish_bait_price": GsIntConfig(
@@ -96,19 +103,19 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         max_value=10,
     ),
     "key_price_point": GsIntConfig(
-        title="钥匙价格（积分）",
-        desc="用积分买一把钥匙要多少积分",
+        title="钥匙价格（积分基准价）",
+        desc="积分价 = 宝箱等级基准价（木头 200，之后按等级表 3 倍递增）。"
+        "开箱返还的功德按基准价的 30%～80% 给，所以「买钥匙开箱」不会变成刷功德",
         data=200,
         max_value=100000,
     ),
     "key_price_merit": GsIntConfig(
         title="钥匙价格（功德）",
-        desc="用功德买一把钥匙要多少功德",
-        data=800,
+        desc="功德价 = 基准价 × (功德价 / 积分基准价)。和积分基准价一样就是同价（默认 200/200）；"
+        "调高（例如 800）会让功德买钥匙明显更亏，逼玩家用积分买",
+        data=200,
         max_value=1000000,
     ),
-    "keybox_merit_min": GsIntConfig(title="开箱最低功德", desc="开箱奖励功德下限", data=300, max_value=100000),
-    "keybox_merit_max": GsIntConfig(title="开箱最高功德", desc="开箱奖励功德上限", data=1200, max_value=100000),
     "woodfish_divider": GsDivider(title="电子木鱼", desc=""),
     "woodfish_enable": GsBoolConfig(title="启用木鱼", desc="", data=True),
     "woodfish_cooldown": GsIntConfig(title="敲击冷却（秒）", desc="同按钮连点会被拦", data=10, max_value=600),
@@ -120,7 +127,7 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     ),
     "woodfish_daily_cap": GsIntConfig(
         title="每日敲木鱼功德上限",
-        desc="0 表示不限；只限制敲木鱼，钓鱼/开箱的功德不受影响",
+        desc="0 表示不限。**只限制「敲/连敲」这一种来源**：钓鱼、开箱、上香里程碑的功德都不受影响",
         data=200,
         max_value=100000,
     ),
@@ -131,7 +138,25 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         data=30,
         max_value=600,
     ),
-    "woodfish_incense": GsIntConfig(title="上香消耗功德", desc="余额不足则失败", data=100, max_value=10000),
+    "incense_free_daily": GsIntConfig(
+        title="每天免费香烛（支线香）",
+        desc="每天第一次发上香时自动补到背包，保证谁都烧得起第一炷；0 = 不送，全靠商店买",
+        data=1,
+        max_value=20,
+    ),
+    "shop_divider": GsDivider(title="商店", desc="积分 / 功德都能花，卖材料、钥匙、稀有券、香和道具"),
+    "shop_enable": GsBoolConfig(
+        title="启用商店",
+        desc="关闭后 商店 / 购买 都不响应（鱼饵、钥匙的旧命令仍可用）",
+        data=True,
+    ),
+    "shop_ticket_markup": GsFloatConfig(
+        title="稀有券加价倍数",
+        desc="稀有券单价 = 对应钥匙基准价 × 这个倍数（默认 2.5）。"
+        "开箱能白拿 1~3 张，买券是「等不及」的代价，所以定得贵",
+        data=2.5,
+        max_value=20.0,
+    ),
     "superpower_divider": GsDivider(title="今日超能力", desc="对齐 today-superpower-plugin"),
     "superpower_enable": GsBoolConfig(title="启用今日超能力", desc="", data=True),
     "superpower_length": GsIntConfig(

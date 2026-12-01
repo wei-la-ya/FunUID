@@ -149,9 +149,13 @@ async def woodfish_combo(bot: Bot, ev: Event) -> None:
     await bot.send(append_text(result.messages, frag_tip))
 
 
-@sv_woodfish.on_fullmatch("上香")
+@sv_woodfish.on_command(("上香", "烧香"))
 async def woodfish_incense(bot: Bot, ev: Event) -> None:
-    """上香消耗功德换祝福（有独立冷却，避免连点刷祝福）。"""
+    """上香：消耗一支香（商店买的）换祝福。
+
+    ``#上香`` 自动用最便宜的一支，``#上香 沉香`` 指定档位。
+    只有**真的烧掉一支**才进冷却：没香/没指定档的提示不该占 30 秒。
+    """
     if not cfg_bool("woodfish_enable"):
         await bot.send(tip("木鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
         return
@@ -160,13 +164,24 @@ async def woodfish_incense(bot: Bot, ev: Event) -> None:
     cooldown = cfg_int("woodfish_incense_cooldown")
     left = _left_seconds(f"{user_id}:incense", cooldown)
     if left > 0:
-        await bot.send(tip(f"⏳ 香炉还热着，{int(left) + 1} 秒后再上一炷。", [[btn("敲一下", "敲"), btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                f"⏳ 香炉还热着，{int(left) + 1} 秒后再上一炷。",
+                [[btn("敲一下", "敲"), btn("商店", "商店"), btn("回首页", "首页")]],
+            )
+        )
         return
-    _mark(f"{user_id}:incense")
 
-    await bot.send(
-        await incense(str(ev.user_id), str(ev.bot_id), gid(ev), sender_name(ev))
+    messages, burned = await incense(
+        user_id,
+        str(ev.bot_id),
+        gid(ev),
+        sender_name(ev),
+        str(ev.text or "").strip(),
     )
+    if burned:
+        _mark(f"{user_id}:incense")
+    await bot.send(messages)
 
 
 @sv_woodfish_rank.on_fullmatch("功德榜")

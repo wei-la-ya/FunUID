@@ -1,6 +1,6 @@
 {
   "钓鱼": {
-    "desc": "7 个钓点、850 条图鉴（鱼 + 物品，含珍品）；每天送 5 个鱼饵",
+    "desc": "7 个钓点、1050 条图鉴（鱼 + 物品，含珍品）；每天送 5 个鱼饵；渔汛符/抛竿券在抛竿时自动生效",
     "data": [
       {
         "name": "钓鱼",
@@ -80,7 +80,7 @@
         "need_admin": false
       },
       {
-        "name": "用稀有券",
+        "name": "用抛竿券",
         "eg": "#用券",
         "need_ck": false,
         "need_sk": false,
@@ -106,11 +106,18 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
+      },
+      {
+        "name": "用符（手动指定）",
+        "eg": "#用符",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
       }
     ]
   },
   "钥匙宝箱": {
-    "desc": "5 级钥匙/宝箱（木头→秘银）；3 把低级钥匙合成 1 把高级；也可用积分/功德买",
+    "desc": "5 档钥匙/宝箱（普通→珍品，与图鉴品质同名）；3 把低档钥匙合成 1 把上一档；也可用积分/功德买",
     "data": [
       {
         "name": "钥匙面板",
@@ -120,15 +127,15 @@
         "need_admin": false
       },
       {
-        "name": "开宝箱（默认木头）",
+        "name": "开宝箱（默认普通）",
         "eg": "#开宝箱",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
-        "name": "开铁宝箱",
-        "eg": "#开宝箱 铁",
+        "name": "开稀有宝箱",
+        "eg": "#开宝箱 稀有",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -142,14 +149,54 @@
       },
       {
         "name": "买钥匙（积分）",
-        "eg": "#买钥匙 铁 2",
+        "eg": "#买钥匙 稀有 2",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "买钥匙（功德）",
-        "eg": "#买钥匙 铁 2 功德",
+        "eg": "#买钥匙 稀有 2 功德",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "商店": {
+    "desc": "积分 / 功德都能花：鱼饵、碎片、香、钥匙、抛竿券、道具、纪念品",
+    "data": [
+      {
+        "name": "商店",
+        "eg": "#商店",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "按分类看价目",
+        "eg": "#商店 材料",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "购买（积分）",
+        "eg": "#购买 线香 2",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "购买（功德）",
+        "eg": "#购买 沉香 1 功德",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "行囊",
+        "eg": "#行囊",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -157,7 +204,7 @@
     ]
   },
   "电子木鱼": {
-    "desc": "一键一响，功德是全局唯一货币",
+    "desc": "一键一响；敲木鱼每天有功德上限（默认 200，可配置，只限敲击本身），上香要先在商店买香",
     "data": [
       {
         "name": "木鱼",
@@ -176,6 +223,13 @@
       {
         "name": "连敲十下",
         "eg": "#连敲十下",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "上香（指定香）",
+        "eg": "#上香 沉香",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false

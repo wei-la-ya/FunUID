@@ -19,7 +19,7 @@ from ..utils.fish import (
     switch_water,
 )
 from ..utils.event_fields import sender_name, gid
-from ..utils.data import tier_of
+from ..utils.data import tier_from_text
 from ..utils.database.models import FunFishStat, FunItem
 
 sv_fish: SV = SV("FunUID 钓鱼", pm=6, priority=5)
@@ -153,15 +153,31 @@ async def fish_use_ticket(bot: Bot, ev: Event) -> None:
     await bot.send(append_text(result.messages, frag_tip))
 
 
+@sv_fish.on_fullmatch(("用符", "用渔汛符"))
+async def fish_use_charm(bot: Bot, ev: Event) -> None:
+    """手动用一张渔汛符抛一竿：这一竿稀有率再 ×3（与券/世界事件乘算）。"""
+    user_id = str(ev.user_id)
+    bot_id = str(ev.bot_id)
+    group_id = gid(ev)
+    if await FunItem.get_count(user_id, bot_id, group_id, "charm_rare") <= 0:
+        await bot.send(
+            tip(
+                "🎏 你还没有渔汛符。`#商店 道具` 里 250 积分一张。",
+                [[btn("商店 道具", "商店 道具"), btn("抛竿", "抛竿")]],
+            )
+        )
+        return
+    result = await do_cast(
+        user_id, bot_id, group_id, sender_name(ev), force_charm=True
+    )
+    frag_tip = await maybe_drop_fragment(user_id, bot_id, group_id) if result.succeeded else ""
+    await bot.send(append_text(result.messages, frag_tip))
+
+
 @sv_fish_key.on_command("开宝箱")
 async def fish_open_box(bot: Bot, ev: Event) -> None:
-    """开箱：``#开宝箱`` 默认木头箱，``#开宝箱 铁`` 开铁箱。"""
-    raw = str(ev.text or "").strip()
-    tier = "wood"
-    for word in ("秘银", "木头", "铁", "银", "金"):
-        if word in raw:
-            tier = tier_of(word).key
-            break
+    """开箱：``#开宝箱`` 默认普通箱，``#开宝箱 传说`` 开传说箱（旧名「金」也认）。"""
+    tier = tier_from_text(str(ev.text or "")).key
     await bot.send(
         await open_box(
             str(ev.user_id), str(ev.bot_id), gid(ev), sender_name(ev), tier
@@ -173,11 +189,7 @@ async def fish_open_box(bot: Bot, ev: Event) -> None:
 async def fish_craft_key(bot: Bot, ev: Event) -> None:
     """合成钥匙：3 把低级钥匙 → 1 把高一级钥匙。"""
     raw = str(ev.text or "").strip()
-    tier = "wood"
-    for word in ("秘银", "木头", "铁", "银", "金"):
-        if word in raw:
-            tier = tier_of(word).key
-            break
+    tier = tier_from_text(raw).key
     digits = "".join(ch for ch in raw if ch.isdigit())
     times = int(digits) if digits else 1
     await bot.send(
@@ -188,22 +200,22 @@ async def fish_craft_key(bot: Bot, ev: Event) -> None:
 
 
 def _parse_purchase(ev: Event) -> tuple[int, str, str]:
-    """``买钥匙 铁 2 功德`` → (数量, 货币, 等级 key)。"""
+    """``买钥匙 传说 2 功德`` → (数量, 货币, 等级 key)。"""
     raw = str(ev.text or "").strip()
     use_merit = "功德" in raw
     digits = "".join(ch for ch in raw if ch.isdigit())
     count = int(digits) if digits else 1
-    tier = "wood"
-    for word in ("秘银", "木头", "铁", "银", "金"):
-        if word in raw:
-            tier = tier_of(word).key
-            break
+    tier = tier_from_text(raw).key
     return count, ("merit" if use_merit else "point"), tier
 
 
-@sv_fish_key.on_command(("买鱼饵", "购买鱼饵"))
+@sv_fish_key.on_command("买鱼饵")
 async def fish_buy_bait(bot: Bot, ev: Event) -> None:
-    """买鱼饵：默认用积分，带「功德」就用功德。"""
+    """买鱼饵：默认用积分，带「功德」就用功德。
+
+    不再保留 `购买鱼饵`：`#购买 …` 是商店的下单命令（``funuid_shop``），
+    ``on_command`` 是前缀匹配，两条命令共用「购买」前缀会一次下单买两份。
+    """
     count, currency, _tier = _parse_purchase(ev)
     await bot.send(
         await buy_bait(
@@ -212,9 +224,12 @@ async def fish_buy_bait(bot: Bot, ev: Event) -> None:
     )
 
 
-@sv_fish_key.on_command(("买钥匙", "购买钥匙"))
+@sv_fish_key.on_command("买钥匙")
 async def fish_buy_key(bot: Bot, ev: Event) -> None:
-    """买钥匙：默认用积分，带「功德」就用功德。"""
+    """买钥匙：默认用积分，带「功德」就用功德。
+
+    同 ``买鱼饵``：``购买钥匙`` 这个别名让给商店的 `#购买` 了。
+    """
     count, currency, tier = _parse_purchase(ev)
     await bot.send(
         await buy_key(
