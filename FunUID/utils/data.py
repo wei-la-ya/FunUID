@@ -315,14 +315,16 @@ CHEST_TIERS: List[ChestTier] = [
     ChestTier("mythic", "珍品", "💠", 5, 12.0, 4.8, 16000),
 ]
 
-# 出售回收价：与「钓到同稀有度给的功德」完全一致，
-# 这样积分和功德是同一个价格体系。
+# 出售回收价（**卖鱼给积分**）。刻意与「钓到给的功德」脱钩：
+# 功德是解锁/商店的稀缺货币，积分才是钓鱼的现金流。
+# 数值锚在「一竿期望 ≈ 一个鱼饵的钱」上：池塘 15.0 / 外海 18.1 / 深渊 16.7，
+# 饵 15 → 回收率 1.00~1.21×（微赚，靠稀有鱼把利润拉开）。
 SELL_PRICE: Dict[str, int] = {
-    "common": 2,
-    "rare": 6,
-    "epic": 16,
-    "legend": 50,
-    "treasure": 120,
+    "common": 10,
+    "rare": 30,
+    "epic": 90,
+    "legend": 300,
+    "treasure": 800,
 }
 
 CHEST_BY_KEY: Dict[str, ChestTier] = {tier.key: tier for tier in CHEST_TIERS}
@@ -348,23 +350,23 @@ class RodTier:
 
 ROD_TIERS: List[RodTier] = [
     RodTier(
-        "common", "普通", "🎣", "rod_common", 1.00, 60, 600,
+        "common", "普通", "🎣", "rod_common", 1.00, 60, 150,
         "一根结实的竹竿，钓什么都行，也钓不到什么。",
     ),
     RodTier(
-        "rare", "稀有", "🎣", "rod_rare", 1.15, 120, 1800,
+        "rare", "稀有", "🎣", "rod_rare", 1.15, 120, 400,
         "碳素竿，轻，抛得远，稀有鱼更容易咬。",
     ),
     RodTier(
-        "epic", "史诗", "🎣", "rod_epic", 1.30, 200, 4800,
+        "epic", "史诗", "🎣", "rod_epic", 1.30, 200, 1000,
         "高碳竿，竿梢一顿就知道水下是什么。",
     ),
     RodTier(
-        "legend", "传说", "🎣", "rod_legend", 1.50, 300, 12000,
+        "legend", "传说", "🎣", "rod_legend", 1.50, 300, 2500,
         "骨制握把，据说是用某种大鱼做的。",
     ),
     RodTier(
-        "mythic", "珍品", "🎣", "rod_mythic", 1.80, 480, 30000,
+        "mythic", "珍品", "🎣", "rod_mythic", 1.80, 480, 6000,
         "竿身泛着暗光，拿在手里水自己会让路。",
     ),
 ]
@@ -388,11 +390,11 @@ class BaitTier:
 
 BAIT_TIERS: List[BaitTier] = [
     BaitTier(
-        "plain", "普通", "🪱", "bait", 1.00, 50,
+        "plain", "普通", "🪱", "bait", 1.00, 15,
         "每天免费送，钓什么都靠它。",
     ),
     BaitTier(
-        "plus", "高级", "🦐", "bait_plus", 1.30, 180,
+        "plus", "高级", "🦐", "bait_plus", 1.30, 60,
         "鲜虾做的，腥味重；稀有以上的鱼更买账。",
     ),
 ]

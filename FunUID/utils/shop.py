@@ -89,15 +89,25 @@ def price_point_of(item: ShopItem) -> int:
         markup = cfg_float("shop_ticket_markup") or 2.5
         return max(1, int(round(tier_of(item.price_tier).price * markup)))
     if item.price_kind == "bait":
-        return max(1, cfg_int("fish_bait_price") or 50)
+        # 配置项优先；没配（或配成 0）时回落到 data 里的统一价，别让旧配置把价格卡死
+        return max(1, cfg_int("fish_bait_price") or BAIT_TIERS[0].price)
     return item.base_point
 
 
 def price_merit_of(item: ShopItem) -> int:
-    """这件商品的功德价；``merit_only`` 的商品不收功德（返回 0）。"""
+    """这件商品的功德价；``merit_only`` 的商品不收功德（返回 0）。
+
+    **只有钥匙和抛竿券吃「功德锚点」**（``key_price_merit / key_price_point``）：
+    那两样是把功德换成"开箱/抽卡"的唯一出口，需要让它明显更贵。
+    鱼饵、香、鱼竿、符一律**与积分同价** —— 否则把锚点调成 4 倍，
+    买一个鱼饵就要 60 功德，而钓一竿只给 2~3 功德，直接没人买了。
+    """
     if item.merit_only:
         return 0
-    return merit_price(price_point_of(item))
+    point_price = price_point_of(item)
+    if item.category in ("钥匙", "抛竿券"):
+        return merit_price(point_price)
+    return point_price
 
 
 def _build_items() -> List[ShopItem]:
