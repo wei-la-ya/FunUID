@@ -263,11 +263,20 @@ async def remote_pair(level_id: int) -> Optional[Dict[int, Path]]:
         return None
 
     paths: Dict[int, Path] = {}
+    jobs = []
     for index, url in ((1, urls[0]), (2, urls[1])):
         target = REMOTE_DIR / f"w{level_id}-{index}.png"
-        if not target.exists() and not await _download(url, target):
-            return None
         paths[index] = target
+        if not target.exists():
+            jobs.append((target, url))
+
+    if jobs:
+        # 两张图并发下载，别串行等
+        results = await asyncio.gather(
+            *(_download(url, target) for target, url in jobs)
+        )
+        if not all(results):
+            return None
     return paths
 
 

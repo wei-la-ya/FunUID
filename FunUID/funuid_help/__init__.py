@@ -70,7 +70,7 @@ async def funuid_menu(bot: Bot, ev: Event) -> None:
     if is_rich(str(ev.bot_id)):
         await bot.send(menu_messages())
         return
-    await bot.send(await help_image(int(getattr(ev, "user_pm", 6))))
+    await bot.send(await help_image(int(ev.user_pm)))
 
 
 def register() -> None:

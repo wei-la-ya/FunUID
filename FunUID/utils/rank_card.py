@@ -66,6 +66,7 @@ RANK_LIMIT = 50
 
 # 头像缓存：同一批榜单里一个人只拉一次
 _AVATARS: dict[str, Optional[Image.Image]] = {}
+_AVATAR_CACHE_MAX = 512
 
 _EMOJI_RANGES = (
     (0x1F000, 0x1FAFF),
@@ -164,6 +165,9 @@ async def _fetch_avatars(urls: dict[str, str]) -> dict[str, Optional[Image.Image
             if url in _AVATARS:
                 return user_id, _AVATARS[url]
             image = await get_qq_avatar(avatar_url=url)
+            if len(_AVATARS) >= _AVATAR_CACHE_MAX:
+                # 简单的 FIFO 淘汰，够用且不引依赖
+                _AVATARS.pop(next(iter(_AVATARS)))
             _AVATARS[url] = image
             return user_id, image
 

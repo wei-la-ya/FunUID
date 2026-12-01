@@ -36,10 +36,13 @@ def _parse(raw: str) -> Dict[str, int]:
         else:
             continue
         name = name.strip()
-        try:
-            seconds = int(float(value.strip()))
-        except ValueError:
+        raw_value = value.strip()
+        # 不写 try/except：只接受纯数字（允许 12.5 这种），其余整行跳过
+        if not raw_value:
             continue
+        if not (raw_value.isdigit() or (raw_value.replace(".", "", 1).isdigit() and raw_value.count(".") == 1)):
+            continue
+        seconds = int(float(raw_value))
         if name:
             table[name] = max(0, seconds)
     return table
