@@ -24,6 +24,7 @@ from gsuid_core.utils.image.convert import convert_img
 from gsuid_core.utils.image.image_tools import get_qq_avatar
 
 from ..utils.profiles import profile_map
+from .namefilter import mask_name
 
 W = 1440
 PAD = 26
@@ -143,7 +144,9 @@ async def _prepare(
     urls: dict[str, str] = {}
     for row in rows:
         url, nickname = profiles.get(row.user_id, ("", ""))
-        fixed.append(RankRow(row.user_id, nickname or row.name, row.value))
+        shown = nickname or row.name
+        # 违规昵称在榜单上统一显示 ***
+        fixed.append(RankRow(row.user_id, mask_name(shown), row.value))
         if url:
             urls[row.user_id] = url
 

@@ -19,6 +19,8 @@ from typing import Final
 
 from gsuid_core.models import Event
 
+from .namefilter import mask_name
+
 # 取昵称的候选键，按优先级：群名片 > 昵称
 _NAME_KEYS: Final[tuple[str, ...]] = ("card", "nickname")
 
@@ -60,7 +62,8 @@ def sender_name(ev: Event) -> str:
             continue
         name = value.strip()
         if name:
-            return name
+            # 昵称里的违禁词一律屏蔽，文案与榜单都不出现
+            return mask_name(name)
 
     return ""
 
