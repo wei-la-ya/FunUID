@@ -34,7 +34,7 @@ import httpx
 from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
-from ..utils.card import ACCENT_XIEYIN, result_card
+from ..utils.card import ACCENT_ROAST, ACCENT_XIEYIN, result_card
 from ..utils.msg import hr, btn, panel, buttons_message, text_msg
 from ..utils.logic import medal, md_table, today_key
 from ..utils.points import point_line, award_points
@@ -602,14 +602,39 @@ async def guess(
     if not correct:
         await FunXieyinScore.add_stat(user_id, bot_id, group_id, "failed", nickname)
         running.participants[user_id] = name
-        # 跟原版一样：把整张题面（含两张图）重发一遍，再补错误与剩余时间
+        remaining = _remaining(running)
+
+        # 答错：一张「答错了」卡 + 文案 + 按钮，合成一条消息发出
+        card = await result_card(
+            "❌ 谐音梗抢答",
+            f"{name} 答错了",
+            [
+                "答案不对，再猜猜看！",
+                f"题目类型：{level['category'] or '词语'}",
+                f"剩余时间：{remaining} 秒",
+            ],
+            ACCENT_ROAST,
+            subtitle=f"提示：{blanks(level['answer'])}",
+        )
         return [
             Delivery(
-                None,
-                await _question_messages(
-                    level,
-                    error=f"**{name}** 答案不对，再猜猜看！",
-                    remaining=_remaining(running),
+                card,
+                panel(
+                    "\n".join(
+                        [
+                            f"❌ **{name}** 答案不对，再猜猜看！",
+                            "",
+                            f"> 提示：题面类型为 **{level['category'] or '词语'}**",
+                            f"> 当前剩余时间：**{remaining} 秒**",
+                        ]
+                    ),
+                    [
+                        [
+                            btn("抢答", "抢答 ", action=2, enter=False),
+                            btn("查看答案", "查看答案"),
+                        ],
+                        [btn("结束挑战", "结束挑战"), btn("排行榜", "谐音梗排行榜")],
+                    ],
                 ),
             )
         ]
@@ -765,21 +790,17 @@ async def rank_view(
 
     image = await rank_card(title, subtitle, rows, bot_id)
 
+    # 名次按**全量**算，图片只是固定前 50
     my_value = 0
+    my_rank = 0
     if user_id:
         if group_id:
             my_row = await FunXieyinScore.get_score(user_id, bot_id, group_id)
             my_value = my_row.score if my_row is not None else 0
+            my_rank = await FunXieyinScore.rank_group_of(user_id, bot_id, group_id)
         else:
-            totals = [score for uid, _n, score, _s in await FunXieyinScore.top(bot_id, 10**6) if uid == user_id]
-            my_value = totals[0] if totals else 0
-
-    my_rank = 0
-    if user_id and my_value > 0:
-        my_rank = next(
-            (index + 1 for index, row in enumerate(rows) if row.user_id == user_id),
-            0,
-        )
+            my_value = (await FunXieyinScore.stats_of(user_id, bot_id))[0]
+            my_rank = await FunXieyinScore.rank_of(user_id, bot_id)
 
     return RankDelivery(
         image,

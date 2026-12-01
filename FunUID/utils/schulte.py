@@ -403,12 +403,18 @@ async def rank_view(
         )
 
     image = await rank_card(title, subtitle, rows, bot_id)
-    best = await FunSchulteRecord.best_of(user_id, bot_id) if user_id else None
-    my_value = best.duration_ms if best is not None else 0
-    my_rank = next(
-        (index + 1 for index, row in enumerate(rows) if row.user_id == user_id),
-        0,
-    ) if user_id else 0
+    # 名次按全量算，图片只是固定前 50
+    my_value = 0
+    my_rank = 0
+    if user_id:
+        if group_id:
+            group_best = await FunSchulteRecord.group_best_of(user_id, bot_id, group_id)
+            my_value = group_best.duration_ms if group_best is not None else 0
+            my_rank = await FunSchulteRecord.rank_group_of(user_id, bot_id, group_id)
+        else:
+            best = await FunSchulteRecord.best_of(user_id, bot_id)
+            my_value = best.duration_ms if best is not None else 0
+            my_rank = await FunSchulteRecord.rank_of(user_id, bot_id)
 
     return RankDelivery(
         image,
