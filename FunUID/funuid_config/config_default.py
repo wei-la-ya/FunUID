@@ -12,6 +12,8 @@ from gsuid_core.utils.plugins_config.models import (
     GsListStrConfig,
 )
 
+from ..utils.namefilter import DEFAULT_NAME_BAN_WORDS
+
 CONFIG_DEFAULT: Dict[str, GSC] = {
     "no_global_button": GsBoolConfig(
         title="发送时不带适配器全局按钮",
@@ -25,10 +27,16 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         "config.smallButton 开关，两者任一开启都能生效",
         data=False,
     ),
+    "name_filter_builtin": GsBoolConfig(
+        title="启用昵称默认屏蔽词",
+        desc="内置辱骂/引流/违规交易词表；关掉后只用下面的自定义词",
+        data=True,
+    ),
     "name_banwords": GsListStrConfig(
         title="昵称屏蔽词",
-        desc="昵称命中就显示成 ***；内置词与超能力违禁词也会生效",
-        data=[],
+        desc="昵称命中就显示成 ***；已带辱骂/引流/违规交易默认词，"
+        "超能力的内置违禁词同样生效",
+        data=DEFAULT_NAME_BAN_WORDS,
     ),
     "command_cooldowns": GsStrConfig(
         title="命令冷却（秒/人）",
