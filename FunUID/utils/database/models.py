@@ -102,8 +102,10 @@ class FunMerit(BaseModel, table=True):
             select(FunMeritWallet)
             .where(FunMeritWallet.user_id == user_id)
             .where(FunMeritWallet.bot_id == bot_id)
+            .order_by(asc(col(FunMeritWallet.id)))
+            .limit(1)
         )
-        row = (await session.execute(stmt)).scalar_one_or_none()
+        row = (await session.execute(stmt)).scalars().first()
         if row is not None or not create:
             return row
 
@@ -1958,8 +1960,10 @@ class FunPoint(BaseModel, table=True):
             select(FunPointWallet)
             .where(FunPointWallet.user_id == user_id)
             .where(FunPointWallet.bot_id == bot_id)
+            .order_by(asc(col(FunPointWallet.id)))
+            .limit(1)
         )
-        row = (await session.execute(stmt)).scalar_one_or_none()
+        row = (await session.execute(stmt)).scalars().first()
         if row is not None or not create:
             return row
 
@@ -2727,151 +2731,69 @@ _MERGE_PLAN: List[Tuple[str, Tuple[str, ...], Tuple[str, ...]]] = [
 
 
 async def _seed_wallets() -> None:
-    """把历史账本补成钱包行。
+    """把历史账本补成钱包行，并保证「一人一行」。
 
-    钱包是新增的表：老库里只有 ``FunMerit`` / ``FunPoint``（按群一行），
-    没有钱包就意味着这些人在全服榜、本群榜里都查不到 —— 榜会直接空掉。
-    这里按 (user, bot) 汇总一次，补齐缺的钱包。
+    钱包是新增表：老库只有 ``FunMerit`` / ``FunPoint``（按群一行），
+    没有钱包就意味着这些人查不到 —— 榜会直接空掉。
+
+    之前用 ORM 先查后插，插件热重载时两次初始化并发跑过，插出了重复行；
+    现在改成「去重 → 建唯一索引 → INSERT OR IGNORE ... SELECT」，天然幂等。
     """
+    from sqlalchemy import text as _text
     from gsuid_core.utils.database import base_models as _base_models
 
-    async with _base_models.async_maker() as session:
-        # ---- 功德 ----
-        merit_rows = (
-            await session.execute(
-                select(
-                    FunMerit.user_id,
-                    FunMerit.bot_id,
-                    func.coalesce(func.sum(FunMerit.merit), 0),
-                    func.coalesce(func.sum(FunMerit.knocks), 0),
-                    func.coalesce(func.sum(FunMerit.incense), 0),
-                    func.max(FunMerit.nickname),
-                ).group_by(FunMerit.user_id, FunMerit.bot_id)
-            )
-        ).all()
-        have = set(
-            (
-                await session.execute(
-                    select(FunMeritWallet.user_id, FunMeritWallet.bot_id)
-                )
-            ).all()
+    statements = [
+        # 1) 去掉历史重复行（同一人保留功德/积分最高的那条）
+        """
+        DELETE FROM funmeritwallet WHERE id NOT IN (
+            SELECT id FROM (
+                SELECT id, ROW_NUMBER() OVER (
+                    PARTITION BY user_id, bot_id ORDER BY merit DESC, id DESC
+                ) AS rn FROM funmeritwallet
+            ) WHERE rn = 1
         )
+        """,
+        """
+        DELETE FROM funpointwallet WHERE id NOT IN (
+            SELECT id FROM (
+                SELECT id, ROW_NUMBER() OVER (
+                    PARTITION BY user_id, bot_id ORDER BY score DESC, id DESC
+                ) AS rn FROM funpointwallet
+            ) WHERE rn = 1
+        )
+        """,
+        # 2) 唯一索引：以后谁再并发也插不进第二条
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_funmeritwallet_user "
+        "ON FunMeritWallet (user_id, bot_id)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_funpointwallet_user "
+        "ON FunPointWallet (user_id, bot_id)",
+        # 3) 缺啥补啥（并发安全）
+        """
+        INSERT OR IGNORE INTO funmeritwallet
+            (user_id, bot_id, nickname, merit, today_merit, today_date,
+             knocks, incense, knock_today, knock_date)
+        SELECT user_id, bot_id, MAX(nickname), SUM(merit), 0, '',
+               SUM(knocks), SUM(incense), 0, ''
+        FROM funmerit GROUP BY user_id, bot_id
+        """,
+        """
+        INSERT OR IGNORE INTO funpointwallet
+            (user_id, bot_id, nickname, score, earned, spent, last_at)
+        SELECT user_id, bot_id, MAX(nickname), SUM(score), SUM(earned),
+               SUM(spent), COALESCE(MAX(last_at), 0)
+        FROM funpoint GROUP BY user_id, bot_id
+        """,
+    ]
+
+    async with _base_models.async_maker() as session:
         seeded = 0
-        for user_id, bot_id, merit, knocks, incense, nickname in merit_rows:
-            if (user_id, bot_id) in have:
-                continue
-            session.add(
-                FunMeritWallet(
-                    user_id=user_id,
-                    bot_id=bot_id,
-                    merit=int(merit or 0),
-                    knocks=int(knocks or 0),
-                    incense=int(incense or 0),
-                    nickname=str(nickname or ""),
-                )
-            )
-            seeded += 1
-
-        # ---- 积分 ----
-        point_rows = (
-            await session.execute(
-                select(
-                    FunPoint.user_id,
-                    FunPoint.bot_id,
-                    func.coalesce(func.sum(FunPoint.score), 0),
-                    func.coalesce(func.sum(FunPoint.earned), 0),
-                    func.coalesce(func.sum(FunPoint.spent), 0),
-                    func.coalesce(func.max(FunPoint.last_at), 0),
-                    func.max(FunPoint.nickname),
-                ).group_by(FunPoint.user_id, FunPoint.bot_id)
-            )
-        ).all()
-        have_points = set(
-            (
-                await session.execute(
-                    select(FunPointWallet.user_id, FunPointWallet.bot_id)
-                )
-            ).all()
-        )
-        for user_id, bot_id, score, earned, spent, last_at, nickname in point_rows:
-            if (user_id, bot_id) in have_points:
-                continue
-            session.add(
-                FunPointWallet(
-                    user_id=user_id,
-                    bot_id=bot_id,
-                    score=int(score or 0),
-                    earned=int(earned or 0),
-                    spent=int(spent or 0),
-                    last_at=int(last_at or 0),
-                    nickname=str(nickname or ""),
-                )
-            )
-            seeded += 1
-
-        if seeded:
-            await session.commit()
-            logger.info(f"[FunUID] 钱包补齐 {seeded} 条（历史账本 → 按人余额）")
-
-async def _merge_group_rows(model, keys: Tuple[str, ...], sums: Tuple[str, ...]) -> int:
-    """把 ``group_id != ''`` 的历史行合并进一条 ``group_id=''`` 的行。
-
-    数值列求和，其余列取最新那条（id 最大）的值；合并后删除旧行。
-    只在启动时跑一次，没旧数据时零开销。
-    """
-    # 运行时取工厂：测试/框架会替换 base_models.async_maker
-    from gsuid_core.utils.database import base_models as _base_models
-
-    async with _base_models.async_maker() as session:
-        rows = list(
-            (
-                await session.execute(select(model).where(model.group_id != ""))
-            ).scalars().all()
-        )
-        if not rows:
-            return 0
-
-        buckets: Dict[Tuple[str, ...], List[object]] = {}
-        for row in rows:
-            key = (
-                str(row.user_id),
-                str(row.bot_id),
-                *[str(getattr(row, field)) for field in keys],
-            )
-            buckets.setdefault(key, []).append(row)
-
-        merged = 0
-        for key, group in buckets.items():
-            stmt = select(model).where(model.user_id == key[0]).where(model.bot_id == key[1])
-            stmt = stmt.where(model.group_id == "")
-            for field, value in zip(keys, key[2:]):
-                stmt = stmt.where(getattr(model, field) == value)
-            target = (await session.execute(stmt)).scalar_one_or_none()
-            if target is None:
-                target = model(user_id=key[0], bot_id=key[1], group_id="")
-                for field, value in zip(keys, key[2:]):
-                    setattr(target, field, value)
-                session.add(target)
-
-            latest = max(group, key=lambda item: item.id)
-            for field in sums:
-                total = sum(getattr(item, field) for item in group)
-                setattr(target, field, getattr(target, field) + total)
-            for column in model.__table__.columns.keys():
-                if column in ("id", "user_id", "bot_id", "group_id"):
-                    continue
-                if column in sums or column in keys:
-                    continue
-                setattr(target, column, getattr(latest, column))
-
-            for item in group:
-                await session.delete(item)
-            merged += len(group)
-
+        for index, statement in enumerate(statements):
+            result = await session.execute(_text(statement))
+            if index >= 4:
+                seeded += int(result.rowcount or 0)
         await session.commit()
-        return merged
-
-
+        if seeded:
+            logger.info(f"[FunUID] 钱包补齐 {seeded} 条（历史账本 → 按人余额）")
 
 
 # 老代码 str(ev.group_id) 会把私聊写成字符串 "None"，gid() 之后写成 ""。
