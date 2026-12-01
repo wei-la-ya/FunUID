@@ -191,7 +191,7 @@ async def start(
 ) -> List[Message]:
     """开始训练：有冷却；已有对局直接作废（与原版一致）。"""
     if not cfg_bool("schulte_enable"):
-        return tip("舒尔特方格未开启。", [[btn("回首页", "首页")]])
+        return tip("舒尔特方格未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
 
     left = _cooldown_left(user_id, bot_id)
     if left > 0:

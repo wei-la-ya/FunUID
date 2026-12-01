@@ -30,7 +30,7 @@ from dataclasses import dataclass
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, panel, text_msg
+from ..utils.msg import tip, btn, panel, text_msg
 from ..utils.card import (
     SheetEntry,
     pig_card,
@@ -373,7 +373,7 @@ async def random_panel() -> Optional[PigDelivery]:
 async def lookup_panel(keyword: str) -> PigDelivery:
     """按名字或 ID 查一只猪。"""
     if not cfg_bool("pig_enable"):
-        return PigDelivery(None, [text_msg("小猪功能未开启。")])
+        return PigDelivery(None, tip("小猪功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
 
     for pig in catalog():
         if keyword and (keyword in pig["name"] or keyword == pig["id"]):
@@ -395,7 +395,7 @@ async def lookup_panel(keyword: str) -> PigDelivery:
 
     return PigDelivery(
         image=None,
-        messages=[text_msg(f"图鉴里没有叫「{keyword}」的猪。")],
+        messages=tip(f"图鉴里没有叫「{keyword}」的猪。", [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")]]),
     )
 
 
@@ -460,7 +460,7 @@ def _roll_outcome() -> str:
 async def roast_self(user_id: str, bot_id: str, group_id: str) -> PigDelivery:
     """烤自己的今日小猪：每天一次，加餐成长 +1。"""
     if not cfg_bool("pig_enable"):
-        return PigDelivery(None, [text_msg("小猪功能未开启。")])
+        return PigDelivery(None, tip("小猪功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
 
     date = today_key()
     row = await FunPigDaily.get_daily(user_id, bot_id, date)
@@ -472,7 +472,7 @@ async def roast_self(user_id: str, bot_id: str, group_id: str) -> PigDelivery:
 
     pig = pig_of(row.pig_id)
     if pig is None:
-        return PigDelivery(None, [text_msg("这只猪暂时不在图鉴里，换一只再来。")])
+        return PigDelivery(None, tip("这只猪暂时不在图鉴里，换一只再来。", [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]]))
 
     history = await FunPigRoast.list_user_date(user_id, bot_id, date)
     if any(item.kind == "self" for item in history):
@@ -524,12 +524,12 @@ async def roast_other(
 ) -> PigDelivery:
     """烤群友：普通有概率翻车，加急必中且每天一次。"""
     if not cfg_bool("pig_enable"):
-        return PigDelivery(None, [text_msg("小猪功能未开启。")])
+        return PigDelivery(None, tip("小猪功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
 
     if not target_id:
         return PigDelivery(
             None,
-            [text_msg("要烤谁？@ 一下目标，例如：烤群友 @某人")],
+            tip("要烤谁？@ 一下目标，例如：烤群友 @某人", [[btn("烤群友", "烤群友 "), btn("今日小猪", "今日小猪")]]),
         )
 
     if target_id == user_id:
@@ -549,7 +549,7 @@ async def roast_other(
     if urgent:
         if any(item.kind == "urgent" for item in history):
             return PigDelivery(
-                None, [text_msg("今天的加急生火已经用掉了，明天再来。")]
+                None, tip("今天的加急生火已经用掉了，明天再来。", [[btn("今日小猪", "今日小猪"), btn("回首页", "首页")]])
             )
     else:
         left, wait = await charges_left(user_id, bot_id)
@@ -557,7 +557,7 @@ async def roast_other(
             hours = max(1, wait // 3600)
             return PigDelivery(
                 None,
-                [text_msg(f"烤群友次数用完了，约 {hours} 小时后恢复 1 次。")],
+                tip(f"烤群友次数用完了，约 {hours} 小时后恢复 1 次。", [[btn("今日小猪", "今日小猪"), btn("回首页", "首页")]]),
             )
         await _consume_charge(user_id, bot_id)
 
@@ -621,7 +621,7 @@ async def roast_other(
 async def yesterday_pig(user_id: str, bot_id: str, group_id: str) -> PigDelivery:
     """昨日回顾：昨天忘了抽就免费补签一次。"""
     if not cfg_bool("pig_enable"):
-        return PigDelivery(None, [text_msg("小猪功能未开启。")])
+        return PigDelivery(None, tip("小猪功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
 
     date = today_key(-1)
     row = await FunPigDaily.get_daily(user_id, bot_id, date)
@@ -630,7 +630,7 @@ async def yesterday_pig(user_id: str, bot_id: str, group_id: str) -> PigDelivery
     if row is None:
         pig = await _pick_pig(user_id, bot_id)
         if pig is None:
-            return PigDelivery(None, [text_msg("图鉴为空，补签不了。")])
+            return PigDelivery(None, tip("图鉴为空，补签不了。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
         collection = await FunPigCollection.add_copy(user_id, bot_id, pig["id"], date)
         row = await FunPigDaily.create_daily(
             user_id,
@@ -647,7 +647,7 @@ async def yesterday_pig(user_id: str, bot_id: str, group_id: str) -> PigDelivery
 
     pig = pig_of(row.pig_id)
     if pig is None:
-        return PigDelivery(None, [text_msg("昨天那只猪暂时不在图鉴里。")])
+        return PigDelivery(None, tip("昨天那只猪暂时不在图鉴里。", [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]]))
 
     roasts = await FunPigRoast.list_user_date(user_id, bot_id, date)
     fired = sum(1 for item in roasts if item.kind != "self")
@@ -675,7 +675,7 @@ async def yesterday_pig(user_id: str, bot_id: str, group_id: str) -> PigDelivery
 async def pigsty(user_id: str, bot_id: str) -> PigDelivery:
     """我的猪圈：图鉴长图（进度条 + 立绘网格）+ 摘要。"""
     if not cfg_bool("pig_enable"):
-        return PigDelivery(None, [text_msg("小猪功能未开启。")])
+        return PigDelivery(None, tip("小猪功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
 
     rows = await FunPigCollection.list_all(user_id, bot_id)
     total = len(catalog())
@@ -720,7 +720,7 @@ async def group_rank(
 ) -> PigDelivery:
     """本群今日：抽猪人数 + 被烤榜。"""
     if not cfg_bool("pig_enable"):
-        return PigDelivery(None, [text_msg("小猪功能未开启。")])
+        return PigDelivery(None, tip("小猪功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
 
     date = today_key()
     daily_rows = await FunPigDaily.list_group_date(bot_id, group_id, date)

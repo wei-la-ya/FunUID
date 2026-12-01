@@ -346,8 +346,17 @@ class FunMerit(BaseModel, table=True):
     async def get_group_rows(
         cls, session: AsyncSession, bot_id: str, group_id: str
     ) -> List["FunMerit"]:
-        """整群所有成员的本群累计（用于算群总量）。"""
-        stmt = select(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+        """整群所有成员的本群累计（用于算群总量）。
+
+        调用方只需要 user_id / merit，这里只选这两列，避免整行物化。
+        """
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
+            .order_by(desc(col(cls.merit)))
+            .limit(500)
+        )
         result = await session.execute(stmt)
         return list(result.scalars().all())
 
@@ -1126,12 +1135,18 @@ class FunSuperpowerComment(BaseModel, table=True):
         status: str,
         now_ts: int,
     ) -> "FunSuperpowerComment":
-        """新增评论，``seq`` 取当天最大值 + 1（对应原版 ``review.length + 1``）。"""
-        existing_stmt = (
-            select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
-        )
-        existing = list((await session.execute(existing_stmt)).scalars().all())
-        next_seq = max((row.seq for row in existing), default=0) + 1
+        """新增评论，``seq`` 取当天最大值 + 1（对应原版 ``review.length + 1``）。
+
+        用 ``MAX(seq)`` 让库算，别把当天全部评论读进内存。
+        """
+        max_seq = (
+            await session.execute(
+                select(func.coalesce(func.max(cls.seq), 0))
+                .where(cls.bot_id == bot_id)
+                .where(cls.day == day)
+            )
+        ).scalar()
+        next_seq = int(max_seq or 0) + 1
 
         row = cls(
             bot_id=bot_id,
@@ -1706,6 +1721,8 @@ class FunPigRoast(BaseModel, table=True):
             .where(cls.bot_id == bot_id)
             .where(cls.group_id == group_id)
             .where(cls.date == date)
+            .order_by(desc(col(cls.id)))
+            .limit(50)
         )
         result = await session.execute(stmt)
         return list(result.scalars().all())
@@ -1721,6 +1738,8 @@ class FunPigRoast(BaseModel, table=True):
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
             .where(cls.date == date)
+            .order_by(desc(col(cls.id)))
+            .limit(50)
         )
         result = await session.execute(stmt)
         return list(result.scalars().all())

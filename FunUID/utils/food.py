@@ -154,7 +154,7 @@ async def random_dish(category: str = "") -> List[Message]:
     data = await _index()
     dishes = data.get("dishes") or []
     if not dishes:
-        return tip("菜谱库为空，检查 resources/food/index.json。", [[btn("吃什么", "吃什么"), btn("回首页", "首页")]])
+        return tip("菜谱库为空，检查 resources/food/index.json。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
 
     pool = dishes
     if category:

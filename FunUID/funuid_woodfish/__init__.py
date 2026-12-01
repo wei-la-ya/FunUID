@@ -78,7 +78,7 @@ async def woodfish_knock(bot: Bot, ev: Event) -> None:
     group_id = gid(ev)
 
     if not cfg_bool("woodfish_enable"):
-        await bot.send(tip("木鱼功能未开启。", [[btn("回首页", "首页")]]))
+        await bot.send(tip("木鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
         return
 
     combo_left = _left_seconds(
@@ -110,7 +110,7 @@ async def woodfish_combo(bot: Bot, ev: Event) -> None:
     """一次加 combo 次。"""
     user_id = str(ev.user_id)
     if not cfg_bool("woodfish_enable"):
-        await bot.send(tip("木鱼功能未开启。", [[btn("回首页", "首页")]]))
+        await bot.send(tip("木鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
         return
 
     # 连敲自己也要吃长冷却，否则「连敲十下」可以无限刷
@@ -153,7 +153,7 @@ async def woodfish_combo(bot: Bot, ev: Event) -> None:
 async def woodfish_incense(bot: Bot, ev: Event) -> None:
     """上香消耗功德换祝福（有独立冷却，避免连点刷祝福）。"""
     if not cfg_bool("woodfish_enable"):
-        await bot.send(tip("木鱼功能未开启。", [[btn("回首页", "首页")]]))
+        await bot.send(tip("木鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
         return
 
     user_id = str(ev.user_id)

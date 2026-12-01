@@ -11,7 +11,7 @@ from typing import Dict, List, Optional, Sequence
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import ActionResult, hr, btn, panel, tip, text_msg
+from ..utils.msg import tip, ActionResult, hr, btn, panel, tip, text_msg
 from ..utils.dex_card import dex_card
 from ..utils.points import award_points
 from ..utils.data import (
@@ -78,7 +78,7 @@ async def buy_bait(
 ) -> List[Message]:
     """买鱼饵：``currency`` 为 point（积分）或 merit（功德）。"""
     if not cfg_bool("fish_enable"):
-        return tip("钓鱼功能未开启。", [[btn("钓鱼", "钓鱼"), btn("回首页", "首页")]])
+        return tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
 
     count = max(1, min(50, count))
     price = _bait_price(currency) * count
@@ -154,7 +154,7 @@ async def do_cast(
 ) -> ActionResult:
     """抛一竿。``nickname`` 允许为空串（私聊 / 适配器没给昵称）。"""
     if not cfg_bool("fish_enable"):
-        return ActionResult([text_msg("钓鱼功能未开启。")])
+        return ActionResult(tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
 
     cooldown_key = f"{bot_id}:{user_id}"
     now = time.monotonic()
@@ -190,13 +190,13 @@ async def do_cast(
         user_id, bot_id, group_id, today, daily_bait
     )
     if not has_bait:
-        return ActionResult([
-            text_msg((
-                    f"🎣 鱼饵用完了（每天送 {daily_bait} 个）。\n"
-                    f"发 `#买鱼饵` 用积分买，或 `买鱼饵 功德` 用功德买。"
-                ),
+        return ActionResult(
+            tip(
+                f"🎣 鱼饵用完了（每天送 {daily_bait} 个）。\n"
+                f"发 `#买鱼饵` 用积分买，或 `买鱼饵 功德` 用功德买。",
+                [[btn("买鱼饵", "买鱼饵"), btn("回首页", "首页")]],
             )
-        ])
+        )
 
     # DB 检查期间可能另一个请求已成功抛竿；在同步点再次确认避免并发双结算。
     last_cast = _CAST_LAST.get(cooldown_key)
@@ -274,7 +274,7 @@ async def do_cast(
 async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     """我的仓库：钓到的鱼 / 物品按稀有度列出可出售数量与回收价。"""
     if not cfg_bool("fish_enable"):
-        return tip("钓鱼功能未开启。", [[btn("回首页", "首页")]])
+        return tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
 
     stock = await FunFishRecord.warehouse(user_id, bot_id, group_id)
     if not stock:
@@ -324,7 +324,7 @@ async def sell_items(
 ) -> List[Message]:
     """出售仓库里的鱼 / 物品换积分。"""
     if not cfg_bool("fish_enable"):
-        return tip("钓鱼功能未开启。", [[btn("回首页", "首页")]])
+        return tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
 
     stock = await FunFishRecord.warehouse(user_id, bot_id, group_id)
     if not stock:
@@ -378,7 +378,7 @@ async def sell_items(
 async def water_list(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     """钓点列表。"""
     if not cfg_bool("fish_enable"):
-        return tip("钓鱼功能未开启。", [[btn("钓鱼", "钓鱼"), btn("回首页", "首页")]])
+        return tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
     merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
     merit = _merit_of(merit_row)
     dex = await FunFishRecord.get_dex(user_id, bot_id, group_id)
@@ -406,7 +406,7 @@ async def water_list(user_id: str, bot_id: str, group_id: str) -> List[Message]:
 async def switch_water(user_id: str, bot_id: str, group_id: str, water_key: str) -> List[Message]:
     """切换钓点。"""
     if not cfg_bool("fish_enable"):
-        return tip("钓鱼功能未开启。", [[btn("钓鱼", "钓鱼"), btn("回首页", "首页")]])
+        return tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
     if water_key not in WATERS:
         await FunFishStat.set_water(user_id, bot_id, group_id, "pond")
         return tip("已回到村口池塘。", [[btn("抛竿", "抛竿"), btn("钓点", "钓点")]])
@@ -425,7 +425,7 @@ async def switch_water(user_id: str, bot_id: str, group_id: str, water_key: str)
 async def dex_overview(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     """图鉴总览。"""
     if not cfg_bool("fish_enable"):
-        return tip("钓鱼功能未开启。", [[btn("钓鱼", "钓鱼"), btn("回首页", "首页")]])
+        return tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
     dex = await FunFishRecord.get_dex(user_id, bot_id, group_id)
     owned_ids = {row.fish_id for row in dex if row.count > 0}
 
@@ -471,7 +471,7 @@ async def dex_overview(user_id: str, bot_id: str, group_id: str) -> List[Message
 async def dex_of_water(user_id: str, bot_id: str, group_id: str, water_key: str) -> List[Message]:
     """单个水域的图鉴（**出图**）：解锁的正常展示，未解锁只有黑色轮廓。"""
     if not cfg_bool("fish_enable"):
-        return tip("钓鱼功能未开启。", [[btn("钓鱼", "钓鱼"), btn("回首页", "首页")]])
+        return tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
     if water_key not in WATERS:
         return await dex_overview(user_id, bot_id, group_id)
 
@@ -500,7 +500,7 @@ async def dex_of_water(user_id: str, bot_id: str, group_id: str, water_key: str)
 async def fish_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     """钓鱼主面板。"""
     if not cfg_bool("fish_enable"):
-        return tip("钓鱼功能未开启。", [[btn("钓鱼", "钓鱼"), btn("回首页", "首页")]])
+        return tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
 
     stat = await FunFishStat.get_or_create(user_id, bot_id, group_id)
     merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)

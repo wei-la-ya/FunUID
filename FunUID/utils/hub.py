@@ -151,7 +151,7 @@ async def open_box(
 ) -> List[Message]:
     """按等级开箱：消耗对应钥匙，功德 / 稀有券 / 附赠都按等级放大。"""
     if not cfg_bool("keybox_enable"):
-        return tip("钥匙宝箱未开启。", [[btn("钥匙", "钥匙"), btn("回首页", "首页")]])
+        return tip("钥匙宝箱未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
 
     tier = tier_of(tier_key)
     left, ok = await FunItem.spend(
@@ -269,7 +269,7 @@ async def buy_key(
 ) -> List[Message]:
     """用积分 / 功德买指定等级的钥匙。"""
     if not cfg_bool("keybox_enable"):
-        return tip("钥匙宝箱未开启。", [[btn("钥匙", "钥匙"), btn("回首页", "首页")]])
+        return tip("钥匙宝箱未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
 
     tier = tier_of(tier_key)
     count = max(1, min(20, count))
@@ -311,7 +311,7 @@ async def craft_key(
 ) -> List[Message]:
     """低级钥匙 ×3 → 高一级钥匙 ×1（一级一级升）。"""
     if not cfg_bool("keybox_enable"):
-        return tip("钥匙宝箱未开启。", [[btn("钥匙", "钥匙"), btn("回首页", "首页")]])
+        return tip("钥匙宝箱未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
 
     tier = tier_of(tier_key)
     upper = next_tier(tier)
