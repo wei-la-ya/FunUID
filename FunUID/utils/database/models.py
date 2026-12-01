@@ -16,7 +16,7 @@ import contextlib
 from typing import Dict, List, Tuple, Optional
 
 from sqlmodel import Field, SQLModel, col
-from sqlalchemy import asc, desc, func, text, select, update
+from sqlalchemy import asc, case, desc, func, text, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gsuid_core.logger import logger
@@ -2313,12 +2313,20 @@ class FunShoreScore(BaseModel, table=True):
     async def top_success(
         cls, session: AsyncSession, bot_id: str, limit: int = 10
     ) -> List["FunShoreScore"]:
-        """成功次数榜：成功多的在前（同次数由展示层再按最快用时细分）。"""
+        """全服成功榜：成功次数降序，同次数比最快用时（没有有效用时的排最后）。
+
+        排序和截断都交给 SQL，库里有多少人都不影响响应时间。
+        """
+        eff_best = case((cls.best_ms > 0, cls.best_ms), else_=10**9)
         stmt = (
             select(cls)
             .where(cls.bot_id == bot_id)
             .where(cls.success > 0)
-            .order_by(desc(col(cls.success)), desc(col(cls.score)))
+            .order_by(
+                desc(col(cls.success)),
+                asc(eff_best),
+                asc(col(cls.user_id)),
+            )
             .limit(limit)
         )
         result = await session.execute(stmt)
@@ -2329,12 +2337,8 @@ class FunShoreScore(BaseModel, table=True):
     async def success_rank_of(
         cls, session: AsyncSession, bot_id: str, user_id: str
     ) -> int:
-        """某人的成功次数名次（未上榜返回 0）。"""
-        rows = await cls.top_success(bot_id, 1000)
-        for index, row in enumerate(rows, start=1):
-            if row.user_id == user_id:
-                return index
-        return 0
+        """某人的成功次数名次（未上榜返回 0）。直接复用 rank_of 的 SQL 实现。"""
+        return await cls.rank_of(session, user_id, bot_id)
 
     @classmethod
     @with_read_session
@@ -2675,6 +2679,12 @@ exec_list.extend(
         "CREATE INDEX IF NOT EXISTS idx_funmeritwallet_bot ON FunMeritWallet (bot_id)",
         "CREATE INDEX IF NOT EXISTS idx_funpointwallet_bot ON FunPointWallet (bot_id)",
         "CREATE INDEX IF NOT EXISTS idx_funshorescore_bot ON FunShoreScore (bot_id)",
+        # 排行专用：排序 + LIMIT 走索引，数据再多也不用全表排序
+        "CREATE INDEX IF NOT EXISTS idx_funmeritwallet_rank ON FunMeritWallet (bot_id, merit)",
+        "CREATE INDEX IF NOT EXISTS idx_funpointwallet_rank ON FunPointWallet (bot_id, score)",
+        "CREATE INDEX IF NOT EXISTS idx_funshorescore_rank ON FunShoreScore (bot_id, success)",
+        "CREATE INDEX IF NOT EXISTS idx_funxieyin_rank ON FunXieyinScore (bot_id, user_id, score)",
+        "CREATE INDEX IF NOT EXISTS idx_funschulte_rank ON FunSchulteRecord (bot_id, user_id, duration_ms)",
     ]
 )
 

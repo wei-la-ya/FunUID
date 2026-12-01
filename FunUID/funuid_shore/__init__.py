@@ -12,7 +12,8 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.shore import click, rank, start, stats
+from ..utils.shore import click, rank_view, start, stats
+from ..utils.rank_card import send_rank
 from ..utils.msg import _image_msg, btn, no_btn_segments, panel
 from ..utils.adapter import BUTTON_ONLY_TIP, is_rich
 from ..utils.event_fields import is_private, sender_name, gid
@@ -79,6 +80,6 @@ async def shore_stats(bot: Bot, ev: Event) -> None:
 @sv_shore.on_fullmatch(("守岸人排行", "守岸人排行榜", "守岸人榜", "找守岸人排行"), block=True)
 async def shore_rank(bot: Bot, ev: Event) -> None:
     """排行榜：按成功次数排序。"""
-    await bot.send(
-        await rank(str(ev.bot_id), str(ev.user_id), sender_name(ev))
+    await send_rank(
+        bot, await rank_view(str(ev.bot_id), str(ev.user_id), sender_name(ev))
     )
