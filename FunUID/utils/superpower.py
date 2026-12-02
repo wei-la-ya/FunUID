@@ -40,6 +40,8 @@ from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
 from .rank_card import _band
+from .richtext import clip_rich, draw_rich, rich_width, wrap_rich
+from ..utils.textutil import strip_emoji
 from gsuid_core.utils.image.image_tools import get_qq_avatar
 
 from ..funuid_config import cfg_int, cfg_str, cfg_bool, cfg_list
@@ -433,23 +435,16 @@ def fallback_text(rows: List[FunSuperpowerComment]) -> str:
 
 # ---------------- 评论出图（对应 getReviewImg） ----------------
 
-CARD_W = 318          # 旧多列布局的宽度常量（保留，避免外部引用断掉）
-CARD_H = 74
-COL_GAP = 12
-PER_COL = 10          # 每列最多 10 条，超出换列
-PAD = 14
-AVATAR_SIZE = 34
-LINE_H = 24
-NAME_MAX_W = 104
-
 # 列表卡宽度：与 rank_card / list_card / dex_card 一致
 REVIEW_W = 940
+# 评论图：多列并排，每列最多 20 条（列数按人数自动算，最多 3 列）
+REVIEW_PER_COL = 20
+REVIEW_MAX_COLS = 3
 
 
 async def _none() -> None:
     return None
 
-MSG_MAX_W = 168
 # 与积分排行一致的米色系
 BG_TOP = (251, 248, 241)
 BG_BOTTOM = (239, 230, 213)
@@ -479,120 +474,56 @@ async def get_review_img(bot_id: str) -> Optional[bytes]:
     return await draw_review_cards(approved, names, choices)
 
 
-NAME_MAX_W = 150
-
-
-def _clip_text(
-    draw: ImageDraw.ImageDraw,
-    text: str,
-    font: ImageFont.FreeTypeFont,
-    max_width: int,
-) -> str:
-    """按像素宽度截断，超出补省略号。"""
-    if draw.textlength(text, font=font) <= max_width:
-        return text
-    out = text
-    while out and draw.textlength(out + "…", font=font) > max_width:
-        out = out[:-1]
-    return (out + "…") if out else "…"
-
-
-def _fit_lines(
-    draw: ImageDraw.ImageDraw,
-    text: str,
-    font: ImageFont.FreeTypeFont,
-    max_width: int,
-    max_lines: int,
-) -> List[str]:
-    """按像素宽度折行，最多 ``max_lines`` 行；超出部分截断并加省略号。"""
-    all_lines: List[str] = []
-    current = ""
-    for char in text.replace("\n", " "):
-        candidate = f"{current}{char}"
-        if current and draw.textlength(candidate, font=font) > max_width:
-            all_lines.append(current)
-            current = char
-        else:
-            current = candidate
-    if current:
-        all_lines.append(current)
-
-    if len(all_lines) <= max_lines:
-        return all_lines
-
-    kept = all_lines[:max_lines]
-    while kept[-1] and draw.textlength(f"{kept[-1]}…", font=font) > max_width:
-        kept[-1] = kept[-1][:-1]
-    kept[-1] = f"{kept[-1]}…"
-    return kept
-
-
-def _wrap(draw: ImageDraw.ImageDraw, text: str, font, max_width: int) -> List[str]:
-    """按像素宽度折行（逐字符，对中文友好），并避免标点落在行首。"""
-    lines: List[str] = []
-    current = ""
-    for char in str(text).replace("\r", " "):
-        if char == "\n":
-            lines.append(current)
-            current = ""
-            continue
-        candidate = f"{current}{char}"
-        if current and draw.textlength(candidate, font=font) > max_width:
-            lines.append(current)
-            current = char
-        else:
-            current = candidate
-    if current or not lines:
-        lines.append(current)
-
-    # 「，。」这类标点被挤到下一行会很难看，挪回上一行末尾
-    lead_punct = "，。、；：！？）」』】…％%"
-    for index in range(1, len(lines)):
-        while lines[index] and lines[index][0] in lead_punct and lines[index - 1]:
-            lines[index - 1] += lines[index][0]
-            lines[index] = lines[index][1:]
-    return [line for line in lines if line] or [""]
-
-
 async def draw_review_cards(
     rows: List[FunSuperpowerComment],
     names: Optional[Dict[str, str]] = None,
     choices: Optional[Dict[str, str]] = None,
 ) -> bytes:
-    """评论列表图：和排行榜/图鉴同一套视觉（宽 940、米白卡、深青横幅）。
+    """评论图：**多列并排**（每列 20 条），与排行同一套视觉。
 
-    改版要点（原来固定 74px 高 + 单行截断，长评论会被切掉）：
-    - **正文完整显示**：按像素宽度自动折行，卡片高度随行数长，不再截断
-    - 整体缩小：名字 16px、正文 16px、meta 13px，卡片内边距 12px
-    - 一行一条评论，"赞 / 踩 / 选择"统一排在右侧
+    - 列数按人数自动算（20 条一列，最多 3 列）；列宽随列数变窄
+    - 正文**列内自动换行**，字号缩小，卡片高度随行数长
+    - 名字与正文里的 emoji 用 Segoe UI Emoji 彩色渲染（缺字体时自动删掉）
     """
     names = names or {}
     choices = choices or {}
 
-    name_font = core_font(16)
-    body_font = core_font(16)
-    meta_font = core_font(13)
+    name_font = core_font(15)
+    body_font = core_font(14)
+    meta_font = core_font(12)
+    body_size = 14
 
     pad = 22
-    inner = REVIEW_W - pad * 2
-    head_h = 92
-    row_pad = 12
-    avatar = 36
-    line_h = 23
+    head_h = 84
+    row_pad = 10
+    avatar = 30
+    line_h = 20
+    col_gap = 14
+
+    per_col = REVIEW_PER_COL
+    cols = max(1, min(REVIEW_MAX_COLS, (len(rows) + per_col - 1) // per_col))
+    # 列内**均匀分配**：25 条排成 20+5 会让右边空一大片，改成 2 列各 13 条
+    per_col = max(1, (len(rows) + cols - 1) // cols)
+    col_w = (REVIEW_W - pad * 2 - (cols - 1) * col_gap) // cols
 
     scratch = ImageDraw.Draw(Image.new("RGB", (10, 10)))
-    text_x = pad + 14 + avatar + 10
-    text_w = REVIEW_W - pad - 14 - (text_x - pad) - 14
+    text_x = 12 + avatar + 9
+    text_w = col_w - 12 - text_x - 10
 
-    # 每行的正文折行 + 卡片高度
+    # 先算好每条正文的折行与卡片高度
     bodies: List[List[str]] = []
     heights: List[int] = []
     for row in rows:
-        lines = _wrap(scratch, row.message, body_font, text_w)
+        lines = wrap_rich(scratch, row.message, body_font, body_size, text_w)
         bodies.append(lines)
-        heights.append(max(row_pad * 2 + 26 + len(lines) * line_h, avatar + row_pad * 2))
+        heights.append(max(row_pad * 2 + 20 + len(lines) * line_h, avatar + row_pad * 2))
 
-    total_h = head_h + sum(heights) + max(0, len(rows) - 1) * 8 + pad
+    # 每列独立累加高度，总高取最高的一列
+    col_heights = [0] * cols
+    for index, height in enumerate(heights):
+        col_heights[index // per_col] += height + 8
+    total_h = head_h + max(col_heights or [0]) + pad
+
     img = Image.new("RGB", (REVIEW_W, total_h), BG_TOP)
     draw = ImageDraw.Draw(img)
     for y in range(total_h):
@@ -602,14 +533,14 @@ async def draw_review_cards(
             fill=tuple(int(BG_TOP[i] + (BG_BOTTOM[i] - BG_TOP[i]) * step) for i in range(3)),
         )
 
-    band = _band((REVIEW_W - pad * 2, head_h - 12))
+    band = _band((REVIEW_W - pad * 2, head_h - 14))
     img.paste(band, (pad, 8))
     draw = ImageDraw.Draw(img)
-    draw.text((pad + 22, 22), "今日超能力评论", font=core_font(28), fill=(253, 250, 243))
+    draw.text((pad + 20, 18), "今日超能力评论", font=core_font(26), fill=(253, 250, 243))
     draw.text(
-        (pad + 22, 60),
-        f"通过 {len(rows)} 条　赞/踩与 TA 的选择都在右边",
-        font=core_font(14),
+        (pad + 20, 54),
+        f"通过 {len(rows)} 条　{cols} 列 · 每列最多 {per_col} 条",
+        font=core_font(13),
         fill=(207, 216, 207),
     )
 
@@ -617,36 +548,38 @@ async def draw_review_cards(
         *[get_qq_avatar(avatar_url=row.avatar) if row.avatar else _none() for row in rows]
     )
 
-    top = head_h
+    col_top = [head_h] * cols
     for index, row in enumerate(rows):
+        col = index // per_col
         height = heights[index]
-        left, right = pad, REVIEW_W - pad
+        left = pad + col * (col_w + col_gap)
+        top = col_top[col]
+        right = left + col_w
+
         draw.rounded_rectangle(
-            (left, top, right, top + height), radius=10, fill=CARD_FILL, outline=(226, 216, 198)
+            (left, top, right, top + height), radius=9, fill=CARD_FILL, outline=(226, 216, 198)
         )
 
-        # 第一行：#编号 昵称 … 赞/踩 … 选择
-        draw.text((left + 14, top + 10), f"#{row.seq}", font=meta_font, fill=MUTED)
+        # 头行：#编号 昵称 … 赞/踩 选择
+        draw.text((left + 10, top + 8), f"#{row.seq}", font=meta_font, fill=MUTED)
         name = names.get(row.user_id) or "匿名"
-        name = _clip_text(draw, name, name_font, 150)
-        draw.text((left + 52, top + 8), name, font=name_font, fill=ACCENT)
+        name = clip_rich(draw, name, name_font, 15, col_w - 150)
+        draw_rich(draw, (left + 40, top + 6), name, name_font, 15, ACCENT)
 
         choice = choices.get(row.user_id, "")
         label = VOTE_LABEL.get(choice, "未选")
         lw = draw.textlength(label, font=meta_font)
         draw.text(
-            (right - 14 - lw, top + 11),
-            label,
-            font=meta_font,
+            (right - 10 - lw, top + 8), label, font=meta_font,
             fill=ACCENT if choice else MUTED,
         )
-        likes = f"赞 {like_count(row)}  踩 {dislike_count(row)}"
+        likes = f"赞{like_count(row)} 踩{dislike_count(row)}"
         lw2 = draw.textlength(likes, font=meta_font)
-        draw.text((right - 14 - lw - 14 - lw2, top + 11), likes, font=meta_font, fill=MUTED)
+        draw.text((right - 10 - lw - 10 - lw2, top + 8), likes, font=meta_font, fill=MUTED)
 
         # 头像
         avatar_img = avatars[index]
-        ax, ay = left + 14, top + 32
+        ax, ay = left + 12, top + 26
         if avatar_img is not None:
             thumb = avatar_img.convert("RGB").resize((avatar, avatar))
             mask = Image.new("L", (avatar, avatar), 0)
@@ -655,10 +588,12 @@ async def draw_review_cards(
         else:
             draw.ellipse((ax, ay, ax + avatar, ay + avatar), fill=(222, 214, 200))
 
-        # 正文：完整、自动折行
+        # 正文：列内换行 + 彩色 emoji
         for pos, line in enumerate(bodies[index]):
-            draw.text((text_x, ay + pos * line_h), line, font=body_font, fill=INK)
+            draw_rich(
+                draw, (left + text_x, ay + pos * line_h), line, body_font, body_size, INK
+            )
 
-        top += height + 8
+        col_top[col] = top + height + 8
 
     return await convert_img(img)
