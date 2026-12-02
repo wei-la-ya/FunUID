@@ -4,7 +4,7 @@
 | --- | --- |
 | `#谐音梗挑战` | 出新题（覆盖旧题，100 秒限时） |
 | `抢答 <答案>` | 抢答：答错不结束，答对立刻出下一题 |
-| `猜 <答案>` | `抢答` 的兼容别名 |
+| `猜 <答案>` | `抢答` 的兼容别名（须空格分隔，且本群有进行中对局才响应） |
 | `#查看答案` | 公布答案并自动开下一题 |
 | `#谐音梗排行榜` | 全局 TOP10 |
 | `#我的战绩` / `#游玩次数` | 答对 / 抢答 / 被抢答 / 答错 |
@@ -18,8 +18,11 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
+import re
+
 from ..utils.xieyin import (
     Delivery,
+    has_running,
     rank_view,
     sync_images,
     rank,
@@ -35,8 +38,13 @@ from ..utils.rank_card import send_rank
 
 sv_xieyin: SV = SV("FunUID 谐音梗", pm=6, priority=5)
 
-# xyg 的抢答正则：抢答 + 至少一个空白 + 答案
-ANSWER_PATTERN = r"^抢答\s*(.+)$"
+# xyg 的抢答正则：抢答 + **至少一个空白** + 答案。
+# 不能用 \s*：那样「抢答机多少钱」这种闲聊也会触发答题。
+ANSWER_PATTERN = r"^抢答\s+(.+)$"
+
+# 「猜」别名同样要求空格分隔：on_command 是 startswith 匹配，
+# 「猜你喜欢」也会进处理函数，所以函数内再用这条正则把无空格的挡掉。
+GUESS_PATTERN = re.compile(r"^#?猜\s+(.+)$")
 
 
 async def _send_all(bot: Bot, deliveries: list[Delivery]) -> None:
@@ -78,8 +86,18 @@ async def xieyin_rob(bot: Bot, ev: Event) -> None:
 
 @sv_xieyin.on_command("猜", block=True)
 async def xieyin_guess(bot: Bot, ev: Event) -> None:
-    """`猜 <答案>`：老命令，保留兼容。"""
-    text = ev.text.strip()
+    """`猜 <答案>`：老命令，保留兼容。
+
+    两道闸，避免与其他玩法 / 日常聊天冲突：
+    1. 必须空格分隔（``猜 答案``），「猜你喜欢」这类句子静默跳过；
+    2. 本群没有进行中的谐音梗对局时也静默跳过，不回「当前没有题目」。
+    """
+    match = GUESS_PATTERN.match(ev.raw_text.strip())
+    if match is None:
+        return
+    if not has_running(str(ev.bot_id), gid(ev)):
+        return
+    text = match.group(1).strip()
     if text.startswith("谐音梗"):
         text = text[len("谐音梗") :].strip()
     await _send_all(

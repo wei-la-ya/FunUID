@@ -4,6 +4,7 @@
 ``FunFishRecord`` 存图鉴（每鱼一行），``FunFishStat`` 存当日/累计竿数、当前钓点、稀有券。
 """
 
+import asyncio
 import base64
 import io
 import random
@@ -71,6 +72,10 @@ CHARM_RARE_BOOST = 3.0
 # 这里留一截余量，防的是以后加新道具把数值叠爆
 RARE_BOOST_CAP = 80.0
 _CAST_LAST: Dict[str, float] = {}
+
+# 今日钓鱼功德（进程级软上限记账）：key = (user, bot, 日期)。
+# 只是防脚本无限刷的软闸，重启清零可接受；精确账本仍在 FunMerit。
+_FISH_MERIT_TODAY: Dict[Tuple[str, str, str], int] = {}
 
 # 每种稀有度钓到后给的功德倍率
 RARITY_MERIT = {"common": 1, "rare": 3, "epic": 8, "legend": 25, "treasure": 60}
@@ -145,7 +150,7 @@ def _merit_of(row: FunMerit | None) -> int:
 
 def _daily_bait() -> int:
     """每天送的鱼饵数量（= 每天能免费钓几竿）。"""
-    return max(0, cfg_int("fish_bait_daily") or 5)
+    return max(0, cfg_int("fish_bait_daily"))
 
 
 def _bait_price(currency: str = "point") -> int:
@@ -154,7 +159,7 @@ def _bait_price(currency: str = "point") -> int:
 
     和商店同源，免得「#买鱼饵 功德」比「#购买 鱼饵 功德」报价不一样。
     """
-    return max(1, cfg_int("fish_bait_price") or BAIT_TIERS[0].price)
+    return max(1, cfg_int("fish_bait_price"))
 
 
 async def buy_bait(
@@ -170,10 +175,14 @@ async def buy_bait(
     daily_bait = _daily_bait()
 
     if currency == "merit":
-        row = await FunMerit.get_merit(user_id, bot_id, group_id)
-        if _merit_of(row) < price:
-            return tip(f"功德不够：买 {count} 个鱼饵要 {price} 功德。", [[btn("敲木鱼", "木鱼"), btn("签到", "签到")]])
-        await FunMerit.add_merit(user_id, bot_id, group_id, -price, today)
+        # 原子扣款：余额不足一分不扣；实扣不足直接拒绝发货
+        spent = await FunMerit.spend_merit(user_id, bot_id, group_id, price)
+        if spent < price:
+            row = await FunMerit.get_merit(user_id, bot_id, group_id)
+            return tip(
+                f"功德不够：买 {count} 个鱼饵要 {price} 功德（你有 {_merit_of(row)}）。",
+                [[btn("敲木鱼", "木鱼"), btn("签到", "签到")]],
+            )
     else:
         # 先查余额再扣：spend_points 是「扣到 0 为止」，
         # 直接扣会出现「积分被扣光、鱼饵没到手」（见 ECOSYSTEM.md 的结算约定）
@@ -184,8 +193,8 @@ async def buy_bait(
                 [[btn("签到", "签到"), btn("我的积分", "我的积分")]],
             )
         spent = await FunPoint.spend_points(user_id, bot_id, group_id, price)
-        if spent < price:  # 并发兜底：钱不够就把扣掉的还回去
-            await FunPoint.add_points(user_id, bot_id, group_id, spent)
+        if spent < price:  # 并发兜底：钱不够就把扣掉的还回去（退款不算进账）
+            await FunPoint.refund_points(user_id, bot_id, group_id, spent)
             return tip(
                 f"积分不够：买 {count} 个鱼饵要 {price} 积分。",
                 [[btn("签到", "签到"), btn("我的积分", "我的积分")]],
@@ -204,7 +213,7 @@ async def buy_bait(
                 "",
                 f"> 每天免费送 **{daily_bait}** 个；积分和功德同价，"
                 f"一个 {_bait_price()}。",
-                "> 一竿期望卖价约 15~18 积分，买饵基本回本略赚（稀有鱼才是利润）。",
+                "> 一竿期望卖价约 15~18 积分，买饵大致回本，不是印钞机（稀有鱼才是利润）。",
                 f"> 抛竿冷却 {max(0, cfg_int('fish_cooldown'))} 秒。",
             ]
         ),
@@ -332,6 +341,23 @@ async def do_cast(
             [[btn("换钓点", "钓点"), btn("敲木鱼攒功德", "木鱼")]],
         ))
 
+    # DB 检查期间可能另一个请求已成功抛竿；在**扣饵之前**再次确认并立刻占位：
+    # 既避免并发双结算，也避免「饵先扣、再被冷却拦下」白扣鱼饵。
+    last_cast = _CAST_LAST.get(cooldown_key)
+    left = cooldown - (time.monotonic() - last_cast) if last_cast is not None else 0
+    if left > 0:
+        return ActionResult(
+            tip(
+                f"⏳ 抛竿冷却中，还要等 {int(left) + 1} 秒。",
+                [[btn("看钓点", "钓点"), btn("仓库", "仓库")], [btn("回首页", "首页")]],
+            )
+        )
+    _CAST_LAST[cooldown_key] = time.monotonic()
+    if len(_CAST_LAST) > 3000:
+        for stale_key, stamp in list(_CAST_LAST.items()):
+            if now - stamp > 120:
+                _CAST_LAST.pop(stale_key, None)
+
     # 鱼饵：先看有没有高级饵（自动优先用），没有再吃每天的普通饵配额
     used_plus_bait = False
     if cfg_bool("fish_plus_bait_auto"):
@@ -356,22 +382,6 @@ async def do_cast(
                 )
             )
 
-    # DB 检查期间可能另一个请求已成功抛竿；在同步点再次确认避免并发双结算。
-    last_cast = _CAST_LAST.get(cooldown_key)
-    left = cooldown - (time.monotonic() - last_cast) if last_cast is not None else 0
-    if left > 0:
-        return ActionResult(
-            tip(
-                f"⏳ 抛竿冷却中，还要等 {int(left) + 1} 秒。",
-                [[btn("看钓点", "钓点"), btn("仓库", "仓库")], [btn("回首页", "首页")]],
-            )
-        )
-    _CAST_LAST[cooldown_key] = time.monotonic()
-    if len(_CAST_LAST) > 3000:
-        for stale_key, stamp in list(_CAST_LAST.items()):
-            if now - stamp > 120:
-                _CAST_LAST.pop(stale_key, None)
-
     # 鱼竿：自动用背上档位最高的那根，每抛一竿扣 1 点耐久，扣光就断
     rod, rod_left = await _take_rod(user_id, bot_id, group_id)
     rod_broken = rod is not None and rod_left <= 0
@@ -382,12 +392,29 @@ async def do_cast(
     if miss_chance > 0 and random.random() < miss_chance:
         # 手动 `#用符` / `#用券` 是玩家主动指定的：就算空军，也已经"用掉了"，
         # 不然玩家会觉得按钮没生效。自动模式则不吃（运气差不该扣东西）。
+        miss_charm = False
+        miss_ticket = None
         if force_charm:
-            await FunItem.spend(user_id, bot_id, group_id, "charm_rare", 1)
+            _charm_left, miss_charm = await FunItem.spend(
+                user_id, bot_id, group_id, "charm_rare", 1
+            )
         if force_ticket:
-            await _consume_best_ticket(user_id, bot_id, group_id)
+            miss_ticket = await _consume_best_ticket(user_id, bot_id, group_id)
         stat = await FunFishStat.consume_cast(user_id, bot_id, group_id, today)
         merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
+        # 文案按实际消耗分支：手动用掉的券/符要如实说，不能再写"不消耗"
+        used_parts = []
+        if miss_ticket is not None:
+            used_parts.append(f"{miss_ticket.name}抛竿券")
+        if miss_charm:
+            used_parts.append("渔汛符")
+        if used_parts:
+            miss_note = (
+                f"> 手动指定的 **{'、'.join(used_parts)}** 这一竿已经用掉，空军不退；"
+                "自动模式的空军才不吃券符。"
+            )
+        else:
+            miss_note = "> 空军只吃鱼饵、只磨鱼竿，不消耗稀有券和渔汛符。"
         lines = [
             "## 🎣 空军",
             "",
@@ -398,7 +425,7 @@ async def do_cast(
             f"鱼饵 {_bait_label(used_plus_bait)}　鱼竿 {_rod_label(rod, rod_left, rod_broken)}",
             f"功德 **{num(_merit_of(merit_row))}**",
             "",
-            "> 空军只吃鱼饵、只磨鱼竿，不消耗稀有券和渔汛符。",
+            miss_note,
         ]
         return ActionResult(
             panel("\n".join(lines), [
@@ -443,6 +470,19 @@ async def do_cast(
     stat = await FunFishStat.consume_cast(user_id, bot_id, group_id, today)
 
     gain = cast_merit(fish.rarity, merit_multiplier(), cfg_int("fish_merit"))
+    # 钓鱼功德每日软上限：防脚本无限刷绕过木鱼的每日上限（重启清零可接受）
+    merit_cap = cfg_int("fish_merit_daily_cap")
+    capped = False
+    if merit_cap > 0:
+        cap_key = (user_id, bot_id, today)
+        got = _FISH_MERIT_TODAY.get(cap_key, 0)
+        if got + gain > merit_cap:
+            gain = max(0, merit_cap - got)
+            capped = True
+        _FISH_MERIT_TODAY[cap_key] = got + gain
+        if len(_FISH_MERIT_TODAY) > 5000:
+            for stale_key in [k for k in _FISH_MERIT_TODAY if k[2] != today]:
+                _FISH_MERIT_TODAY.pop(stale_key, None)
     merit_row = await FunMerit.add_merit(user_id, bot_id, group_id, gain, today, nickname=nickname)
 
     owned = len(await FunFishRecord.get_dex(user_id, bot_id, group_id))
@@ -463,6 +503,10 @@ async def do_cast(
         f"鱼饵 {_bait_label(used_plus_bait)}　鱼竿 {_rod_label(rod, rod_left, rod_broken)}",
         f"功德 **+{gain}**　当前 **{num(merit_row.merit)}**",
     ]
+    if capped:
+        lines.append(
+            f"🪷 今日钓鱼功德已到上限 **{merit_cap}**，超出部分不再发放（与木鱼上限分开计）。"
+        )
 
     if used_ticket is not None:
         lines.extend(["", f"🎫 用掉一张 **{used_ticket.name}抛竿券**（稀有率 ×{used_ticket.ticket_boost:g}）"])
@@ -500,14 +544,23 @@ async def do_cast(
         [btn("钥匙", "钥匙"), btn("回首页", "首页")],
     ])
 
-    # 钓到的那条鱼：裁掉透明边后按宽度贴（横图，不会把消息撑高）
-    picture = sprite_strip(fish.id, max_width=240)
-    if picture is not None:
-        buffer = io.BytesIO()
-        picture.save(buffer, format="PNG")
-        messages = with_image(buffer.getvalue(), messages)
+    # 钓到的那条鱼：裁掉透明边后按宽度贴（横图，不会把消息撑高）。
+    # PIL 裁剪 + PNG 编码是同步 CPU 活，丢线程里跑，别卡事件循环。
+    picture_data = await asyncio.to_thread(_strip_png, fish.id)
+    if picture_data is not None:
+        messages = with_image(picture_data, messages)
 
     return ActionResult(messages, succeeded=True)
+
+
+def _strip_png(fish_id: str) -> Optional[bytes]:
+    """同步裁剪 + PNG 编码（供 ``asyncio.to_thread`` 调用）。"""
+    picture = sprite_strip(fish_id, max_width=240)
+    if picture is None:
+        return None
+    buffer = io.BytesIO()
+    picture.save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 async def rod_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
@@ -587,9 +640,13 @@ async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Mess
 
     rows: List[Row] = []
     total_value = 0
-    for fish_id, count in sorted(
-        stock.items(), key=lambda item: -SELL_PRICE.get(FISH_BY_ID[item[0]].rarity, 1)
-    ):
+
+    def _value_key(item: Tuple[str, int]) -> int:
+        # 鱼种下线后旧库存还在：查不到图鉴信息的排最后，别让整页 KeyError
+        fish = FISH_BY_ID.get(item[0])
+        return -SELL_PRICE.get(fish.rarity, 1) if fish is not None else 0
+
+    for fish_id, count in sorted(stock.items(), key=_value_key):
         fish = FISH_BY_ID.get(fish_id)
         if fish is None:
             continue
@@ -643,25 +700,52 @@ async def sell_items(
         return tip("仓库是空的，先去抛几竿。", [[btn("抛竿", "抛竿")]])
 
     keyword = keyword.strip()
+    if not keyword:
+        # 空关键字不等于全卖：误发 `#出售` 不该一键清仓
+        return tip(
+            "要卖什么？`#出售 <名字> [数量]` 卖指定物品，`#出售 全部` 一键清仓。",
+            [[btn("仓库", "仓库"), btn("全部出售", "出售 全部")], [btn("抛竿", "抛竿")]],
+        )
     targets: List[str] = []
-    if keyword in ("全部", "all", ""):
+    if keyword in ("全部", "all"):
         targets = list(stock)
         amount = 10**9
     else:
-        for fish_id, count in stock.items():
-            fish = FISH_BY_ID.get(fish_id)
-            if fish and (keyword == fish.name or keyword == fish.id or keyword in fish.name):
-                targets.append(fish_id)
-        if not targets:
-            return tip(
-                f"仓库里没有「{keyword}」。发 `#仓库` 看看有什么。",
-                [[btn("仓库", "仓库"), btn("抛竿", "抛竿")]],
-            )
+        # 精确等于鱼名 / 鱼 id 优先，其次才按子串模糊匹配
+        exact = [
+            fish_id
+            for fish_id in stock
+            if (fish := FISH_BY_ID.get(fish_id)) is not None
+            and keyword in (fish.name, fish.id)
+        ]
+        if exact:
+            targets = exact
+        else:
+            fuzzy = [
+                fish_id
+                for fish_id in stock
+                if (fish := FISH_BY_ID.get(fish_id)) is not None
+                and keyword in fish.name
+            ]
+            if not fuzzy:
+                return tip(
+                    f"仓库里没有「{keyword}」。发 `#仓库` 看看有什么。",
+                    [[btn("仓库", "仓库"), btn("抛竿", "抛竿")]],
+                )
+            if len(fuzzy) > 1:
+                names = "、".join(FISH_BY_ID[fid].name for fid in fuzzy)
+                return tip(
+                    f"「{keyword}」对应不止一种鱼：**{names}**。把名字写全再卖，免得卖错。",
+                    [[btn("仓库", "仓库")]],
+                )
+            targets = fuzzy
 
     total_gain = 0
     total_sold = 0
     for fish_id in targets:
-        fish = FISH_BY_ID[fish_id]
+        fish = FISH_BY_ID.get(fish_id)
+        if fish is None:  # 已下线的鱼种：旧库存不参与出售
+            continue
         sold, ok = await FunFishRecord.sell(user_id, bot_id, group_id, fish_id, amount)
         if not ok:
             continue
@@ -682,7 +766,7 @@ async def sell_items(
             f"> 当前积分 **{num(total_points)}**",
             "",
             "> 卖价按稀有度：普通 10 / 稀有 30 / 史诗 90 / 传说 300 / 珍品 800 积分。",
-            "> 一竿期望约 15~18 积分，买饵（15/个）基本是回本略赚。",
+            f"> 一竿期望约 15~18 积分，买饵（{_bait_price()}/个）大致回本，不是印钞机。",
         ]),
         [[btn("仓库", "仓库"), btn("抛竿", "抛竿")], [btn("回首页", "首页")]],
     )
@@ -769,16 +853,16 @@ async def unlock_water(
         return tip(f"{water.name} 已经解锁了。", [[btn("切过去", f"切{water.key}"), btn("看钓点", "钓点")]])
 
     price = max(0, water.unlock_merit)
-    today = today_key()
     if currency == "merit":
-        row = await FunMerit.get_merit(user_id, bot_id, group_id)
-        have = _merit_of(row)
-        if have < price:
+        # 原子扣款：余额不足一分不扣；实扣不足直接拒绝发货
+        spent = await FunMerit.spend_merit(user_id, bot_id, group_id, price)
+        if spent < price:
+            row = await FunMerit.get_merit(user_id, bot_id, group_id)
+            have = _merit_of(row)
             return tip(
                 f"功德不够：{water.name} 要 {num(price)} 功德（你有 {num(have)}）。",
                 [[btn("敲木鱼", "木鱼"), btn("换积分付", f"解锁钓点 {water.name.split(' ')[-1]} 积分")]],
             )
-        await FunMerit.add_merit(user_id, bot_id, group_id, -price, today)
     else:
         point_row = await FunPoint.get_points(user_id, bot_id, group_id)
         have = point_row.score if point_row is not None else 0
@@ -788,11 +872,13 @@ async def unlock_water(
                 [[btn("我的积分", "我的积分"), btn("换功德付", f"解锁钓点 {water.name.split(' ')[-1]}")]],
             )
         spent = await FunPoint.spend_points(user_id, bot_id, group_id, price)
-        if spent < price:  # 并发兜底
-            await FunPoint.add_points(user_id, bot_id, group_id, spent)
+        if spent < price:  # 并发兜底（退款不算进账）
+            await FunPoint.refund_points(user_id, bot_id, group_id, spent)
             return tip(f"积分不够：{water.name} 要 {num(price)} 积分。", [[btn("我的积分", "我的积分")]])
 
     await FunItem.add(user_id, bot_id, group_id, water_item(water_key), 1)
+    # 文案说"已经切到"，就要真的切过去
+    await FunFishStat.set_water(user_id, bot_id, group_id, water_key)
     unit = "功德" if currency == "merit" else "积分"
     logger.info(f"[FunUID] {user_id} 解锁钓点 {water.name}（{price} {unit}）")
     return panel(

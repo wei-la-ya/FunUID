@@ -1,5 +1,7 @@
 """FunUID 电子木鱼命令。"""
 
+import asyncio
+
 from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event, Message
@@ -22,6 +24,22 @@ sv_woodfish_rank: SV = SV("FunUID 功德榜", pm=6, priority=5)
 
 # 最后一次敲击时间（按 用户+动作 分开计时，避免互相封杀）
 _LAST: dict[str, float] = {}
+
+# 上香 per-user 锁：冷却在烧完之后才 mark，并发两炷香会同时绕过冷却检查。
+# 锁内走「查冷却 → 烧香 → mark」完整流程；用完不清理，但要有界。
+_INCENSE_LOCKS: dict[tuple[str, str], asyncio.Lock] = {}
+
+
+def _incense_lock(user_id: str, bot_id: str) -> asyncio.Lock:
+    key = (user_id, bot_id)
+    lock = _INCENSE_LOCKS.get(key)
+    if lock is None:
+        if len(_INCENSE_LOCKS) > 1000:
+            for stale_key, stale_lock in list(_INCENSE_LOCKS.items()):
+                if not stale_lock.locked():
+                    _INCENSE_LOCKS.pop(stale_key, None)
+        lock = _INCENSE_LOCKS[key] = asyncio.Lock()
+    return lock
 
 
 def _left_seconds(user_key: str, seconds: float) -> float:
@@ -161,26 +179,26 @@ async def woodfish_incense(bot: Bot, ev: Event) -> None:
         return
 
     user_id = str(ev.user_id)
+    bot_id = str(ev.bot_id)
     cooldown = cfg_int("woodfish_incense_cooldown")
-    left = _left_seconds(f"{user_id}:incense", cooldown)
-    if left > 0:
-        await bot.send(
-            tip(
+    # 锁内走完整流程：查冷却和烧香之间不能被另一炷香插进来
+    async with _incense_lock(user_id, bot_id):
+        left = _left_seconds(f"{user_id}:incense", cooldown)
+        if left > 0:
+            messages = tip(
                 f"⏳ 香炉还热着，{int(left) + 1} 秒后再上一炷。",
                 [[btn("敲一下", "敲"), btn("商店", "商店"), btn("回首页", "首页")]],
             )
-        )
-        return
-
-    messages, burned = await incense(
-        user_id,
-        str(ev.bot_id),
-        gid(ev),
-        sender_name(ev),
-        str(ev.text or "").strip(),
-    )
-    if burned:
-        _mark(f"{user_id}:incense")
+        else:
+            messages, burned = await incense(
+                user_id,
+                bot_id,
+                gid(ev),
+                sender_name(ev),
+                str(ev.text or "").strip(),
+            )
+            if burned:
+                _mark(f"{user_id}:incense")
     await bot.send(messages)
 
 

@@ -72,8 +72,8 @@ class ShopItem:
 
 def _merit_ratio() -> float:
     """功德价 / 积分价（默认 1.0 = 同价；``key_price_merit`` 调大就整体变贵）。"""
-    point_anchor = max(1, cfg_int("key_price_point") or 200)
-    merit_anchor = max(1, cfg_int("key_price_merit") or point_anchor)
+    point_anchor = max(1, cfg_int("key_price_point"))
+    merit_anchor = max(1, cfg_int("key_price_merit"))
     return merit_anchor / point_anchor
 
 
@@ -87,11 +87,11 @@ def price_point_of(item: ShopItem) -> int:
     if item.price_kind == "key":
         return max(1, tier_of(item.price_tier).price)
     if item.price_kind == "ticket":
-        markup = cfg_float("shop_ticket_markup") or 2.5
+        markup = cfg_float("shop_ticket_markup")
         return max(1, int(round(tier_of(item.price_tier).price * markup)))
     if item.price_kind == "bait":
-        # 配置项优先；没配（或配成 0）时回落到 data 里的统一价，别让旧配置把价格卡死
-        return max(1, cfg_int("fish_bait_price") or BAIT_TIERS[0].price)
+        # 默认值在 config_default 里；管理员配 0 也生效（只保底 1，不白送）
+        return max(1, cfg_int("fish_bait_price"))
     return item.base_point
 
 
@@ -376,7 +376,7 @@ async def _grant(
     if item.kind == "bait":
         stat = await FunFishStat.add_bait(
             user_id, bot_id, group_id, count, today_key(),
-            max(0, cfg_int("fish_bait_daily") or 5),
+            max(0, cfg_int("fish_bait_daily")),
         )
         return f"鱼饵 +{count}（现有 {stat.bait}）"
     if item.kind == "piece":
@@ -407,7 +407,7 @@ async def buy_item(
     count: int = 1,
     currency: str = "point",
 ) -> List[Message]:
-    """买一件商品：校验持有上限 → 校验余额 → 扣款 → 发货。"""
+    """买一件商品：预检限购/上限 → 原子扣款 → 复核限购/上限（超限退款）→ 发货。"""
     if not cfg_bool("shop_enable"):
         return tip("商店未开启。", [[btn("回首页", "首页")]])
 
@@ -459,15 +459,16 @@ async def buy_item(
     price = unit * count
 
     if currency == "merit":
-        row = await FunMerit.get_merit(user_id, bot_id, group_id)
-        have = row.merit if row is not None else 0
-        if have < price:
+        # 原子扣款：查余额和扣钱分两步时，并发购买都能过余额检查（双花）
+        spent = await FunMerit.spend_merit(user_id, bot_id, group_id, price)
+        if spent < price:
+            row = await FunMerit.get_merit(user_id, bot_id, group_id)
+            have = row.merit if row is not None else 0
             return tip(
                 f"功德不够：{count} × {item.name} 要 {num(price)} 功德"
                 f"（{num(unit)}/个，你有 {num(have)}）。",
                 [[btn("敲木鱼", "木鱼"), btn("商店", "商店")]],
             )
-        await FunMerit.add_merit(user_id, bot_id, group_id, -price, today_key())
     else:
         have = await FunPoint.total_of(user_id, bot_id)
         if have < price:
@@ -477,11 +478,34 @@ async def buy_item(
                 [[btn("我的积分", "我的积分"), btn("商店", "商店")]],
             )
         spent = await FunPoint.spend_points(user_id, bot_id, group_id, price)
-        if spent < price:  # 并发兜底：钱不够就把扣掉的还回去
-            await FunPoint.add_points(user_id, bot_id, group_id, spent)
+        if spent < price:  # 并发兜底：钱不够就把扣掉的还回去（不算进账）
+            await FunPoint.refund_points(user_id, bot_id, group_id, spent)
             return tip(
                 f"积分不够：{count} × {item.name} 要 {num(price)} 积分。",
                 [[btn("我的积分", "我的积分"), btn("商店", "商店")]],
+            )
+
+    # 扣款成功后复核限购/持有上限：先查后买在并发下可绕过，超限就原路退款
+    if item.need_owned or item.hold_cap > 0:
+        have_now = await _owned(user_id, bot_id, group_id, item)
+        over_owned = bool(item.need_owned) and have_now > 0
+        over_cap = (
+            item.hold_cap > 0 and have_now >= 0 and have_now + count > item.hold_cap
+        )
+        if over_owned or over_cap:
+            if currency == "merit":
+                await FunMerit.refund_merit(user_id, bot_id, group_id, price)
+            else:
+                await FunPoint.refund_points(user_id, bot_id, group_id, price)
+            if over_owned:
+                return tip(
+                    f"你已经买过{item.name}了，不用再买。（{num(price)} {unit_name}已退回）",
+                    [[btn("商店", "商店"), btn("回首页", "首页")]],
+                )
+            return tip(
+                f"{item.name} 最多带 {item.hold_cap} 个（你现在 {have_now} 个）。"
+                f"先合钥匙或者开箱用掉再来。（{num(price)} {unit_name}已退回）",
+                [[btn("合成钥匙", "合成钥匙"), btn("商店", "商店")]],
             )
 
     detail = await _grant(user_id, bot_id, group_id, item, count)

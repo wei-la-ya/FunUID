@@ -100,20 +100,50 @@ def draw_rich(
 def wrap_rich(
     draw: ImageDraw.ImageDraw, text: str, font, size: int, max_width: int
 ) -> List[str]:
-    """按像素宽度折行（emoji 计宽），返回每行文本。"""
+    """按像素宽度折行（emoji 计宽），返回每行文本。
+
+    增量计宽：只重算「最后一个 run」的宽度，前面 run 的宽度累加缓存，
+    避免每加一个字符就对整行候选重跑 ``rich_width``（O(n²)）。
+    折行判定与整段重算完全一致（同样是各 run 宽度求和后取整比较）。
+    """
     lines: List[str] = []
     current = ""
+    committed = 0.0  # 当前行里除最后一个 run 外的宽度和
+    tail = ""        # 当前行最后一个 run（同类字符合并）
+    tail_flag = False
+    tail_w = 0.0
+
     for char in str(text).replace("\r", " "):
         if char == "\n":
             lines.append(current)
-            current = ""
+            current, tail, tail_flag, tail_w, committed = "", "", False, 0.0, 0.0
             continue
-        candidate = current + char
-        if current and rich_width(draw, candidate, font, size) > max_width:
-            lines.append(current)
-            current = char
+        flag = is_emoji(char)
+        use = emoji_font(size) if flag else None
+        if current and flag == tail_flag:
+            # 并入最后一个 run：只重算这一个 run 的宽度
+            merged = tail + char
+            merged_w = draw.textlength(merged, font=use or font)
+            if int(committed + merged_w) > max_width:
+                lines.append(current)
+                char_w = draw.textlength(char, font=use or font)
+                current, tail, tail_flag, tail_w, committed = char, char, flag, char_w, 0.0
+            else:
+                current, tail, tail_w = current + char, merged, merged_w
+        elif current:
+            # 开一个新 run：整行宽度 = 已缓存宽度和 + 新字符宽度
+            char_w = draw.textlength(char, font=use or font)
+            if int(committed + tail_w + char_w) > max_width:
+                lines.append(current)
+                current, tail, tail_flag, tail_w, committed = char, char, flag, char_w, 0.0
+            else:
+                current = current + char
+                committed += tail_w
+                tail, tail_flag, tail_w = char, flag, char_w
         else:
-            current = candidate
+            char_w = draw.textlength(char, font=use or font)
+            current, tail, tail_flag, tail_w, committed = char, char, flag, char_w, 0.0
+
     if current or not lines:
         lines.append(current)
     return [line for line in lines if line] or [""]

@@ -80,13 +80,21 @@ def _draw_row(
         )
 
     x = left + ICON_PAD * 2 + ICON
+    cell_font = core_font(17)
     for text, cell_w, mode in zip(cells, widths, align):
         anchor = "lm" if mode == "left" else "rm"
         px = x if mode == "left" else x + cell_w - 8
+        shown = _plain(str(text))
+        # 按列宽截断补省略号：长商品名/极长数值不能溢出压到下一列
+        limit = cell_w - 12
+        if limit > 0 and draw.textlength(shown, font=cell_font) > limit:
+            while shown and draw.textlength(shown + "…", font=cell_font) > limit:
+                shown = shown[:-1]
+            shown = f"{shown}…" if shown else "…"
         draw.text(
             (px, top + ROW_H // 2),
-            _plain(str(text)),
-            font=core_font(17),
+            shown,
+            font=cell_font,
             fill=INK if mode == "left" else MUTED,
             anchor=anchor,
         )

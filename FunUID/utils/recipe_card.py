@@ -18,6 +18,7 @@ from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
 from .rank_card import ACCENT_BAR, BG_BOTTOM, BG_TOP, CARD_BG, CARD_EDGE, INK, MUTED
+from .textutil import strip_emoji
 
 W = 900
 PAD = 28
@@ -55,12 +56,11 @@ _EMOJI_HINT = "🍽️"
 
 
 def _strip_emoji(text: str) -> str:
-    """core_font 没有彩色 emoji 字形，标题里的表情会变豆腐块。"""
-    return "".join(
-        ch
-        for ch in str(text)
-        if ord(ch) <= 0xFFFF and ch not in ("\ufe0f", "\u200d", "\u20e3")
-    )
+    """core_font 没有彩色 emoji 字形，表情会变豆腐块。
+
+    统一走 ``textutil.strip_emoji``：BMP 段的 ☀⭐❤ 也清掉，★☆✓ 白名单保留。
+    """
+    return strip_emoji(text)
 
 
 def _render(
@@ -71,6 +71,7 @@ def _render(
     tips: Sequence[str],
 ) -> Image.Image:
     title = _strip_emoji(title).strip() or "菜谱"
+    meta = _strip_emoji(meta)
     title_font = core_font(34)
     meta_font = core_font(18)
     head_font = core_font(22)
@@ -94,7 +95,7 @@ def _render(
 
     tip_lines: List[str] = []
     for tip in tips:
-        tip_lines.extend(_wrap(scratch, f"· {tip}", meta_font, inner_w))
+        tip_lines.extend(_wrap(scratch, f"· {_strip_emoji(tip)}", meta_font, inner_w))
 
     ing_lines: List[str] = []
     if ingredients:

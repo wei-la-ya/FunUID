@@ -175,47 +175,62 @@ async def _pick_pig(user_id: str, bot_id: str) -> Optional[Pig]:
     return random.choices(pool, weights=weights, k=1)[0]
 
 
+async def _shown_result(
+    user_id: str, bot_id: str, row: FunPigDaily
+) -> Optional[TodayResult]:
+    """按已有当日记录拼「今天已抽过」的展示（不发任何奖励）。"""
+    pig = pig_of(row.pig_id)
+    if pig is None:
+        return None
+    collection = await FunPigCollection.get_one(user_id, bot_id, row.pig_id)
+    copies = collection.copies if collection else row.copies_after
+    bonus = collection.growth_bonus if collection else 0
+    level = ex_level(copies, bonus)
+    look = appearance(pig, level)
+    return TodayResult(
+        pig=pig,
+        copies=copies,
+        ex_level=level,
+        created=False,
+        growth_text="",
+        description=look.description,
+        analysis=look.analysis,
+        image=look.image,
+    )
+
+
 async def today_pig(user_id: str, bot_id: str, group_id: str) -> Optional[TodayResult]:
-    """取得今日小猪；没有记录就抽一只并更新图鉴。"""
+    """取得今日小猪；没有记录就抽一只并更新图鉴。
+
+    顺序必须是「原子占位 → 加收藏/发积分 → 回填」：先发奖励再去重的话，
+    并发两条「今日小猪」会双发收藏与积分。
+    """
     if not cfg_bool("pig_enable"):
         return None
 
     date = today_key()
     row = await FunPigDaily.get_daily(user_id, bot_id, date)
-
     if row is not None:
-        pig = pig_of(row.pig_id)
-        if pig is None:
-            return None
-        collection = await FunPigCollection.get_one(user_id, bot_id, row.pig_id)
-        copies = collection.copies if collection else row.copies_after
-        bonus = collection.growth_bonus if collection else 0
-        level = ex_level(copies, bonus)
-        look = appearance(pig, level)
-        return TodayResult(
-            pig=pig,
-            copies=copies,
-            ex_level=level,
-            created=False,
-            growth_text="",
-            description=look.description,
-            analysis=look.analysis,
-            image=look.image,
-        )
+        return await _shown_result(user_id, bot_id, row)
 
     pig = await _pick_pig(user_id, bot_id)
     if pig is None:
         return None
 
+    row, created = await FunPigDaily.create_daily(
+        user_id, bot_id, date, pig["id"], group_id=group_id
+    )
+    if not created:
+        # 并发下另一路已经占住今天：直接展示它的结果，不再发奖励
+        return await _shown_result(user_id, bot_id, row)
+
     collection = await FunPigCollection.add_copy(user_id, bot_id, pig["id"], date)
     level = ex_level(collection.copies, collection.growth_bonus)
     is_new = collection.copies <= 1
-    await FunPigDaily.create_daily(
+    await FunPigDaily.update_daily(
         user_id,
         bot_id,
         date,
-        pig["id"],
-        group_id=group_id,
         is_new=is_new,
         copies_after=collection.copies,
         growth=level,
@@ -411,9 +426,11 @@ def _recover_seconds() -> int:
 
 
 async def charges_left(user_id: str, bot_id: str) -> Tuple[int, int]:
-    """返回 ``(剩余次数, 距离下次恢复的秒数)``。
+    """返回 ``(剩余次数, 距离下次恢复的秒数)``，**纯展示、不写库**。
 
     读取时按经过时间补算，不需要定时任务：重启、跨天都不会丢进度。
+    真正的恢复落库与扣减由 ``FunPigCharge.consume_charge`` 在同一写事务完成，
+    这里再写绝对值会把并发扣减覆盖回去。
     """
     now = int(time.time())
     row = await FunPigCharge.get_charge(user_id, bot_id)
@@ -421,7 +438,6 @@ async def charges_left(user_id: str, bot_id: str) -> Tuple[int, int]:
     recover = _recover_seconds()
 
     if row is None:
-        await FunPigCharge.save_charge(user_id, bot_id, cap, now)
         return cap, 0
 
     charges = row.charges
@@ -431,17 +447,9 @@ async def charges_left(user_id: str, bot_id: str) -> Tuple[int, int]:
     if gained > 0:
         charges = min(cap, charges + int(gained))
         updated = now if charges >= cap else updated + int(gained) * recover
-        await FunPigCharge.save_charge(user_id, bot_id, charges, updated)
 
     wait = 0 if charges >= cap else max(0, recover - (now - updated))
     return charges, wait
-
-
-async def _consume_charge(user_id: str, bot_id: str) -> None:
-    charges, wait = await charges_left(user_id, bot_id)
-    now = int(time.time())
-    updated = now if charges >= _max_charges() else now - (_recover_seconds() - wait)
-    await FunPigCharge.save_charge(user_id, bot_id, max(0, charges - 1), updated)
 
 
 # ---------------- 烤 ----------------
@@ -474,8 +482,18 @@ async def roast_self(user_id: str, bot_id: str, group_id: str) -> PigDelivery:
     if pig is None:
         return PigDelivery(None, tip("这只猪暂时不在图鉴里，换一只再来。", [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]]))
 
-    history = await FunPigRoast.list_user_date(user_id, bot_id, date)
-    if any(item.kind == "self" for item in history):
+    # 原子占住「今天烤自己一次」：成功时同事务记流水 + 收藏成长 +1，
+    # 避免「查历史 → 加成长 → 记流水」三步之间被并发重复加餐
+    ok, collection = await FunPigRoast.claim_self_roast(
+        user_id,
+        bot_id,
+        group_id,
+        row.pig_id,
+        pig["name"],
+        date,
+        int(time.time()),
+    )
+    if not ok:
         return PigDelivery(
             None,
             panel(
@@ -484,19 +502,7 @@ async def roast_self(user_id: str, bot_id: str, group_id: str) -> PigDelivery:
             ),
         )
 
-    collection = await FunPigCollection.add_growth(user_id, bot_id, pig["id"])
     level = ex_level(collection.copies, collection.growth_bonus) if collection else 0
-    await FunPigRoast.add_roast(
-        user_id,
-        bot_id,
-        group_id,
-        user_id,
-        pig["name"],
-        date,
-        "success",
-        "self",
-        int(time.time()),
-    )
 
     look = appearance(pig, level)
     headline = random.choice(ROAST_SELF_TEXTS).format(pig=pig["name"], level=level)
@@ -552,14 +558,18 @@ async def roast_other(
                 None, tip("今天的加急生火已经用掉了，明天再来。", [[btn("今日小猪", "今日小猪"), btn("回首页", "首页")]])
             )
     else:
-        left, wait = await charges_left(user_id, bot_id)
-        if left <= 0:
+        # 原子「补算恢复 + 扣一次配额」：读→算→写绝对值的两步做法并发会互相覆盖
+        now = int(time.time())
+        charge_row, ok = await FunPigCharge.consume_charge(
+            user_id, bot_id, now, _max_charges(), _recover_seconds()
+        )
+        if not ok:
+            wait = max(0, _recover_seconds() - (now - charge_row.updated_at))
             hours = max(1, wait // 3600)
             return PigDelivery(
                 None,
                 tip(f"烤群友次数用完了，约 {hours} 小时后恢复 1 次。", [[btn("今日小猪", "今日小猪"), btn("回首页", "首页")]]),
             )
-        await _consume_charge(user_id, bot_id)
 
     outcome = "success" if urgent else _roll_outcome()
     await FunPigRoast.add_roast(
@@ -631,19 +641,29 @@ async def yesterday_pig(user_id: str, bot_id: str, group_id: str) -> PigDelivery
         pig = await _pick_pig(user_id, bot_id)
         if pig is None:
             return PigDelivery(None, tip("图鉴为空，补签不了。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
-        collection = await FunPigCollection.add_copy(user_id, bot_id, pig["id"], date)
-        row = await FunPigDaily.create_daily(
+        # 先原子占位再发收藏：并发补签只有一路拿到 created=True
+        row, created = await FunPigDaily.create_daily(
             user_id,
             bot_id,
             date,
             pig["id"],
             group_id=group_id,
-            is_new=collection.copies <= 1,
-            copies_after=collection.copies,
-            growth=ex_level(collection.copies, collection.growth_bonus),
             makeup=True,
         )
-        makeup = True
+        if created:
+            collection = await FunPigCollection.add_copy(
+                user_id, bot_id, row.pig_id, date
+            )
+            await FunPigDaily.update_daily(
+                user_id,
+                bot_id,
+                date,
+                is_new=collection.copies <= 1,
+                copies_after=collection.copies,
+                growth=ex_level(collection.copies, collection.growth_bonus),
+            )
+            makeup = True
+        # created=False：并发补签已占位，只回顾、不重复发收藏
 
     pig = pig_of(row.pig_id)
     if pig is None:
@@ -737,8 +757,8 @@ async def group_rank(
     lines = [
         f"## 🏆 {group_label}小猪排行" if group_label else "## 🏆 本群小猪排行",
         "",
-        f"- 今日已抽猪：**{len(daily_rows)}** 人",
-        f"- 今日开火：**{len(roasts)}** 次",
+        f"- 本群今日已抽猪：**{len(daily_rows)}** 人",
+        f"- 本群今日开火：**{len(roasts)}** 次",
         "",
     ]
 

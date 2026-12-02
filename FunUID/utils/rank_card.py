@@ -7,12 +7,13 @@
 - 横幅：``#20303a → #2c4a4a → #3d5a4c`` 深青，标题 ``#fdfaf3``、小标 ``#c9b98f``
 - 正文 ``#221f1a``，次要 ``#8a7f6d``，分隔虚线 ``#e6dcc8``
 
-头像走 core 的 ``get_qq_avatar``（自带 HTTP 缓存），取不到就用首字圆片兜底。
+头像走 core 的 ``sget`` 磁盘缓存（TTL 2 天），解码/缩放在工作线程里做，
+取不到就用首字圆片兜底。
 """
 
 import asyncio
-import base64
 from dataclasses import dataclass
+from io import BytesIO
 from typing import List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageDraw
@@ -21,7 +22,7 @@ from gsuid_core.models import Message
 from gsuid_core.logger import logger
 from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
-from gsuid_core.utils.image.image_tools import get_qq_avatar
+from gsuid_core.utils.image.utils import sget
 
 from ..utils.profiles import profile_map
 from ..utils.textutil import strip_emoji
@@ -65,9 +66,8 @@ BADGE_COLORS = ((245, 197, 66), (209, 214, 224), (224, 161, 101))
 # 榜单只展示前 N 位
 RANK_LIMIT = 50
 
-# 头像缓存：同一批榜单里一个人只拉一次
-_AVATARS: dict[str, Optional[Image.Image]] = {}
-_AVATAR_CACHE_MAX = 512
+# 头像不做进程内缓存：core 的 sget 自带磁盘缓存（TTL 2 天），库里只存 URL。
+# 拉到的头像立即缩到实际显示尺寸，避免内存里攒几百张 640px 大图。
 
 _EMOJI_RANGES = (
     (0x1F000, 0x1FAFF),
@@ -135,7 +135,7 @@ def my_rank_line(
 async def _prepare(
     rows: Sequence[RankRow], bot_id: str
 ) -> Tuple[List[RankRow], dict[str, Optional[Image.Image]]]:
-    """用预缓存的 URL / 昵称补齐，再按 URL 拉头像（并发 + 进程内缓存）。
+    """用预缓存的 URL / 昵称补齐，再按 URL 拉头像（并发，取到即缩小）。
 
     - 名字优先用 ``FunUserProfile`` 里最新的昵称（业务表里的是当时的快照，可能已改名）
     - 头像只按库里的 URL 拉；没有 URL 就画首字圆片，不再靠 QQ 号瞎猜
@@ -157,35 +157,51 @@ async def _prepare(
     return fixed, avatars
 
 
+async def fetch_avatar_small(url: str, size: int) -> Optional[Image.Image]:
+    """按 URL 取头像并缩到 ``size``：core 磁盘缓存取字节，**解码/缩放在工作线程**。
+
+    不用 ``get_qq_avatar``：它在事件循环里解码 640px RGBA（一张榜 50 个头像
+    就是几百毫秒的全局卡顿）。这里走同一个 ``sget`` 缓存，只把 CPU 部分挪进线程。
+    失败（网络/坏图）直接抛，由调用方的 gather(return_exceptions=True) 兜底。
+    """
+    resp = await sget(url, use_cache=True)
+
+    def _decode() -> Image.Image:
+        image = Image.open(BytesIO(resp.content)).convert("RGBA")
+        try:
+            # thumbnail 原地缩小并释放全尺寸像素；失败时关掉原图再抛
+            image.thumbnail((size, size), Image.LANCZOS)
+        except BaseException:
+            image.close()
+            raise
+        return image
+
+    return await asyncio.to_thread(_decode)
+
+
 async def _fetch_avatars(urls: dict[str, str]) -> dict[str, Optional[Image.Image]]:
-    """按 URL 并发拉头像；同一 URL 只下一次。"""
+    """按 URL 并发拉头像；同一 URL 本批只下一次，取到立即缩到榜单尺寸。
+
+    不做进程内缓存（core 的 sget 自带磁盘缓存）：缓存几百张 640px RGBA
+    会吃掉几百 MB 内存。这里缩到 ``AVATAR``（单榜/双榜都用它），原图随即释放。
+    """
     semaphore = asyncio.Semaphore(8)
 
-    async def one(user_id: str, url: str) -> Tuple[str, Optional[Image.Image]]:
+    async def one(url: str) -> Tuple[str, Optional[Image.Image]]:
         async with semaphore:
-            if url in _AVATARS:
-                return user_id, _AVATARS[url]
-            image = await get_qq_avatar(avatar_url=url)
-            if len(_AVATARS) >= _AVATAR_CACHE_MAX:
-                # 简单的 FIFO 淘汰，够用且不引依赖
-                _AVATARS.pop(next(iter(_AVATARS)))
-            _AVATARS[url] = image
-            return user_id, image
+            return url, await fetch_avatar_small(url, AVATAR)
 
-    pairs = await asyncio.gather(
-        *(one(uid, url) for uid, url in urls.items()), return_exceptions=True
-    )
+    unique = sorted(set(urls.values()))
+    pairs = await asyncio.gather(*(one(url) for url in unique), return_exceptions=True)
 
-    result: dict[str, Optional[Image.Image]] = {uid: None for uid in urls}
+    fetched: dict[str, Optional[Image.Image]] = {}
     for item in pairs:
         if isinstance(item, BaseException):
             continue
-        user_id, image = item
-        result[user_id] = image
+        url, image = item
+        fetched[url] = image
 
-    if len(_AVATARS) > 800:
-        _AVATARS.clear()
-    return result
+    return {uid: fetched.get(url) for uid, url in urls.items()}
 
 
 def _circle_avatar(avatar: Optional[Image.Image], size: int, fallback: str) -> Image.Image:
@@ -321,6 +337,17 @@ def _badge(draw: ImageDraw.ImageDraw, center: Tuple[int, int], index: int) -> No
     )
 
 
+def _clip_name(draw: ImageDraw.ImageDraw, name: str, font, max_w: int) -> str:
+    """无条件按可用宽度截断名字并补省略号，避免数值极长时全名压到数值上。"""
+    if max_w <= 0:
+        return ""
+    if draw.textlength(name, font=font) <= max_w:
+        return name
+    while name and draw.textlength(name + "…", font=font) > max_w:
+        name = name[:-1]
+    return f"{name}…" if name else "…"
+
+
 def _render_rank_card(
     title: str,
     subtitle: str,
@@ -387,11 +414,7 @@ def _render_rank_card(
         name_x = x + 52 + AVATAR + 12
         max_w = x + col_w - 16 - value_w - 14 - name_x
         name = _plain(row.name) or row.user_id
-        if max_w > 20:
-            while name and draw.textlength(name + "…", font=name_font) > max_w:
-                name = name[:-1]
-            if name != _plain(row.name) and name:
-                name = name + "…"
+        name = _clip_name(draw, name, name_font, max_w)
         draw.text((name_x, mid), name, font=name_font, fill=INK, anchor="lm")
 
     return canvas.convert("RGB")
@@ -480,9 +503,7 @@ def _render_dual_rank(
             name_x = px + 50 + AVATAR + 10
             max_w = px + panel_w - 14 - value_w - 10 - name_x
             name = _plain(row.name) or row.user_id
-            if max_w > 20:
-                while name and draw.textlength(name + "…", font=name_font) > max_w:
-                    name = name[:-1]
+            name = _clip_name(draw, name, name_font, max_w)
             draw.text((name_x, mid), name, font=name_font, fill=INK, anchor="lm")
 
     return canvas.convert("RGB")

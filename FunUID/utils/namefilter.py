@@ -6,6 +6,8 @@
 配置，方便单独给昵称加词。
 """
 
+import re
+import unicodedata
 from typing import List
 
 MASK = "***"
@@ -28,6 +30,17 @@ DEFAULT_NAME_BAN_WORDS: List[str] = [
 
 _CACHE: List[str] = []
 _CACHE_KEY: tuple = ()
+
+# 空白 + 零宽/不可见字符：插「傻 逼」「傻​逼」这类绕过手段统一剔掉
+_INVISIBLE_RE = re.compile(
+    r"[\s\u200b\u200c\u200d\u2060\u2061\u2062\u2063\u2064\ufeff\u00ad\u180e]+"
+)
+
+
+def _normalize(text: str) -> str:
+    """NFKC 归一化（全角→半角）+ 小写 + 剔除空白与零宽字符。"""
+    folded = unicodedata.normalize("NFKC", str(text or "")).lower()
+    return _INVISIBLE_RE.sub("", folded)
 
 
 def _words() -> List[str]:
@@ -53,18 +66,22 @@ def _words() -> List[str]:
         words.extend(BUILTIN_BAN_WORDS)
     words.extend(cfg_list("superpower_banwords"))
     words.extend(cfg_list("name_banwords"))
-    _CACHE = [str(word).strip() for word in words if str(word).strip()]
+    # 词表与昵称走同一套归一化，插空格/零宽符/全角都绕不过
+    normalized = [_normalize(word) for word in words]
+    _CACHE = [word for word in normalized if word]
     _CACHE_KEY = key
     return _CACHE
 
 
 def is_dirty(name: str) -> bool:
-    """昵称是否命中违禁词。"""
+    """昵称是否命中违禁词（归一化后做子串匹配）。"""
     text = str(name or "")
     if not text:
         return False
-    lowered = text.lower()
-    return any(word.lower() in lowered for word in _words())
+    lowered = _normalize(text)
+    if not lowered:
+        return False
+    return any(word in lowered for word in _words())
 
 
 def mask_name(name: str) -> str:

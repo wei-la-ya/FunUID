@@ -14,6 +14,7 @@ from typing import Dict, List, Tuple
 
 import aiohttp
 
+from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
 from ..utils.msg import tip, btn, panel, text_msg
@@ -28,10 +29,19 @@ async def _fetch() -> Dict:
     if hit and time.time() - hit[0] < CACHE_TTL:
         return hit[1]
 
-    timeout = aiohttp.ClientTimeout(total=15)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.get(API, headers={"User-Agent": "FunUID/1.0"}) as resp:
-            data = await resp.json(content_type=None)
+    try:
+        timeout = aiohttp.ClientTimeout(total=15)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(API, headers={"User-Agent": "FunUID/1.0"}) as resp:
+                if resp.status != 200:
+                    raise ValueError(f"接口返回 HTTP {resp.status}")
+                data = await resp.json(content_type=None)
+        if not isinstance(data, dict):
+            raise ValueError("接口返回的不是 JSON 对象")
+    except Exception as exc:  # noqa: BLE001 - 第三方接口挂掉不能崩命令
+        logger.warning(f"[FunUID] 每日密码拉取失败: {exc}")
+        # 有旧缓存就回落过期缓存，否则返回空（调用方出友好提示）
+        return hit[1] if hit else {}
 
     _CACHE["data"] = (time.time(), data)
     return data

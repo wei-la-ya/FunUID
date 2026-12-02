@@ -105,6 +105,8 @@ class Round:
     deadline_ms: int
     bot: Optional[Bot] = None
     revealed: bool = False
+    # 方格消息正在发送（可能已送达但 send 未返回）：此间的点击等锚点落定再判
+    sending: bool = False
     done: bool = False
     # 一次性 nonce：拼进按钮 data，防止手打 `sk|sid|守岸人` 冒充点击
     nonce: str = ""
@@ -141,12 +143,12 @@ def _penalty() -> int:
 
 
 def _delay_max() -> int:
-    return max(1, min(10, cfg_int("shore_delay_max") or 7))
+    return max(1, min(10, cfg_int("shore_delay_max")))
 
 
 def _window() -> Tuple[int, int]:
-    low = max(500, cfg_int("shore_min_ms") or 1500)
-    high = max(low, cfg_int("shore_high_ms") or 2000)
+    low = max(500, cfg_int("shore_min_ms"))
+    high = max(low, cfg_int("shore_high_ms"))
     return low, high
 
 
@@ -256,6 +258,10 @@ async def _reveal(bot: Bot, sid: str) -> None:
     **计时锚点**：``appear_at`` 取「方格消息真正发出去之后」的时刻。
     平台不提供点击时间戳，只能用本进程单调时钟；若在 send 之前取锚点，
     发消息本身的耗时（上传按钮 + Markdown）会被算进玩家成绩，属于冤枉人。
+
+    send 期间置 ``sending`` 宽限态：消息可能已送达但 send 还没返回，
+    此间的极速点击由 ``click()`` 等锚点落定再判，不误判抢跑；
+    若这局在 send 期间被结算/顶掉，拿到消息 id 后立刻补撤回。
     """
     round_ = ROUNDS.get(sid)
     if round_ is None:
@@ -266,19 +272,28 @@ async def _reveal(bot: Bot, sid: str) -> None:
     if round_ is None or round_.done:
         return
 
-    ids = await bot.send(
-        panel("## 🔍 快速找出守岸人！", _grid_rows(round_)),
-        wait_recall=True,
-    )
+    target = round_
+    target.sending = True
+    try:
+        ids = await bot.send(
+            panel("## 🔍 快速找出守岸人！", _grid_rows(target)),
+            wait_recall=True,
+        )
+    finally:
+        target.sending = False
+
+    # 无论这局还在不在，消息 id 都要记下，保证任何路径都能撤回方格
+    if ids:
+        target.message_ids.extend(ids)
 
     round_ = ROUNDS.get(sid)
     if round_ is None or round_.done:
+        # send 期间局已结束（结算时方格 id 还没拿到）：这里补撤回
+        await _recall(bot, target.message_ids)
         return
 
     round_.revealed = True
     round_.appear_at = time.monotonic()
-    if ids:
-        round_.message_ids.extend(ids)
     round_.reveal_event.set()
 
 
@@ -512,7 +527,8 @@ async def click(
         expired = EXPIRED.get(sid)
         if expired is not None and expired[2] >= time.monotonic():
             EXPIRED.pop(sid, None)
-            await FunShoreScore.clear_cooldown(expired[0], expired[1])
+            # 超时已经判负并吃过冷却：这里不能再清冷却，
+            # 否则点残留按钮就能绕过 60 秒冷却立刻再开
             return None, panel(
                 "⏰ 这局已经超时结束了，守岸人早就跑了。\n\n发 `#找守岸人` 再来一次。",
                 [[btn("🏆 排行", "守岸人排行"), btn("再来一次", "找守岸人")]],
@@ -534,6 +550,20 @@ async def click(
             f"⚠️ 这是 **{round_.nickname or short_uid(round_.user_id, '别人')}** 的回合，你不能替他点。",
             [[btn("找守岸人", "找守岸人")]],
         )
+
+    if not round_.revealed and round_.sending:
+        # 方格可能已送达但 bot.send 还没返回：等锚点落定再判，
+        # 别把送达瞬间的极速点击误判成抢跑
+        try:
+            await asyncio.wait_for(round_.reveal_event.wait(), timeout=5.0)
+        except asyncio.TimeoutError:
+            pass
+        round_ = ROUNDS.get(sid)
+        if round_ is None or round_.done:
+            return None, panel(
+                "这局已经结束了，发 `#找守岸人` 再来一次。",
+                [[btn("🏆 排行", "守岸人排行"), btn("再来一次", "找守岸人")]],
+            )
 
     if not round_.revealed:
         _drop(round_)
