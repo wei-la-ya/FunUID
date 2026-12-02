@@ -184,27 +184,31 @@ def panel(content: str, rows: Sequence[Sequence[Button]]) -> List[Message]:
     return messages
 
 
-# 使用反馈入口：菜单和所有短回复都带上，方便用户反馈
+# 使用反馈入口：菜单和短回复都带上，方便用户反馈
 FEEDBACK_URL = "https://pd.qq.com/s/ebsqfd5e5?b=9"
 
 
 def feedback_line() -> str:
-    """引用语法的一行反馈入口。"""
-    return f"> [使用反馈]({FEEDBACK_URL})"
+    """反馈入口：**普通一行链接**，不要用 ``>`` 引用语法。
+
+    引用块（``> xxx``）在 QQ 的 markdown 里会被渲染成单独一块，看起来像机器人
+    又发了一条"只有链接"的消息。放在正文同一段里、只换一行，就是同一条消息里的一行。
+    """
+    return f"[使用反馈]({FEEDBACK_URL})"
 
 
 def with_feedback(content: str) -> str:
     """给文案补上反馈入口（已经有就不重复加）。"""
     if FEEDBACK_URL in content:
         return content
-    return f"{content}\n\n{feedback_line()}"
+    return f"{content}\n{feedback_line()}"
 
 
 def tip(content: str, rows: Sequence[Sequence[Button]] = ()) -> List[Message]:
     """一句提示 + 下一步按钮（错误/冷却/买不起这类短回复统一走这里）。
 
-    按钮由调用方按场景给（``rows`` 要写具体的出口，别留裸文本），
-    短回复统一带上「使用反馈」的引用行。
+    按钮由调用方按场景给（``rows`` 要写具体的出口，别留裸文本）。
+    正文与「使用反馈」是**同一条 markdown** 里的相邻两行，不会拆成两条消息。
     """
     return panel(with_feedback(content), rows)
 
