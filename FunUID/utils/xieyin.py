@@ -502,8 +502,10 @@ async def _question_messages(
     messages.append(text_msg(f"这是 {blanks(level['answer'])}\n\n"))
     if error:
         # 错误提示也走引用块：和下面两行「提示 / 剩余时间」同一条左侧竖线，
-        # 昵称长短不同也不会看起来错位（之前 `❌ xxx` 是普通文本行，和引用块混排会错开）
-        messages.append(text_msg(f"> ❌ {error}"))
+        # 昵称长短不同也不会看起来错位。
+        # **段尾必须带换行**：这些 text 段会被桥接端拼成一整条 markdown，
+        # 少了 \n 就会变成「…再猜猜看！ > 提示：…」，`>` 落在行中间不生效、直接露出符号。
+        messages.append(text_msg(f"> ❌ {error}\n\n"))
         messages.append(
             text_msg((
                     f"> 提示：题面类型为 **{level['category'] or '词语'}**\n"
