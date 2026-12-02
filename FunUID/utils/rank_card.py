@@ -24,6 +24,7 @@ from gsuid_core.utils.image.convert import convert_img
 from gsuid_core.utils.image.image_tools import get_qq_avatar
 
 from ..utils.profiles import profile_map
+from ..utils.textutil import strip_emoji
 from .namefilter import mask_name
 
 W = 1440
@@ -79,13 +80,13 @@ _EMOJI_RANGES = (
 
 
 def _plain(text: str) -> str:
-    """剥掉 emoji 与 Markdown 记号：图里只留能画出来的字。"""
-    cleaned = text.replace("**", "").replace("`", "").replace("__", "")
-    return "".join(
-        char
-        for char in cleaned
-        if not any(low <= ord(char) <= high for low, high in _EMOJI_RANGES)
-    ).strip()
+    """剥掉 emoji 与 Markdown 记号：图里只留能画出来的字。
+
+    统一走 ``textutil.strip_emoji``（原先这里自己维护一份范围表，漏了 keycap、
+    ㊗、™、▶ 这些，图上就出现豆腐块；而且它把 ★☆ 也一起删了，星级显示不出来）。
+    """
+    cleaned = str(text).replace("**", "").replace("`", "").replace("__", "")
+    return strip_emoji(cleaned)
 
 
 @dataclass
@@ -146,8 +147,8 @@ async def _prepare(
     for row in rows:
         url, nickname = profiles.get(row.user_id, ("", ""))
         shown = nickname or row.name
-        # 违规昵称在榜单上统一显示 ***
-        fixed.append(RankRow(row.user_id, mask_name(shown), row.value))
+        # 违规昵称在榜单上统一显示 ***；emoji 留着会渲染成豆腐块，一并清掉
+        fixed.append(RankRow(row.user_id, strip_emoji(mask_name(shown)), row.value))
         if url:
             urls[row.user_id] = url
 
@@ -328,8 +329,8 @@ def _render_rank_card(
     unit: str = "",
 ) -> Image.Image:
     """对齐参考图：左侧竖条标题 + TOP 副标题 + 右上王冠，三列白卡片。"""
-    title = _plain(title) or "排行榜"
-    subtitle = _plain(subtitle)
+    title = _plain(strip_emoji(title)) or "排行榜"
+    subtitle = _plain(strip_emoji(subtitle))
 
     total = len(rows)
     columns = COLUMNS if total > 17 else (2 if total > 9 else 1)
@@ -420,8 +421,8 @@ def _render_dual_rank(
     avatars: dict,
 ) -> Image.Image:
     """一左一右两块榜（同一张图）。"""
-    title = _plain(title) or "排行榜"
-    subtitle = _plain(subtitle)
+    title = _plain(strip_emoji(title)) or "排行榜"
+    subtitle = _plain(strip_emoji(subtitle))
 
     lines = max(len(left.rows), len(right.rows), 1)
     panel_w = (W - PAD * 2 - COL_GAP) // 2
