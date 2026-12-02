@@ -40,6 +40,8 @@ async def _index() -> Dict:
 _LINK_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 _BRACKET_RE = re.compile(r"[（(][^）)]{6,}[）)]")
 _SPACE_RE = re.compile(r"[ \t\u3000]+")
+# 题库里有「预计需要 1.大约 5 小时」这种被改坏的句子，把那个孤零零的编号去掉
+_BROKEN_NUM_RE = re.compile(r"\d+\.\s*(?=大约|约)")
 
 
 def _clean(text: str, limit: int = 0) -> str:
@@ -48,6 +50,7 @@ def _clean(text: str, limit: int = 0) -> str:
     题库是社区维护的，正文里混着这些东西：
     - ``[如何选择牛排](https://zhuanlan.zhihu.com/p/xxx)`` 这种外链
     - ``（有条件的推荐铸铁平底锅）`` 这种长括号注释
+    - ``预计需要 1.大约 5 小时`` 这种被改坏的数字
     - 全角空格缩进、多余换行
 
     不清洗的话，图里会直接印出方括号和网址（第一版就是这样）。
@@ -55,6 +58,7 @@ def _clean(text: str, limit: int = 0) -> str:
     raw = _LINK_RE.sub(r"\1", str(text or ""))
     raw = _BRACKET_RE.sub("", raw)
     raw = _SPACE_RE.sub(" ", raw.replace("\n", " ").replace("\r", " "))
+    raw = _BROKEN_NUM_RE.sub("", raw)
     raw = raw.strip(" 。；、")
     if limit and len(raw) > limit:
         raw = f"{raw[:limit]}…"
@@ -193,22 +197,24 @@ def _card_payload(entry: Dict, detail: Dict) -> tuple:
     ``#吃什么``（随机）和 ``#吃什么 红烧肉``（按名查）都走这里，保证两处排版一致。
     """
     step_texts: List[str] = []
-    for line in _steps_text(detail, max_items=16):
+    # 步骤**一条不漏**：菜谱的价值就在这些细节上，截断等于教人做废
+    for line in _steps_text(detail, max_items=60):
         if line.startswith("▍"):
             step_texts.append(_clean(line.lstrip("▍")))
             continue
-        step_texts.append(_clean(line.split(". ", 1)[-1], limit=90))
+        step_texts.append(_clean(line.split(". ", 1)[-1]))
 
     tips = [
-        _clean(item, limit=80)
+        _clean(item)
         for item in (detail.get("tips") or [])
         if _clean(item) not in ("参考", "参考:", "")
-    ][:2]
+    ]
+    # 材料也全列：少写一样就会有人漏买
     ingredients = [
-        _clean(part, limit=12)
-        for part in _ingredients_text(detail, limit=12).split("、")
+        _clean(part)
+        for part in _ingredients_text(detail, limit=60).split("、")
         if _clean(part)
-    ][:8]
+    ]
     name = str(entry.get("name", "这道菜"))
     return (
         f"🍽️ {name}",
@@ -221,6 +227,14 @@ def _card_payload(entry: Dict, detail: Dict) -> tuple:
 
 def _pick_detail_entries(detail: Dict) -> Dict:
     return detail
+
+
+def _desc_quote(entry: Dict) -> List[str]:
+    """简介用**引用块**放在正文（图里不重复，正文里完整给出）。"""
+    desc = _clean(entry.get("desc") or "")
+    if not desc:
+        return []
+    return [f"> {desc}", ""]
 
 
 async def random_dish(category: str = "") -> List[Message]:
@@ -243,17 +257,19 @@ async def random_dish(category: str = "") -> List[Message]:
 
     image = await recipe_card(title, meta, ingredients, steps, tips)
 
-    lines = [
-        f"## {title}",
-        "",
-        _meta_line(entry),
-        "",
-        str(entry.get("desc") or "")[:180],
-    ]
+    # 正文：简介走引用块（完整、不截断），其余内容都在图里，不再重复
+    caption = "\n".join(
+        [
+            f"## {title}",
+            "",
+            *_desc_quote(entry),
+            "> 材料、做法、小贴士都在上面那张图里，可以直接存下来。",
+        ]
+    )
     return with_image(
         image,
         panel(
-            "\n".join(lines),
+            caption,
             [
                 [btn("换一道", "吃什么"), btn("分类", "吃什么 分类")],
                 [btn("看全部菜名", "吃什么 全部"), btn("回首页", "首页")],
@@ -316,17 +332,18 @@ async def by_name(keyword: str) -> List[Message]:
     title, meta, ingredients, step_texts, tips = _card_payload(entry, detail)
     image = await recipe_card(title, meta, ingredients, step_texts, tips)
 
-    lines = [
-        f"## 🍽️ {name}",
-        "",
-        _meta_line(entry),
-        "",
-        str(entry.get("desc") or "")[:200],
-    ]
+    caption = "\n".join(
+        [
+            f"## {title}",
+            "",
+            *_desc_quote(entry),
+            "> 材料、做法、小贴士都在上面那张图里，可以直接存下来。",
+        ]
+    )
     return with_image(
         image,
         panel(
-            "\n".join(lines),
+            caption,
             [[btn("换一道", "吃什么"), btn("分类", "吃什么 分类")]],
         ),
     )

@@ -38,6 +38,8 @@ from PIL import Image, ImageDraw, ImageFont
 from gsuid_core.logger import logger
 from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
+
+from .rank_card import _band
 from gsuid_core.utils.image.image_tools import get_qq_avatar
 
 from ..funuid_config import cfg_int, cfg_str, cfg_bool, cfg_list
@@ -431,14 +433,17 @@ def fallback_text(rows: List[FunSuperpowerComment]) -> str:
 
 # ---------------- 评论出图（对应 getReviewImg） ----------------
 
-CARD_W = 318          # 单卡宽度（多列并排）
-CARD_H = 74           # 单卡高度
+CARD_W = 318          # 旧多列布局的宽度常量（保留，避免外部引用断掉）
+CARD_H = 74
 COL_GAP = 12
 PER_COL = 10          # 每列最多 10 条，超出换列
 PAD = 14
 AVATAR_SIZE = 34
 LINE_H = 24
 NAME_MAX_W = 104
+
+# 列表卡宽度：与 rank_card / list_card / dex_card 一致
+REVIEW_W = 940
 
 
 async def _none() -> None:
@@ -522,97 +527,138 @@ def _fit_lines(
     return kept
 
 
+def _wrap(draw: ImageDraw.ImageDraw, text: str, font, max_width: int) -> List[str]:
+    """按像素宽度折行（逐字符，对中文友好），并避免标点落在行首。"""
+    lines: List[str] = []
+    current = ""
+    for char in str(text).replace("\r", " "):
+        if char == "\n":
+            lines.append(current)
+            current = ""
+            continue
+        candidate = f"{current}{char}"
+        if current and draw.textlength(candidate, font=font) > max_width:
+            lines.append(current)
+            current = char
+        else:
+            current = candidate
+    if current or not lines:
+        lines.append(current)
+
+    # 「，。」这类标点被挤到下一行会很难看，挪回上一行末尾
+    lead_punct = "，。、；：！？）」』】…％%"
+    for index in range(1, len(lines)):
+        while lines[index] and lines[index][0] in lead_punct and lines[index - 1]:
+            lines[index - 1] += lines[index][0]
+            lines[index] = lines[index][1:]
+    return [line for line in lines if line] or [""]
+
+
 async def draw_review_cards(
     rows: List[FunSuperpowerComment],
     names: Optional[Dict[str, str]] = None,
     choices: Optional[Dict[str, str]] = None,
 ) -> bytes:
-    """PIL 画评论卡片：每列最多 10 条，超出自动换列（米色底）。
+    """评论列表图：和排行榜/图鉴同一套视觉（宽 940、米白卡、深青横幅）。
 
-    布局参考积分排行：多列并排、卡片紧凑。
+    改版要点（原来固定 74px 高 + 单行截断，长评论会被切掉）：
+    - **正文完整显示**：按像素宽度自动折行，卡片高度随行数长，不再截断
+    - 整体缩小：名字 16px、正文 16px、meta 13px，卡片内边距 12px
+    - 一行一条评论，"赞 / 踩 / 选择"统一排在右侧
     """
     names = names or {}
     choices = choices or {}
 
-    cols = max(1, (len(rows) + PER_COL - 1) // PER_COL)
-    per_col = min(PER_COL, len(rows))
-    total_w = PAD * 2 + cols * CARD_W + (cols - 1) * COL_GAP
-    total_h = PAD * 2 + per_col * CARD_H + max(0, per_col - 1) * COL_GAP
+    name_font = core_font(16)
+    body_font = core_font(16)
+    meta_font = core_font(13)
 
-    img = Image.new("RGB", (total_w, total_h), BG_TOP)
+    pad = 22
+    inner = REVIEW_W - pad * 2
+    head_h = 92
+    row_pad = 12
+    avatar = 36
+    line_h = 23
+
+    scratch = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    text_x = pad + 14 + avatar + 10
+    text_w = REVIEW_W - pad - 14 - (text_x - pad) - 14
+
+    # 每行的正文折行 + 卡片高度
+    bodies: List[List[str]] = []
+    heights: List[int] = []
+    for row in rows:
+        lines = _wrap(scratch, row.message, body_font, text_w)
+        bodies.append(lines)
+        heights.append(max(row_pad * 2 + 26 + len(lines) * line_h, avatar + row_pad * 2))
+
+    total_h = head_h + sum(heights) + max(0, len(rows) - 1) * 8 + pad
+    img = Image.new("RGB", (REVIEW_W, total_h), BG_TOP)
     draw = ImageDraw.Draw(img)
     for y in range(total_h):
         step = y / max(1, total_h - 1)
-        color = tuple(
-            int(BG_TOP[i] + (BG_BOTTOM[i] - BG_TOP[i]) * step) for i in range(3)
+        draw.line(
+            [(0, y), (REVIEW_W, y)],
+            fill=tuple(int(BG_TOP[i] + (BG_BOTTOM[i] - BG_TOP[i]) * step) for i in range(3)),
         )
-        draw.line([(0, y), (total_w, y)], fill=color)
 
-    meta_font = core_font(15)
-    name_font = core_font(17)
-    body_font = core_font(18)
-
-    # 头像并发拉取，避免 20 个串行请求把出图拖到几秒
-    avatars = await asyncio.gather(
-        *[
-            get_qq_avatar(avatar_url=row.avatar) if row.avatar else _none()
-            for row in rows
-        ]
+    band = _band((REVIEW_W - pad * 2, head_h - 12))
+    img.paste(band, (pad, 8))
+    draw = ImageDraw.Draw(img)
+    draw.text((pad + 22, 22), "今日超能力评论", font=core_font(28), fill=(253, 250, 243))
+    draw.text(
+        (pad + 22, 60),
+        f"通过 {len(rows)} 条　赞/踩与 TA 的选择都在右边",
+        font=core_font(14),
+        fill=(207, 216, 207),
     )
 
+    avatars = await asyncio.gather(
+        *[get_qq_avatar(avatar_url=row.avatar) if row.avatar else _none() for row in rows]
+    )
+
+    top = head_h
     for index, row in enumerate(rows):
-        col = index // PER_COL
-        line = index % PER_COL
-        left = PAD + col * (CARD_W + COL_GAP)
-        top = PAD + line * (CARD_H + COL_GAP)
-
+        height = heights[index]
+        left, right = pad, REVIEW_W - pad
         draw.rounded_rectangle(
-            (left, top, left + CARD_W, top + CARD_H),
-            radius=10,
-            fill=CARD_FILL,
-            outline=(226, 216, 198),
+            (left, top, right, top + height), radius=10, fill=CARD_FILL, outline=(226, 216, 198)
         )
 
-        # 第一行：#编号 昵称 ……… 赞 x 踩 x
-        draw.text((left + 10, top + 7), f"#{row.seq}", font=meta_font, fill=MUTED)
+        # 第一行：#编号 昵称 … 赞/踩 … 选择
+        draw.text((left + 14, top + 10), f"#{row.seq}", font=meta_font, fill=MUTED)
         name = names.get(row.user_id) or "匿名"
-        name = _clip_text(draw, name, name_font, NAME_MAX_W)
-        draw.text((left + 44, top + 5), name, font=name_font, fill=ACCENT)
-
-        likes = f"赞 {like_count(row)}  踩 {dislike_count(row)}"
-        lw = draw.textlength(likes, font=meta_font)
-        draw.text(
-            (left + CARD_W - 10 - lw, top + 8), likes, font=meta_font, fill=MUTED
-        )
-
-        # 第二行：头像 + 内容 + 选择
-        ax, ay = left + 10, top + 34
-        avatar_img = avatars[index]
-        if avatar_img is not None:
-            thumb = avatar_img.convert("RGB").resize((AVATAR_SIZE, AVATAR_SIZE))
-            mask = Image.new("L", (AVATAR_SIZE, AVATAR_SIZE), 0)
-            ImageDraw.Draw(mask).ellipse(
-                (0, 0, AVATAR_SIZE - 1, AVATAR_SIZE - 1), fill=255
-            )
-            img.paste(thumb, (ax, ay), mask)
-        else:
-            draw.ellipse(
-                (ax, ay, ax + AVATAR_SIZE, ay + AVATAR_SIZE), fill=(222, 214, 200)
-            )
+        name = _clip_text(draw, name, name_font, 150)
+        draw.text((left + 52, top + 8), name, font=name_font, fill=ACCENT)
 
         choice = choices.get(row.user_id, "")
         label = VOTE_LABEL.get(choice, "未选")
-        lw2 = draw.textlength(label, font=meta_font)
+        lw = draw.textlength(label, font=meta_font)
         draw.text(
-            (left + CARD_W - 10 - lw2, ay + 8),
+            (right - 14 - lw, top + 11),
             label,
             font=meta_font,
             fill=ACCENT if choice else MUTED,
         )
+        likes = f"赞 {like_count(row)}  踩 {dislike_count(row)}"
+        lw2 = draw.textlength(likes, font=meta_font)
+        draw.text((right - 14 - lw - 14 - lw2, top + 11), likes, font=meta_font, fill=MUTED)
 
-        msg_x = ax + AVATAR_SIZE + 8
-        msg_w = left + CARD_W - 10 - lw2 - 8 - msg_x
-        msg = _clip_text(draw, row.message, body_font, msg_w)
-        draw.text((msg_x, ay + 6), msg, font=body_font, fill=INK)
+        # 头像
+        avatar_img = avatars[index]
+        ax, ay = left + 14, top + 32
+        if avatar_img is not None:
+            thumb = avatar_img.convert("RGB").resize((avatar, avatar))
+            mask = Image.new("L", (avatar, avatar), 0)
+            ImageDraw.Draw(mask).ellipse((0, 0, avatar - 1, avatar - 1), fill=255)
+            img.paste(thumb, (ax, ay), mask)
+        else:
+            draw.ellipse((ax, ay, ax + avatar, ay + avatar), fill=(222, 214, 200))
+
+        # 正文：完整、自动折行
+        for pos, line in enumerate(bodies[index]):
+            draw.text((text_x, ay + pos * line_h), line, font=body_font, fill=INK)
+
+        top += height + 8
 
     return await convert_img(img)
