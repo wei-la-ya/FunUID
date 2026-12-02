@@ -26,11 +26,13 @@ from dataclasses import field, dataclass
 from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, hr, panel, text_msg
+from ..utils.msg import btn, hr, panel, text_msg, with_image
 from ..utils.rank_card import (
     RANK_LIMIT,
+    DualPanel,
     RankDelivery,
     RankRow,
+    dual_rank_card,
     my_rank_line,
     rank_card,
 )
@@ -303,10 +305,15 @@ async def _timeout(bot: Bot, sid: str) -> None:
     if round_ is None or round_.done:
         return
 
-    # 静默结束：撤回公告与方格，不扣分、不发任何消息，并清掉冷却让玩家能立刻重开
+    # 一直没点：按「超时失败」结算发文案（原本文案，不带「实际 / 要求」对比），
+    # 这样玩家知道这局已经结束了 —— 之前是静默撤回，很多人以为没反应。
     _drop(round_)
-    await _recall(round_.bot, round_.message_ids)
-    await FunShoreScore.clear_cooldown(round_.user_id, round_.bot_id)
+    image, messages = await _settle(
+        round_, win=False, elapsed=round_.deadline_ms, reason="timeout"
+    )
+    bot_to_use = round_.bot or bot
+    if messages:
+        await bot_to_use.send(with_image(image, messages))
     EXPIRED[round_.sid] = (round_.user_id, round_.bot_id, time.monotonic() + EXPIRED_TTL)
     for stale in [sid for sid, item in EXPIRED.items() if item[2] < time.monotonic()]:
         EXPIRED.pop(stale, None)
@@ -359,15 +366,30 @@ async def _settle(
         headline = "💨 找守岸人失败"
         if reason == "wrong" and wrong_name:
             hint = f"点错了，你点的是 **{wrong_name}**"
+            requirement = f"当前回合要求：**{_fmt_ms(round_.deadline_ms)}**"
         elif reason == "early":
             hint = "守岸人还没出现就点了"
-        else:
-            hint = "没反应过来呢，继续努力吧！"
+            requirement = f"当前回合要求：**{_fmt_ms(round_.deadline_ms)}**"
+        elif reason == "slow":
+            # 点了但超时：按参考截图那样把「实际 / 要求」摆出来
+            hint = "守岸人已经跑掉了，反应太慢啦~"
+            requirement = (
+                f"回合要求：**{_fmt_ms(elapsed)} / {_fmt_ms(round_.deadline_ms)}**"
+                f"（实际 / 要求）"
+            )
+        else:  # timeout：一直在等的那种，沿用原本文案
+            hint = "守岸人已经跑掉了，反应太慢啦~"
+            requirement = f"本轮回合要求：**{_fmt_ms(round_.deadline_ms)}** 之内"
+        deduction_line = (
+            f"扣除 **{actual_deduction}** 点积分"
+            if actual_deduction
+            else "积分不足，本次未扣除"
+        )
         lines = [
             hint,
-            f"当前回合要求：**{_fmt_ms(round_.deadline_ms)}**",
+            requirement,
+            deduction_line,
             f"守岸人战绩分 **-{_penalty()}**，当前 **{row.score}**",
-            f"共享积分实扣 **-{actual_deduction}**",
             f"冷却 {cooldown} 秒",
         ]
 
@@ -390,8 +412,10 @@ async def _settle(
     else:
         panel_lines = [
             f"> {hint}",
-            f"> 当前回合要求：**{_fmt_ms(round_.deadline_ms)}**",
+            f"> {requirement}",
+            f"> {deduction_line}",
             f"> 守岸人战绩分 **-{_penalty()}**，当前 **{row.score}**",
+            f"> 冷却 {cooldown} 秒",
         ]
 
     messages = panel(
@@ -532,14 +556,15 @@ async def click(
 async def rank_view(
     bot_id: str, user_id: str = "", nickname: str = ""
 ) -> RankDelivery:
-    """守岸人全服榜（出图）：成功次数降序，同次数比最快用时。"""
+    """守岸人全服榜（出图）：**左=战绩榜**（成功次数），**右=速度榜**（最快用时 ms）。"""
     if not cfg_bool("shore_enable"):
         return RankDelivery(
             None, panel("找守岸人未开启。", [[btn("回首页", "首页")]])
         )
 
     rows_db = await FunShoreScore.top_success(bot_id, RANK_LIMIT)
-    if not rows_db:
+    speed_db = await FunShoreScore.top_speed(bot_id, RANK_LIMIT)
+    if not rows_db and not speed_db:
         return RankDelivery(
             None,
             panel(
@@ -556,32 +581,40 @@ async def rank_view(
             ),
         )
 
-    rows = [
-        RankRow(
-            row.user_id,
-            row.nickname or short_uid(row.user_id, "选手"),
-            int(row.success),
-        )
-        for row in rows_db
-    ]
-    image = await rank_card(
+    def to_rows(source: List, use_speed: bool) -> List[RankRow]:
+        out: List[RankRow] = []
+        for row in source:
+            name = row.nickname or short_uid(row.user_id, "选手")
+            value = int(row.best_ms if use_speed else row.success)
+            out.append(RankRow(row.user_id, name, value))
+        return out
+
+    left = DualPanel("🏆 战绩榜（成功次数）", to_rows(rows_db, False), "次")
+    right = DualPanel("⚡ 速度榜（最快用时）", to_rows(speed_db, True), "ms")
+    image = await dual_rank_card(
         "🏆 守岸人排行榜",
-        f"全服 Top {len(rows)}（按成功次数）",
-        rows,
+        f"全服 Top {RANK_LIMIT}　左：成功次数　右：最快用时",
+        left,
+        right,
         bot_id,
-        "次",
     )
 
     my_rank = await FunShoreScore.rank_of(user_id, bot_id) if user_id else 0
     my_value = 0
+    my_best = 0
     if user_id:
         mine = await FunShoreScore.get_score(user_id, bot_id)
         my_value = int(mine.success) if mine is not None else 0
+        my_best = int(mine.best_ms) if mine is not None else 0
+
+    caption = my_rank_line(my_rank, my_value, "次", with_di=False, comma=False)
+    if my_best:
+        caption = f"{caption}\n> 我的最快用时：**{_fmt_ms(my_best)}**"
 
     return RankDelivery(
         image,
         panel(
-            my_rank_line(my_rank, my_value, "次", with_di=False, comma=False),
+            caption,
             [
                 [btn("找守岸人", "找守岸人"), btn("我的战绩", "守岸人战绩")],
                 [btn("回首页", "首页")],
