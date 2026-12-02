@@ -10,6 +10,7 @@
 
 import json
 import random
+import re
 import asyncio
 from typing import Dict, List, Optional
 from pathlib import Path
@@ -17,6 +18,7 @@ from pathlib import Path
 from gsuid_core.models import Message
 
 from ..utils.msg import tip, btn, panel, text_msg, with_image
+from ..utils.list_card import grid_card, section_card
 from ..utils.recipe_card import recipe_card
 
 RES_DIR = Path(__file__).resolve().parents[2] / "resources"
@@ -35,32 +37,68 @@ async def _index() -> Dict:
     return _INDEX
 
 
+_LINK_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+_BRACKET_RE = re.compile(r"[（(][^）)]{6,}[）)]")
+_SPACE_RE = re.compile(r"[ \t\u3000]+")
+
+
+def _clean(text: str, limit: int = 0) -> str:
+    """把题库里的 markdown 杂质清掉，让它在图里正常显示。
+
+    题库是社区维护的，正文里混着这些东西：
+    - ``[如何选择牛排](https://zhuanlan.zhihu.com/p/xxx)`` 这种外链
+    - ``（有条件的推荐铸铁平底锅）`` 这种长括号注释
+    - 全角空格缩进、多余换行
+
+    不清洗的话，图里会直接印出方括号和网址（第一版就是这样）。
+    """
+    raw = _LINK_RE.sub(r"\1", str(text or ""))
+    raw = _BRACKET_RE.sub("", raw)
+    raw = _SPACE_RE.sub(" ", raw.replace("\n", " ").replace("\r", " "))
+    raw = raw.strip(" 。；、")
+    if limit and len(raw) > limit:
+        raw = f"{raw[:limit]}…"
+    return raw
+
+
 def _diff_text(level: object) -> str:
     stars = max(1, min(5, int(level or 1)))
     return "★" * stars + "☆" * (5 - stars)
 
 
-async def categories() -> List[Message]:
-    """列出分类。"""
+async def category_names() -> List[str]:
+    """全部分类名（命令层用来判断「这是分类还是菜名」）。"""
     data = await _index()
-    category_buttons = [
-        btn(f"{item['name']}（{item['count']}）", f"吃什么 {item['name']}")
-        for item in data.get("categories", [])
+    return [str(item.get("name", "")) for item in data.get("categories", []) if item.get("name")]
+
+
+async def categories() -> List[Message]:
+    """列出分类（**出图**）：一格一个分类，格子角标是菜品数量。"""
+    data = await _index()
+    cats = data.get("categories", [])
+    cells = [
+        (None, str(item.get("count", "")), str(item.get("name", "")), "点我抽一道")
+        for item in cats
     ]
-    # 分类按钮最多五行，超出则把多个分类并入同一行。
-    row_size = max(1, (len(category_buttons) + 4) // 5)
-    rows = [
-        category_buttons[index : index + row_size]
-        for index in range(0, len(category_buttons), row_size)
-    ]
-    content = "\n".join(
-        [
-            "## 🍽️ 菜谱分类",
-            "",
-            "点下面的分类抽一道，或直接发 `#吃什么` 随机。",
-        ]
+    image = await grid_card(
+        "菜谱分类",
+        f"共 {len(cats)} 类 · {len(data.get('dishes') or [])} 道菜",
+        cells,
+        note="每格：菜品数 · 分类名 —— 点分类按钮抽一道，或发 `#吃什么 肉菜`",
     )
-    return panel(content, rows[:5] + rows[5:] if rows else [])
+
+    buttons = [
+        btn(f"{item['name']}", f"吃什么 {item['name']}") for item in cats
+    ]
+    row_size = max(1, (len(buttons) + 4) // 5)
+    rows = [
+        buttons[index : index + row_size]
+        for index in range(0, len(buttons), row_size)
+    ]
+    content = "## 🍽️ 菜谱分类\n\n点下面的分类抽一道，或直接发 `#吃什么` 随机。"
+    if image is None:
+        return panel(content, rows[:5])
+    return with_image(image, panel(content, rows[:5]))
 
 
 async def _dish_detail(entry: Dict) -> Dict:
@@ -149,8 +187,44 @@ def _meta_line(entry: Dict) -> str:
     )
 
 
+def _card_payload(entry: Dict, detail: Dict) -> tuple:
+    """把菜谱整理成 ``recipe_card`` 要的五段：标题 / 元信息 / 材料 / 步骤 / 贴士。
+
+    ``#吃什么``（随机）和 ``#吃什么 红烧肉``（按名查）都走这里，保证两处排版一致。
+    """
+    step_texts: List[str] = []
+    for line in _steps_text(detail, max_items=16):
+        if line.startswith("▍"):
+            step_texts.append(_clean(line.lstrip("▍")))
+            continue
+        step_texts.append(_clean(line.split(". ", 1)[-1], limit=90))
+
+    tips = [
+        _clean(item, limit=80)
+        for item in (detail.get("tips") or [])
+        if _clean(item) not in ("参考", "参考:", "")
+    ][:2]
+    ingredients = [
+        _clean(part, limit=12)
+        for part in _ingredients_text(detail, limit=12).split("、")
+        if _clean(part)
+    ][:8]
+    name = str(entry.get("name", "这道菜"))
+    return (
+        f"🍽️ {name}",
+        _meta_line(entry).lstrip("> "),
+        ingredients,
+        step_texts,
+        tips,
+    )
+
+
+def _pick_detail_entries(detail: Dict) -> Dict:
+    return detail
+
+
 async def random_dish(category: str = "") -> List[Message]:
-    """随机一道菜；``category`` 是中文分类名（空=全部分类）。"""
+    """随机一道菜；``category`` 是中文分类名（空=全部分类）。**出图**。"""
     data = await _index()
     dishes = data.get("dishes") or []
     if not dishes:
@@ -165,48 +239,65 @@ async def random_dish(category: str = "") -> List[Message]:
 
     entry = random.choice(pool)
     detail = await _dish_detail(entry)
+    title, meta, ingredients, steps, tips = _card_payload(entry, detail)
+
+    image = await recipe_card(title, meta, ingredients, steps, tips)
 
     lines = [
-        f"## 🍽️ {entry.get('name', '这道菜')}",
+        f"## {title}",
         "",
         _meta_line(entry),
         "",
         str(entry.get("desc") or "")[:180],
     ]
-
-    ingredients = _ingredients_text(detail)
-    if ingredients:
-        lines.extend(["", f"**材料**：{ingredients}"])
-
-    steps = _steps_text(detail)
-    if steps:
-        lines.extend(["", "**做法**", *steps])
-
-    lines.extend(["", "> 菜谱来自 chi-plugin 题库（370 道）。"])
-
-    return panel(
-        "\n".join(lines),
-        [
-            [btn("换一道", "吃什么"), btn("分类", "吃什么 分类")],
-            [btn("按分类抽", "吃什么 肉菜"), btn("看全部菜名", "吃什么 全部")],
-        ],
+    return with_image(
+        image,
+        panel(
+            "\n".join(lines),
+            [
+                [btn("换一道", "吃什么"), btn("分类", "吃什么 分类")],
+                [btn("看全部菜名", "吃什么 全部"), btn("回首页", "首页")],
+            ],
+        ),
     )
 
 
 async def all_names() -> List[Message]:
-    """列出全部菜名（按分类分组，太多所以只给前 200 个）。"""
+    """菜名一览（**出图**）：按分类分段，每段一行摘要；菜太多，靠 `吃什么 <菜名>` 查具体。"""
     data = await _index()
     dishes = data.get("dishes") or []
     grouped: Dict[str, List[str]] = {}
-    for item in dishes[:200]:
-        grouped.setdefault(str(item.get("categoryName") or "其他"), []).append(str(item.get("name") or ""))
+    for item in dishes:
+        grouped.setdefault(str(item.get("categoryName") or "其他"), []).append(
+            str(item.get("name") or "")
+        )
 
-    lines = ["## 📖 菜名一览（前 200 道）", ""]
+    sections = []
     for name, items in grouped.items():
-        lines.append(f"**{name}**：{'、'.join(items)}")
-        lines.append("")
-    lines.append("发 `吃什么 <菜名>` 可以直接查这道菜的做法。")
-    return panel("\n".join(lines), [[btn("随机一道", "吃什么")]])
+        preview = "、".join(items[:8])
+        if len(items) > 8:
+            preview = f"{preview} …（共 {len(items)} 道）"
+        sections.append(
+            (
+                f"{name}（{len(items)}）",
+                ["菜名", ""],
+                [520, 120],
+                ["left", "right"],
+                [[None, [preview, ""]]],
+            )
+        )
+
+    image = await section_card(
+        "菜名一览", f"共 {len(dishes)} 道 · {len(grouped)} 类", sections
+    )
+    content = (
+        "## 📖 菜名一览\n\n"
+        "发 `吃什么 <菜名>` 可以直接查这道菜的做法（**出图**）。"
+    )
+    buttons = [[btn("随机一道", "吃什么"), btn("分类", "吃什么 分类")]]
+    if image is None:
+        return panel(content, buttons)
+    return with_image(image, panel(content, buttons))
 
 
 async def by_name(keyword: str) -> List[Message]:
@@ -222,26 +313,8 @@ async def by_name(keyword: str) -> List[Message]:
     name = str(entry.get("name", keyword))
 
     # 做法正文化成图片：步骤铺开、材料/小贴士一起排版
-    step_texts: List[str] = []
-    for line in _steps_text(detail, max_items=16):
-        if line.startswith("▍"):
-            step_texts.append(line.lstrip("▍").strip())
-            continue
-        step_texts.append(line.split(". ", 1)[-1])
-    tips = [
-        str(item)
-        for item in (detail.get("tips") or [])
-        if str(item).strip() not in ("参考", "参考:")
-    ][:2]
-    ingredients = [
-        part.strip()
-        for part in _ingredients_text(detail, limit=12).split("、")
-        if part.strip()
-    ]
-
-    image = await recipe_card(
-        f"🍽️ {name}", _meta_line(entry).lstrip("> "), ingredients, step_texts, tips
-    )
+    title, meta, ingredients, step_texts, tips = _card_payload(entry, detail)
+    image = await recipe_card(title, meta, ingredients, step_texts, tips)
 
     lines = [
         f"## 🍽️ {name}",

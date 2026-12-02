@@ -282,7 +282,9 @@ boost = 世界事件 × 鱼竿 × 鱼饵 × 抛竿券 × 渔汛符     # 全乘�
 
 | 命令 | 来源 | 说明 |
 | --- | --- | --- |
-| `吃什么` / `今天吃什么` | [chi-plugin](https://gitcode.com/shiomon/chi-plugin) | 370 道菜 / 10 分类，带材料与做法（只移植文字，图片不随包） |
+| `吃什么` / `今天吃什么` | [chi-plugin](https://gitcode.com/shiomon/chi-plugin) | 370 道菜 / 10 分类，**出图**（材料 + 做法 + 小贴士） |
+| `吃什么 肉菜` / `吃什么 牛排` | 同一命令 | 参数先当**分类**抽，不是分类就按**菜名**查（都出图） |
+| `吃什么 分类` / `吃什么 全部` | 同一命令 | 分类格子图 / 菜名一览图 |
 | `每日密码` | [三角洲每日密码](https://github.com/xiaotian2333/yunzai-plugins-Single-file) | 拉 sjz-mrmm.api.xt-url.com，缓存 6 小时 |
 
 `今日超能力` 的题库已并入 [special-ability](https://github.com/xiaotian2333/special-ability)
