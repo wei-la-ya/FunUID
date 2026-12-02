@@ -424,12 +424,6 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         max_value=1000,
     ),
     "misc_divider": GsDivider(title="其它", desc=""),
-    "only_group": GsBoolConfig(
-        title="仅群聊可用（全局）",
-        desc="默认关闭。开启后私聊一律拦截（档案记录与超能力审核除外）；"
-        "只想限制个别功能时用下面的「功能会话范围」",
-        data=False,
-    ),
     "feature_scope": GsStrConfig(
         title="功能会话范围",
         desc="每行「功能=群聊」或「功能=私聊」，限制单个功能只能在群聊/私聊用；"

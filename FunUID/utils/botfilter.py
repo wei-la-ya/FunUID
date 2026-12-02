@@ -57,7 +57,7 @@ _FEATURE_OF_MODULE = {
 }
 
 # 超能力审核：设计上固定私聊推送给主人，主人也能在群里审，
-# 因此不受 only_group / 功能会话范围限制。
+# 因此不受「功能会话范围」限制。
 _REVIEW_ALWAYS = frozenset(
     {
         "superpower_contact_master",
@@ -130,8 +130,8 @@ def _is_our_func(func: Callable[..., Any]) -> bool:
 
 
 def _remember_adapter(func: Callable[..., Any]) -> Callable[..., Any]:
-    # 档案钩子是全量 on_message 旁路记录：不能包拦截层，否则 only_group 开启时
-    # 每条私聊消息都会收到一句「仅限群聊」，且私聊头像/昵称永远不落库。
+    # 档案钩子是全量 on_message 旁路记录：不能包拦截层，否则功能被限制时
+    # 每条私聊消息都会收到一句拦截提示，且私聊头像/昵称永远不落库。
     if "funuid_profile" in func.__module__:
         return func
 
@@ -151,15 +151,12 @@ def _remember_adapter(func: Callable[..., Any]) -> Callable[..., Any]:
         set_current_bot_id(str(ev.bot_id or ""))
         set_current_private(str(ev.user_type or "") == "direct")
 
-        # 会话限制：全局 only_group（默认关）+ 按功能的「功能会话范围」。
+        # 会话限制：按功能的「功能会话范围」（没列出的功能群聊/私聊都能用）。
         # 审核命令豁免（固定私聊推送、群里也能审）；档案钩子根本不包这层。
-        from ..funuid_config import cfg_bool, cfg_str
+        from ..funuid_config import cfg_str
 
         private = str(ev.user_type or "") == "direct"
         if func.__name__ not in _REVIEW_ALWAYS:
-            if private and cfg_bool("only_group"):
-                await _warn_scope(bot, "本插件仅限群聊使用，请到群里再试。")
-                return None
             feature = _feature_of(func)
             scope = _scope_table(cfg_str("feature_scope")).get(feature, "")
             if scope == "group" and private:
