@@ -30,7 +30,7 @@ from ..utils.xieyin import (
     end_challenge,
 )
 from ..utils.event_fields import is_private, sender_name, gid
-from ..utils.msg import _image_msg, btn, no_btn_segments, panel, text_msg, with_image, tip
+from ..utils.msg import btn, panel, text_msg, with_image, tip
 from ..utils.rank_card import send_rank
 
 sv_xieyin: SV = SV("FunUID 谐音梗", pm=6, priority=5)
@@ -40,22 +40,23 @@ ANSWER_PATTERN = r"^抢答\s*(.+)$"
 
 
 async def _send_all(bot: Bot, deliveries: list[Delivery]) -> None:
-    """按顺序发多条（结果 + 下一题），每条都是「可选图 + 面板」。"""
+    """按顺序发多条（结果 + 下一题），每条都是「图 + 面板」**合成一条消息**。
+
+    早先是「先发图片、再发正文」两条：适配器对「图片段 + markdown 段」混发会吞正文，
+    所以拆开绕过去。但 ``msg.with_image`` 正是为这件事写的 —— 它把 markdown 段降级成
+    text 段，合并后一条消息就能同时带图、文案和按钮（钓鱼/开箱都用这套）。
+    """
     for delivery in deliveries:
-        if delivery.image is not None:
-            await bot.send([_image_msg(delivery.image), *no_btn_segments()])
-        await bot.send(delivery.messages)
+        await bot.send(with_image(delivery.image, delivery.messages))
 
 
 @sv_xieyin.on_fullmatch(("谐音梗挑战", "谐音梗", "谐音梗出题"), block=True)
 async def xieyin_new(bot: Bot, ev: Event) -> None:
-    """出一题：图片是单独一条消息，正文再跟一条（官方 Markdown 只认外链图）。"""
+    """出一题：图 + 题面 + 按钮**一条消息**（with_image 合并）。"""
     delivery = await new_question(
         bot, str(ev.bot_id), gid(ev), starter_id=str(ev.user_id)
     )
-    if delivery.image is not None:
-        await bot.send([_image_msg(delivery.image), *no_btn_segments()])
-    await bot.send(delivery.messages)
+    await bot.send(with_image(delivery.image, delivery.messages))
 
 
 @sv_xieyin.on_regex(ANSWER_PATTERN, block=True)
