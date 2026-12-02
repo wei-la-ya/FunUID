@@ -97,8 +97,17 @@ async def xieyin_guess(bot: Bot, ev: Event) -> None:
 
 @sv_xieyin.on_fullmatch(("查看答案", "#查看答案", "谐音梗答案"), block=True)
 async def xieyin_answer(bot: Bot, ev: Event) -> None:
-    """公布答案并自动开下一题。"""
-    await _send_all(bot, await reveal(bot, str(ev.bot_id), gid(ev)))
+    """公布答案并自动开下一题（群聊里只有出题人能点，私聊不限制）。"""
+    await _send_all(
+        bot,
+        await reveal(
+            bot,
+            str(ev.bot_id),
+            gid(ev),
+            user_id=str(ev.user_id),
+            group_chat=not is_private(ev),
+        ),
+    )
 
 
 @sv_xieyin.on_fullmatch(("谐音梗排行榜", "谐音梗排行", "谐音梗榜"), block=True)
