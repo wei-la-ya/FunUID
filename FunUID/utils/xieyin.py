@@ -25,6 +25,7 @@ import time
 import base64
 import random
 import asyncio
+import unicodedata
 from typing import Set, Dict, List, Tuple, Optional, TypedDict
 from pathlib import Path
 from dataclasses import field, dataclass
@@ -108,6 +109,9 @@ ROUNDS: Dict[str, Round] = {}
 COOLDOWN: Dict[str, float] = {}
 # 后台任务（超时公布）必须持有引用，否则可能被 GC
 TASKS: Set[asyncio.Task] = set()
+# 正在出题的群：同一秒内连点几次（或多个人同时发）时，靠它挡住第二次。
+# 冷却秒数可配成 0，所以不能只依赖 COOLDOWN。
+_PENDING: Set[str] = set()
 
 _LEVELS: List[Level] = []
 _LEVELS_LOADED = False
@@ -253,6 +257,19 @@ async def _download(url: str, target: Path) -> bool:
     return True
 
 
+def cached_remote_pair(level_id: int) -> Optional[Dict[int, Path]]:
+    """只用**已缓存**的高清原图（588×400），不联网。
+
+    本地图包 ``resources/xieyin_images`` 是 200×114 的缩略图，发出去在手机上放大就糊；
+    远程缓存 ``data/FunUID/xieyin_remote`` 里是同名的原图，优先用它。
+    没缓存就返回 None，调用方退回本地缩略图（再没有才去下载）。
+    """
+    paths: Dict[int, Path] = {
+        index: REMOTE_DIR / f"w{level_id}-{index}.png" for index in (1, 2)
+    }
+    return paths if all(path.exists() for path in paths.values()) else None
+
+
 async def remote_pair(level_id: int) -> Optional[Dict[int, Path]]:
     """本地没图时的远程兜底：下载过就缓存，之后离线也能用。"""
     if not cfg_bool("xieyin_remote_image"):
@@ -332,8 +349,20 @@ def blanks(answer: str) -> str:
 
 
 def _normalize(text: str) -> str:
-    """xyg 的比较口径：去掉所有空白再比。"""
-    return "".join(text.split())
+    """比较口径：**去所有空白 + 去标点 + 全角转半角**再比。
+
+    玩家常带多余空格（`抢答  答案` 两个空格）、尾随空格、全角标点，
+    甚至用全角字母。这些都不该影响判定。
+    """
+    raw = unicodedata.normalize("NFKC", str(text or ""))
+    return "".join(
+        char
+        for char in raw
+        if not char.isspace() and char not in _PUNCT
+    ).lower()
+
+
+_PUNCT = set("，。、；：！？「」『』（）()【】[]{}<>《》,.;:!?\"'`~…—-_·\\/|")
 
 
 def _retire(task: asyncio.Task) -> None:
@@ -386,23 +415,51 @@ def _resize_width() -> int:
     return max(0, min(1200, cfg_int("xieyin_image_width")))
 
 
+# 原版图包统一是 200×114（宽高比 200:114，图片被裁掉了上下），
+# 高清原图是 588:400，直接按宽缩会得到 200×136 —— 尺寸就变了。
+# 所以这里用 cover + 居中裁切，保证输出**永远是 200×114**。
+TARGET_RATIO = (200, 114)
+
+
+def _target_height(width: int) -> int:
+    return max(1, round(width * TARGET_RATIO[1] / TARGET_RATIO[0]))
+
+
 def _shrink(raw: bytes, width: int) -> bytes:
-    """按宽度等比缩小；缩完不比原图小就返回原图。"""
+    """把图缩到 ``width × _target_height(width)``（默认 200×114），**不裁内容**。
+
+    做法是 contain：等比缩到目标框内，四周用原图边角的颜色补齐。
+    早先用 cover 裁切，结果把瓶盖这类贴边的元素裁掉了 —— 题面图不能丢内容。
+
+    清晰度来自**素材**：本地图包是别人粗缩的缩略图，远程缓存是 588×400 原图，
+    从原图重采样到同样尺寸、再轻锐化，边缘更实而尺寸一点没变。
+    """
     if width <= 0:
         return raw
     from io import BytesIO
 
-    from PIL import Image
+    from PIL import Image, ImageFilter
 
+    height = _target_height(width)
     with Image.open(BytesIO(raw)) as image:
-        if image.width <= width:
+        source = image.convert("RGB")
+        if source.size == (width, height):
             return raw
-        height = max(1, round(image.height * width / image.width))
-        resized = image.resize((width, height), Image.LANCZOS)
+        scale = min(width / source.width, height / source.height)
+        resized = source.resize(
+            (max(1, round(source.width * scale)), max(1, round(source.height * scale))),
+            Image.LANCZOS,
+        )
+        # 用左上角像素当填充色（题面图都是纯色背景）
+        background = source.getpixel((0, 0))
+        canvas = Image.new("RGB", (width, height), background)
+        canvas.paste(resized, ((width - resized.width) // 2, (height - resized.height) // 2))
+        canvas = canvas.filter(
+            ImageFilter.UnsharpMask(radius=0.8, percent=45, threshold=2)
+        )
         buffer = BytesIO()
-        resized.save(buffer, format="PNG", optimize=True)
-        out = buffer.getvalue()
-    return out if len(out) < len(raw) else raw
+        canvas.save(buffer, format="PNG", optimize=True)
+        return buffer.getvalue()
 
 
 async def _data_uri(path: Path) -> str:
@@ -416,7 +473,10 @@ async def _data_uri(path: Path) -> str:
 
 
 async def _question_messages(
-    level: Level, error: str = "", remaining: int = 0
+    level: Level,
+    error: str = "",
+    remaining: int = 0,
+    starter_id: str = "",
 ) -> List[Message]:
     """题面按原版排版：文字与两张图交替，图用**本地图包**（缺了再走远程兜底）。
 
@@ -424,9 +484,14 @@ async def _question_messages(
     上传并内嵌进同一条 Markdown，观感与原版一致。
     """
     images = await image_map()
-    pair = images.get(level["id"])
-    if pair is None or 1 not in pair or 2 not in pair:
+    # 清晰度优先顺序：已缓存的高清原图（588×400）→ 现下载 → 本地缩略图（200×114）
+    pair = cached_remote_pair(level["id"])
+    if pair is None:
         pair = await remote_pair(level["id"])
+    if pair is None:
+        pair = images.get(level["id"])
+    if pair is not None and (1 not in pair or 2 not in pair):
+        pair = None
 
     messages: List[Message] = [text_msg("🎯 挑战谐音梗\n\n")]
     if pair is not None:
@@ -436,7 +501,9 @@ async def _question_messages(
         messages.append(Message(type="image", data=await _data_uri(pair[2])))
     messages.append(text_msg(f"这是 {blanks(level['answer'])}\n\n"))
     if error:
-        messages.append(text_msg(f"❌ {error}"))
+        # 错误提示也走引用块：和下面两行「提示 / 剩余时间」同一条左侧竖线，
+        # 昵称长短不同也不会看起来错位（之前 `❌ xxx` 是普通文本行，和引用块混排会错开）
+        messages.append(text_msg(f"> ❌ {error}"))
         messages.append(
             text_msg((
                     f"> 提示：题面类型为 **{level['category'] or '词语'}**\n"
@@ -450,9 +517,9 @@ async def _question_messages(
                 data=[
                     [
                         btn("抢答", "抢答 ", action=2, enter=False),
-                        btn("查看答案", "查看答案"),
+                        btn("查看答案", "查看答案", owner=starter_id),
                     ],
-                    [btn("结束挑战", "结束挑战"), btn("排行榜", "谐音梗排行榜")],
+                    [btn("结束挑战", "结束挑战", owner=starter_id), btn("排行榜", "谐音梗排行榜")],
                 ],
             )
         )
@@ -471,10 +538,16 @@ async def _question_messages(
                 # 「抢答」是命令按钮但不自动发送：点了只把 `#抢答 ` 填进输入框
                 [
                     btn("抢答", "抢答 ", action=2, enter=False),
-                    btn("查看答案", "查看答案"),
+                    # 「查看答案」与「结束挑战」只给**出题人**点：owner 走 QQ 官方
+                    # 按钮限制（permisson=0 + specify_user_ids），客户端直接不让别人点，
+                    # 比事后校验可靠；服务端 reveal() 里也留了一道兜底。
+                    btn("查看答案", "查看答案", owner=starter_id),
                     btn("排行榜", "谐音梗排行榜"),
                 ],
-                [btn("本群排行", "本群谐音梗排行"), btn("结束挑战", "结束挑战")],
+                [
+                    btn("本群排行", "本群谐音梗排行"),
+                    btn("结束挑战", "结束挑战", owner=starter_id),
+                ],
             ]
         )
     )
@@ -553,7 +626,7 @@ async def _start_level(
     if bot is not None:
         _schedule(_announce_timeout(bot, key, ROUNDS[key]))
 
-    return Delivery(None, await _question_messages(level))
+    return Delivery(None, await _question_messages(level, starter_id=starter_id))
 
 
 async def new_question(
@@ -567,19 +640,45 @@ async def new_question(
     if not cfg_bool("xieyin_enable"):
         return Delivery(None, tip("谐音梗功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
 
+    key = _key(bot_id, group_id)
     if not force:
-        key = _key(bot_id, group_id)
-        left = _cooldown_seconds() - (time.monotonic() - COOLDOWN.get(key, 0.0))
+        now = time.monotonic()
+        left = _cooldown_seconds() - (now - COOLDOWN.get(key, 0.0))
         if left > 0:
             return Delivery(
-            None,
-            tip(
-                f"出题太快了，{int(left) + 1} 秒后再来。",
-                [[btn("查看答案", "查看答案"), btn("排行榜", "谐音梗排行榜")]],
-            ),
-        )
+                None,
+                tip(
+                    f"出题太快了，{int(left) + 1} 秒后再来。",
+                    [[btn("查看答案", "查看答案"), btn("排行榜", "谐音梗排行榜")]],
+                ),
+            )
+        running = ROUNDS.get(key)
+        if running is not None and not running.solved:
+            return Delivery(
+                None,
+                tip(
+                    "⏳ 本群已经有一道题在进行了，先答完这道吧。",
+                    [
+                        [btn("抢答", "抢答 ", action=2, enter=False), btn("查看答案", "查看答案")],
+                        [btn("排行榜", "谐音梗排行榜"), btn("回首页", "首页")],
+                    ],
+                ),
+            )
+        if key in _PENDING:
+            return Delivery(
+                None,
+                tip(
+                    "⏳ 正在出题，稍等一下再发。",
+                    [[btn("排行榜", "谐音梗排行榜"), btn("回首页", "首页")]],
+                ),
+            )
+        # **同步占位**：检查完立刻占住（下面要 await 读题库，期间别的请求会看到它）
+        _PENDING.add(key)
+        COOLDOWN[key] = now
 
-    return await _start_level(bot, bot_id, group_id, starter_id)
+    delivery = await _start_level(bot, bot_id, group_id, starter_id)
+    _PENDING.discard(key)
+    return delivery
 
 
 # ---------------- 抢答 ----------------
@@ -587,7 +686,7 @@ async def new_question(
 
 def _no_question() -> List[Message]:
     return panel(
-        "当前没有进行中的题目，先发 `#谐音梗挑战`。",
+        "当前没有进行中的题目（也可能刚被抢答/正在结算），先发 `#谐音梗挑战`。",
         [[btn("谐音梗挑战", "谐音梗挑战"), btn("排行榜", "谐音梗排行榜")]],
     )
 
@@ -609,6 +708,11 @@ async def guess(
     if running is None or running.solved:
         return [Delivery(None, _no_question())]
 
+    # **读到就占锁**（同步，中间没有 await）。
+    # 否则两个人同时答对时，双方都会走到结算分支 → 双计分、双抽题。
+    # 答错 / 输入太短会在下面把 solved 还原，题目继续。
+    running.solved = True
+
     if _remaining(running) <= 0:
         ROUNDS.pop(key, None)
         return [
@@ -624,6 +728,7 @@ async def guess(
     level = running.level
     answer = _normalize(text)
     if len(answer) < 2:
+        running.solved = False
         return [
             Delivery(
                 None,
@@ -638,22 +743,26 @@ async def guess(
     name = nickname or short_uid(user_id, "选手")
 
     if not correct:
+        running.solved = False  # 答错不结束本题，把锁还回去
         await FunXieyinScore.add_stat(user_id, bot_id, group_id, "failed", nickname)
         running.participants[user_id] = name
+        # 回显玩家实际提交的内容（多个空格/全角标点都已经被归一化掉，不会影响判定，
+        # 但显示出来能让他自己看出是不是打错字）
+        shown = " ".join(str(text).split())[:20]
         # 跟原版一致：重发整张题面（含两张图），再补一句作答错误 + 剩余时间
         return [
             Delivery(
                 None,
                 await _question_messages(
                     level,
-                    error=f"**{name}** 答案不对，再猜猜看！",
+                    error=f"**{name}** 答案不对（你答的是「{shown}」），再猜猜看！",
                     remaining=_remaining(running),
+                    starter_id=running.starter_id,
                 ),
             )
         ]
 
-    # 抢答成功：先结算，再立刻发下一题
-    running.solved = True
+    # 抢答成功：锁已在入口占好，这里只负责关题
     ROUNDS.pop(key, None)
     COOLDOWN.pop(key, None)
 
@@ -701,8 +810,18 @@ async def guess(
 # ---------------- 查看答案 / 结束 ----------------
 
 
-async def reveal(bot: Optional[Bot], bot_id: str, group_id: str) -> List[Delivery]:
-    """`#查看答案`：公布答案，关闭本题，立刻发下一题。"""
+async def reveal(
+    bot: Optional[Bot],
+    bot_id: str,
+    group_id: str,
+    user_id: str = "",
+    group_chat: bool = True,
+) -> List[Delivery]:
+    """`#查看答案`：公布答案，关闭本题，立刻发下一题。
+
+    群聊里**只有出题人能看答案**（不然一个人出题、别人直接点开，抢答就没意义了）；
+    私聊不校验。``starter_id`` 为空（老题 / 重启前的题）也不拦。
+    """
     if not cfg_bool("xieyin_enable"):
         return [Delivery(None, tip("谐音梗功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))]
 
@@ -710,6 +829,21 @@ async def reveal(bot: Optional[Bot], bot_id: str, group_id: str) -> List[Deliver
     running = ROUNDS.get(key)
     if running is None or running.solved:
         return [Delivery(None, _no_question())]
+
+    if group_chat and running.starter_id and user_id and running.starter_id != user_id:
+        return [
+            Delivery(
+                None,
+                panel(
+                    "⚠️ 这道题不是你出的，**只有出题人能看答案**。\n"
+                    "> 猜到了就直接 `#抢答 <答案>`，或者等 100 秒自动揭晓。",
+                    [
+                        [btn("抢答", "抢答 ", action=2, enter=False), btn("排行榜", "谐音梗排行榜")],
+                        [btn("回首页", "首页")],
+                    ],
+                ),
+            )
+        ]
 
     running.solved = True
     ROUNDS.pop(key, None)
