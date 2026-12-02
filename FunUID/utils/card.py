@@ -23,6 +23,8 @@ from PIL import Image, ImageDraw, ImageFilter
 from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
+from .textutil import strip_emoji
+
 W = 760
 PAD = 28
 BANNER_H = 96
@@ -51,25 +53,14 @@ NAME_MAX = 12
 # ---------------- 文本清洗 ----------------
 # core_font 用的是 MiSans，没有彩色 emoji 字形：直接画 🐷 会得到豆腐块。
 # 所以进图之前统一剥掉 emoji 与 Markdown 记号，图片里只留干净的汉字。
-_EMOJI_RANGES = (
-    (0x1F000, 0x1FAFF),
-    (0x1F300, 0x1F5FF),
-    (0x2600, 0x27BF),
-    (0x2B00, 0x2BFF),
-    (0xFE0F, 0xFE0F),
-    (0x200D, 0x200D),
-)
-
-
-def _is_emoji(char: str) -> bool:
-    code = ord(char)
-    return any(low <= code <= high for low, high in _EMOJI_RANGES)
+# 范围统一走 textutil.strip_emoji（保留 ★☆✓ 白名单），不再自维护一份
+# 会误删 ★☆✓ 的范围表。
 
 
 def _plain(text: str) -> str:
     """去掉 emoji 与 Markdown 记号，避免图里出现豆腐块和 `**`。"""
-    cleaned = text.replace("**", "").replace("`", "").replace("__", "")
-    return "".join(char for char in cleaned if not _is_emoji(char)).strip()
+    cleaned = str(text).replace("**", "").replace("`", "").replace("__", "")
+    return strip_emoji(cleaned)
 
 
 # ---------------- 排版内核 ----------------
@@ -217,7 +208,9 @@ def _render_pig_card(
     growth_lines = _wrap(probe_draw, growth, core_font(22), text_w, 2)
 
     top = BANNER_H + PAD
-    text_y = top + art_box + 34
+    # 描述区从 top+148 起、每行 32px：满 5 行时底部会越过立绘底边，
+    # 分隔线必须按实际行数下移，不能只按立绘高度算
+    text_y = top + max(art_box + 34, 148 + len(right_lines) * 32 + 10)
     height = text_y
     if analysis_lines:
         height += 26 + len(analysis_lines) * 32

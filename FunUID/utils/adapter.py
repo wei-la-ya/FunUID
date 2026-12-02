@@ -160,9 +160,13 @@ def degrade(messages: object) -> object:
     - ``markdown`` 段 → ``text`` 段（内容原样保留）
     - ``buttons`` 段 → 一段「可用命令」文本
     - ``image`` 段原样保留
+    - 所有文本剥掉 ``[[NO_BTN]]`` 标记：那是给 QQBotfork 看的，
+      OneBot 用户不该看到字面标记；剥完变空的文本段直接丢掉。
     """
     if not isinstance(messages, list):
         return messages
+
+    from .msg import NO_BTN_MARK
 
     out: List[object] = []
     for item in messages:
@@ -173,12 +177,18 @@ def degrade(messages: object) -> object:
         if item.type == "markdown":
             data = item.data
             content = data.get("content", "") if isinstance(data, dict) else str(data)
-            out.append(Message(type="text", data=_md_to_plain(str(content))))
+            plain = _md_to_plain(str(content).replace(NO_BTN_MARK, ""))
+            if plain.strip():
+                out.append(Message(type="text", data=plain))
         elif item.type == "buttons":
             rows = item.data if isinstance(item.data, list) else []
             hint = _buttons_to_text(rows)
             if hint:
                 out.append(Message(type="text", data=hint))
+        elif item.type == "text" and isinstance(item.data, str):
+            cleaned = item.data.replace(NO_BTN_MARK, "")
+            if cleaned.strip():
+                out.append(Message(type="text", data=cleaned))
         else:
             out.append(item)
     return out

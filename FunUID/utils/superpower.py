@@ -39,10 +39,9 @@ from gsuid_core.logger import logger
 from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
-from .rank_card import _band
+from .rank_card import _band, fetch_avatar_small
 from .richtext import clip_rich, draw_rich, rich_width, wrap_rich
 from ..utils.textutil import strip_emoji
-from gsuid_core.utils.image.image_tools import get_qq_avatar
 
 from ..funuid_config import cfg_int, cfg_str, cfg_bool, cfg_list
 from ..utils.database.models import (
@@ -169,29 +168,55 @@ def _save_bank(unused: List[Question], used: List[Question]) -> None:
     )
 
 
-def random_super_power() -> Question:
+# 抽牌是「读文件 → 改 → 写回」，跨 await 并发会互相覆盖，用进程内锁串行化
+_BANK_LOCK = asyncio.Lock()
+
+
+async def random_super_power() -> Question:
     """抽一道题并落盘（对应 ``randomSuperPower``）。
 
     unused 里随机取一条挪到 used；抽空了就把 used 洗回 unused。
+    文件读写丢到线程里，不阻塞事件循环；整段抽牌在锁内完成。
     """
-    unused, used = _load_bank()
+    async with _BANK_LOCK:
+        unused, used = await asyncio.to_thread(_load_bank)
 
-    if not unused:
-        unused = list(used)
-        used = []
+        if not unused:
+            unused = list(used)
+            used = []
 
-    if not unused:
-        logger.warning("[FunUID] 超能力题库为空，请检查 resources/superpower_seed.json")
-        return {"will": "题库为空", "but": "请检查插件 resources/superpower_seed.json"}
+        if not unused:
+            logger.warning("[FunUID] 超能力题库为空，请检查 resources/superpower_seed.json")
+            return {"will": "题库为空", "but": "请检查插件 resources/superpower_seed.json"}
 
-    index = random.randrange(len(unused))
-    question = unused.pop(index)
-    used.append(question)
-    _save_bank(unused, used)
-    return question
+        index = random.randrange(len(unused))
+        question = unused.pop(index)
+        used.append(question)
+        await asyncio.to_thread(_save_bank, unused, used)
+        return question
 
 
 # ---------------- 每日题目（对应 refreshToday / refreshTomorrow） ----------------
+
+
+# (bot_id, day) -> 锁：当天首次并发查询时，get→draw→put 跨 await 会双抽题、
+# 后写覆盖先写。锁内重读再抽，保证一天只抽一道。有界，防长期运行膨胀。
+_DAY_LOCKS: Dict[Tuple[str, str], asyncio.Lock] = {}
+_DAY_LOCKS_MAX = 256
+
+
+def _day_lock(bot_id: str, day: str) -> asyncio.Lock:
+    key = (bot_id, day)
+    lock = _DAY_LOCKS.get(key)
+    if lock is not None:
+        return lock
+    if len(_DAY_LOCKS) >= _DAY_LOCKS_MAX:
+        # 只清没人在等的旧锁（昨天的日期不会再被用到）
+        for old_key, old_lock in list(_DAY_LOCKS.items()):
+            if not old_lock.locked():
+                _DAY_LOCKS.pop(old_key, None)
+    # 本函数没有 await，setdefault 保证并发下拿到同一把锁
+    return _DAY_LOCKS.setdefault(key, asyncio.Lock())
 
 
 async def ensure_day(bot_id: str, day: str) -> FunSuperpower:
@@ -200,13 +225,18 @@ async def ensure_day(bot_id: str, day: str) -> FunSuperpower:
     if existing is not None:
         return existing
 
-    question = random_super_power()
-    return await FunSuperpower.put_day(bot_id, day, question["will"], question["but"])
+    async with _day_lock(bot_id, day):
+        # 锁内重读：等锁期间别人可能已经抽好落库了
+        existing = await FunSuperpower.get_day(bot_id, day)
+        if existing is not None:
+            return existing
+        question = await random_super_power()
+        return await FunSuperpower.put_day(bot_id, day, question["will"], question["but"])
 
 
 async def refresh_day(bot_id: str, day: str) -> FunSuperpower:
     """强制换题（对应 ``refreshToday(true)``）。"""
-    question = random_super_power()
+    question = await random_super_power()
     return await FunSuperpower.put_day(bot_id, day, question["will"], question["but"])
 
 
@@ -442,8 +472,31 @@ REVIEW_PER_COL = 20
 REVIEW_MAX_COLS = 3
 
 
-async def _none() -> None:
-    return None
+async def _fetch_review_avatars(
+    rows: List[FunSuperpowerComment],
+) -> List[Optional[Image.Image]]:
+    """并发拉头像：按 URL 去重 + Semaphore(8) 限流，解码/缩放在工作线程。
+
+    同一人评论多条只拉一次；取到立即缩到 60px（显示 30px 的 2 倍余量），
+    不再把几十张 640px 全尺寸图驻留在内存里。单个失败返回 None 画占位。
+    """
+    semaphore = asyncio.Semaphore(8)
+    urls = sorted({row.avatar for row in rows if row.avatar})
+
+    async def one(url: str) -> Tuple[str, Optional[Image.Image]]:
+        async with semaphore:
+            return url, await fetch_avatar_small(url, 60)
+
+    pairs = await asyncio.gather(*(one(url) for url in urls), return_exceptions=True)
+    fetched: dict[str, Optional[Image.Image]] = {}
+    for item in pairs:
+        if isinstance(item, BaseException):
+            continue
+        url, image = item
+        fetched[url] = image
+
+    return [fetched.get(row.avatar) if row.avatar else None for row in rows]
+
 
 # 与积分排行一致的米色系
 BG_TOP = (251, 248, 241)
@@ -484,10 +537,24 @@ async def draw_review_cards(
     - 列数按人数自动算（20 条一列，最多 3 列）；列宽随列数变窄
     - 正文**列内自动换行**，字号缩小，卡片高度随行数长
     - 名字与正文里的 emoji 用 Segoe UI Emoji 彩色渲染（缺字体时自动删掉）
+
+    折行与全部 PIL 绘制都是重 CPU 操作，整体丢到线程里执行，
+    不阻塞事件循环（与 rank_card 的做法一致）。
     """
     names = names or {}
     choices = choices or {}
+    avatars = await _fetch_review_avatars(rows)
+    img = await asyncio.to_thread(_render_review_cards, rows, names, choices, avatars)
+    return await convert_img(img)
 
+
+def _render_review_cards(
+    rows: List[FunSuperpowerComment],
+    names: Dict[str, str],
+    choices: Dict[str, str],
+    avatars: List[Optional[Image.Image]],
+) -> Image.Image:
+    """同步渲染部分（在工作线程里跑）：折行、渐变、头像、正文绘制。"""
     name_font = core_font(15)
     body_font = core_font(14)
     meta_font = core_font(12)
@@ -544,10 +611,6 @@ async def draw_review_cards(
         fill=(207, 216, 207),
     )
 
-    avatars = await asyncio.gather(
-        *[get_qq_avatar(avatar_url=row.avatar) if row.avatar else _none() for row in rows]
-    )
-
     col_top = [head_h] * cols
     for index, row in enumerate(rows):
         col = index // per_col
@@ -577,8 +640,8 @@ async def draw_review_cards(
         lw2 = draw.textlength(likes, font=meta_font)
         draw.text((right - 10 - lw - 10 - lw2, top + 8), likes, font=meta_font, fill=MUTED)
 
-        # 头像
-        avatar_img = avatars[index]
+        # 头像（下载失败 / 没有头像 → 灰色圆片占位，不崩整图）
+        avatar_img = avatars[index] if index < len(avatars) else None
         ax, ay = left + 12, top + 26
         if avatar_img is not None:
             thumb = avatar_img.convert("RGB").resize((avatar, avatar))
@@ -596,4 +659,4 @@ async def draw_review_cards(
 
         col_top[col] = top + height + 8
 
-    return await convert_img(img)
+    return img

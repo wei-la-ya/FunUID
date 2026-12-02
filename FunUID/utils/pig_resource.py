@@ -18,9 +18,11 @@ data/FunUID/pig_resources/
 和插件代码分开才不会在升级插件时被覆盖。
 
 网络失败一律走 ``asyncio.gather(..., return_exceptions=True)`` 取异常，
-不用 ``try/except``（插件红线，见 DESIGN §2.1）。
+不用 ``try/except``（插件红线，见 DESIGN §2.1）。本地文件的读写/解析容错
+不在此列：损坏文件只告警并回落，不崩命令。
 """
 
+import os
 import json
 import asyncio
 import hashlib
@@ -42,6 +44,12 @@ RESOURCE_DIR: Path = MAIN_PATH / "pig_resources"
 IMAGE_DIR: Path = RESOURCE_DIR / "images"
 MANIFEST_PATH: Path = RESOURCE_DIR / "manifest.json"
 BUNDLED_CATALOG: Path = PLUGIN_ROOT / "resources" / "pig.json"
+
+# 路径逃逸校验用的绝对根（resolve 一次，清单里每项都对照它）
+_RESOURCE_ROOT: Path = RESOURCE_DIR.resolve()
+
+# 手动同步与 ensure_ready 的后台同步共用一把锁，避免并发写同一批文件
+_SYNC_LOCK = asyncio.Lock()
 
 # 一次并发下载多少个文件
 BATCH = 8
@@ -123,6 +131,16 @@ class FileEntry(TypedDict):
     sha256: str
 
 
+def _safe_relative(path: str) -> Optional[Path]:
+    """相对路径 → 资源目录内的绝对路径；越界（``..``、盘符、绝对路径）拒绝。"""
+    if not (".." in path or path.startswith("/") or path.startswith("\\")):
+        target = (RESOURCE_DIR / path).resolve()
+        if target.is_relative_to(_RESOURCE_ROOT):
+            return target
+    logger.warning(f"[FunUID] 小猪资源路径越界，已跳过: {path}")
+    return None
+
+
 def _as_entry(item: object) -> Optional[FileEntry]:
     """把清单里的一项规范成 ``FileEntry``；路径可疑的一律丢掉。"""
     if not isinstance(item, dict):
@@ -133,7 +151,7 @@ def _as_entry(item: object) -> Optional[FileEntry]:
     digest = item.get("sha256")
     if not isinstance(path, str) or not path:
         return None
-    if ".." in path or path.startswith("/") or path.startswith("\\"):
+    if _safe_relative(path) is None:
         return None
     if not isinstance(size, int) or size < 0:
         return None
@@ -205,6 +223,15 @@ def _as_variant_level(item: object) -> Optional[VariantLevel]:
 # ---------------- 读取（带缓存） ----------------
 
 
+def _load_json(path: Path) -> object:
+    """读 JSON；损坏/读不了只告警并返回 None，不崩所有小猪命令。"""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        logger.warning(f"[FunUID] 小猪资源文件损坏或不可读: {path}（{exc}）")
+        return None
+
+
 def catalog() -> List[Pig]:
     """图鉴（同步目录优先，否则内置）。文件换了会自动重读。"""
     global _CATALOG, _CATALOG_SOURCE
@@ -219,7 +246,10 @@ def catalog() -> List[Pig]:
     if not path.exists():
         return _CATALOG
 
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw = _load_json(path)
+    if not isinstance(raw, list) and path != BUNDLED_CATALOG and BUNDLED_CATALOG.exists():
+        # 同步下来的图鉴坏了：退回插件内置那份，命令还能玩
+        raw = _load_json(BUNDLED_CATALOG)
     if not isinstance(raw, list):
         return _CATALOG
     _CATALOG = [pig for pig in map(_as_pig, raw) if pig is not None]
@@ -247,7 +277,7 @@ def variants() -> Dict[str, Dict[int, VariantLevel]]:
     if not path.exists():
         return _VARIANTS
 
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw = _load_json(path)
     if not isinstance(raw, dict):
         return _VARIANTS
     pigs = raw.get("pigs")
@@ -285,7 +315,7 @@ def _image_index() -> Dict[str, str]:
     if not MANIFEST_PATH.exists():
         return _IMAGE_INDEX
 
-    raw = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    raw = _load_json(MANIFEST_PATH)
     if not isinstance(raw, dict):
         return _IMAGE_INDEX
     images = raw.get("images")
@@ -357,9 +387,7 @@ def _sha256(payload: bytes) -> str:
 
 def _target_path(relative: str) -> Optional[Path]:
     """把清单里的相对路径映射到资源目录；越界的直接拒绝。"""
-    if ".." in relative or relative.startswith("/") or relative.startswith("\\"):
-        return None
-    return RESOURCE_DIR / relative
+    return _safe_relative(relative)
 
 
 async def _download_one(client: httpx.AsyncClient, base: str, entry: FileEntry) -> str:
@@ -369,7 +397,14 @@ async def _download_one(client: httpx.AsyncClient, base: str, entry: FileEntry) 
         return "failed"
 
     if target.exists() and target.stat().st_size == entry["size"]:
-        return "skipped"
+        # 尺寸相同也可能是坏文件：manifest 给了 hash 就再校验一次，坏了重下自愈
+        if not entry["sha256"]:
+            return "skipped"
+        try:
+            if _sha256(target.read_bytes()) == entry["sha256"]:
+                return "skipped"
+        except OSError:
+            pass  # 读不了就当坏了，走重下
 
     (response,) = await asyncio.gather(_get(client, f"{base}/{entry['path']}"), return_exceptions=True)
     if isinstance(response, BaseException) or response.status_code != 200:
@@ -382,12 +417,23 @@ async def _download_one(client: httpx.AsyncClient, base: str, entry: FileEntry) 
         return "failed"
 
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(payload)
+    # 先写临时文件再原子替换：中途断电/并发读不会读到半截文件
+    tmp = target.with_name(f".{target.name}.tmp")
+    tmp.write_bytes(payload)
+    os.replace(tmp, target)
     return "downloaded"
 
 
 async def sync(force: bool = False) -> SyncResult:
-    """按清单同步资源。``force=True`` 时忽略本地文件直接重下。"""
+    """按清单同步资源。``force=True`` 时忽略本地文件直接重下。
+
+    模块级锁单飞：手动同步与 ``ensure_ready`` 的后台同步不会并发写同一批文件。
+    """
+    async with _SYNC_LOCK:
+        return await _sync_locked(force)
+
+
+async def _sync_locked(force: bool) -> SyncResult:
     url = manifest_url()
     base = url.rsplit("/", 1)[0]
     result = SyncResult(
@@ -428,9 +474,12 @@ async def sync(force: bool = False) -> SyncResult:
                 counts[outcome] = counts.get(outcome, 0) + 1
 
         RESOURCE_DIR.mkdir(parents=True, exist_ok=True)
-        MANIFEST_PATH.write_text(
+        # 清单也走临时文件 + 原子替换，避免读到半截 JSON
+        tmp = MANIFEST_PATH.with_name(".manifest.json.tmp")
+        tmp.write_text(
             json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
         )
+        os.replace(tmp, MANIFEST_PATH)
 
     result["downloaded"] = counts["downloaded"]
     result["skipped"] = counts["skipped"]

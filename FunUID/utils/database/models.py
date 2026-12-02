@@ -17,6 +17,7 @@ from typing import Dict, List, Tuple, Optional
 
 from sqlmodel import Field, SQLModel, col
 from sqlalchemy import asc, case, desc, func, text, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gsuid_core.logger import logger
@@ -150,7 +151,7 @@ class FunMerit(BaseModel, table=True):
         """在群里出现过就登记一行（功德可以是 0）。
 
         本群榜的「名额」来自这张表：只要在这个群触发过命令就算本群的人，
-        数值仍取全局余额。INSERT OR IGNORE，并发/重复调用都安全。
+        数值仍取全局余额。撞唯一索引即忽略，并发/重复调用都安全。
         """
         if not group_id:
             return
@@ -165,15 +166,12 @@ class FunMerit(BaseModel, table=True):
         ).first()
         if exists is not None:
             return
-        await session.execute(
-            text(
-                "INSERT OR IGNORE INTO funmerit "
-                "(user_id, bot_id, group_id, nickname, merit, today_merit, "
-                " today_date, knocks, incense, knock_today, knock_date) "
-                "VALUES (:u, :b, :g, :n, 0, 0, '', 0, 0, 0, '')"
-            ),
-            {"u": user_id, "b": bot_id, "g": group_id, "n": nickname},
-        )
+        session.add(cls(user_id=user_id, bot_id=bot_id, group_id=group_id, nickname=nickname))
+        try:
+            await session.flush()
+        except IntegrityError:
+            # 并发登记撞唯一索引 uq_funmerit_member：已有人登记过，忽略
+            await session.rollback()
 
     @classmethod
     async def _bump_group(
@@ -260,6 +258,54 @@ class FunMerit(BaseModel, table=True):
 
     @classmethod
     @with_session
+    async def spend_merit(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        price: int,
+    ) -> int:
+        """原子扣功德，返回实扣额（余额不足返回 0，一分不扣）。
+
+        「查余额 + 扣款」必须是同一条条件 UPDATE：分成两步时并发购买
+        都能通过余额检查，而 add_merit 扣到 0 为止，等于付一份钱拿两份货。
+        """
+        if price <= 0:
+            return 0
+        result = await session.execute(
+            update(FunMeritWallet)
+            .where(FunMeritWallet.user_id == user_id)
+            .where(FunMeritWallet.bot_id == bot_id)
+            .where(FunMeritWallet.merit >= price)
+            .values(merit=FunMeritWallet.merit - price)
+        )
+        if not result.rowcount:
+            return 0
+        await cls._bump_group(session, user_id, bot_id, group_id, -price)
+        return price
+
+    @classmethod
+    @with_session
+    async def refund_merit(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        amount: int,
+    ) -> None:
+        """退还刚扣的功德：只回余额，**不算进账**（不刷 earned/今日功德）。"""
+        if amount <= 0:
+            return
+        row = await cls._wallet(session, user_id, bot_id, create=True)
+        if row is None:  # pragma: no cover
+            return
+        row.merit += amount
+        await cls._bump_group(session, user_id, bot_id, group_id, amount)
+
+    @classmethod
+    @with_session
     async def add_knock_merit(
         cls,
         session: AsyncSession,
@@ -314,21 +360,23 @@ class FunMerit(BaseModel, table=True):
         group_id: str,
         value: int,
         nickname: str = "",
-    ) -> "FunMeritWallet":
-        """记一次上香：次数 +1、香火值 +``value``。
+    ) -> Tuple["FunMeritWallet", int]:
+        """记一次上香：次数 +1、香火值 +``value``；返回 (钱包行, **加值前**的香火值)。
 
         香本身在 ``FunItem`` 里扣（商店买的），这里只写账。
-        香火值只增不减，里程碑判定由调用方用「本次之前的值」对比。
+        里程碑判定必须用本方法返回的 before 值：调用方另开读会话取 before
+        再烧香，并发两炷香会读到同一个 before，同一档奖励发两次。
         """
         row = await cls._wallet(session, user_id, bot_id, create=True)
         if row is None:  # pragma: no cover
             raise RuntimeError("功德钱包创建失败")
+        before = max(0, row.incense_value)
         row.incense = max(0, row.incense) + 1
-        row.incense_value = max(0, row.incense_value) + max(0, value)
+        row.incense_value = before + max(0, value)
         if nickname:
             row.nickname = nickname
         await cls._bump_group(session, user_id, bot_id, group_id, 0, 0, 1, nickname)
-        return row
+        return row, before
 
     @classmethod
     @with_session
@@ -340,8 +388,13 @@ class FunMerit(BaseModel, table=True):
         group_id: str,
         today_key: str,
         count: int = 1,
+        item: str = "",
     ) -> int:
-        """领今天的免费香烛：返回该发几支（今天已领过就是 0）。"""
+        """领今天的免费香烛：返回该发几支（今天已领过就是 0）。
+
+        传 ``item`` 时香烛在**同一写事务**里进背包：先标记日期再另行
+        FunItem.add 的话，第二步失败就白白损失当天的免费香。
+        """
         if count <= 0:
             return 0
         row = await cls._wallet(session, user_id, bot_id, create=True)
@@ -350,6 +403,8 @@ class FunMerit(BaseModel, table=True):
         if row.incense_date == today_key:
             return 0
         row.incense_date = today_key
+        if item:
+            await FunItem.add(user_id, bot_id, group_id, item, count)
         return count
 
     # ---------------- 排行 ----------------
@@ -402,22 +457,16 @@ class FunMerit(BaseModel, table=True):
 
     @classmethod
     @with_read_session
-    async def get_group_rows(
+    async def group_total_of(
         cls, session: AsyncSession, bot_id: str, group_id: str
-    ) -> List["FunMerit"]:
-        """整群所有成员的本群累计（用于算群总量）。
-
-        调用方只需要 user_id / merit，这里只选这两列，避免整行物化。
-        """
+    ) -> int:
+        """整群本群累计功德合计：SUM 下推 SQL，不物化整行、不受行数截断。"""
         stmt = (
-            select(cls)
+            select(func.coalesce(func.sum(cls.merit), 0))
             .where(cls.bot_id == bot_id)
             .where(cls.group_id == group_id)
-            .order_by(desc(col(cls.merit)))
-            .limit(500)
         )
-        result = await session.execute(stmt)
-        return list(result.scalars().all())
+        return int((await session.execute(stmt)).scalar() or 0)
 
     @classmethod
     @with_read_session
@@ -611,6 +660,8 @@ class FunFishRecord(BaseModel, table=True):
         amount: int,
     ) -> tuple[int, bool]:
         """卖出若干条，返回 (实际卖出, 是否成功)。"""
+        if amount <= 0:
+            return 0, False
         stmt = (
             select(cls)
             .where(cls.user_id == user_id)
@@ -625,7 +676,7 @@ class FunFishRecord(BaseModel, table=True):
         if stock <= 0:
             return 0, False
 
-        sold = min(stock, max(1, amount))
+        sold = min(stock, amount)
         row.sold += sold
         return sold, True
 
@@ -800,6 +851,40 @@ class FunItem(BaseModel, table=True):
 
     @classmethod
     @with_session
+    async def claim_once(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        item: str,
+    ) -> bool:
+        """一次性标记（成就徽记等）：第一次返回 True 并记 1，之后永远 False。
+
+        检查与写入在同一写事务里完成，并发结算只有一路能拿到 True。
+        """
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.item == item)
+        )
+        row = (await session.execute(stmt)).scalars().first()
+        if row is not None:
+            if row.count > 0:
+                return False
+            row.count = 1
+            return True
+        session.add(cls(user_id=user_id, bot_id=bot_id, group_id="", item=item, count=1))
+        try:
+            await session.flush()
+        except IntegrityError:
+            await session.rollback()
+            return False
+        return True
+
+    @classmethod
+    @with_session
     async def spend(
         cls,
         session: AsyncSession,
@@ -898,13 +983,13 @@ class FunKeybox(BaseModel, table=True):
         group_id: str,
         today_key: str,
         need: int,
+        key_item: str = "",
     ) -> tuple["FunKeybox", bool, bool]:
         """每天最多掉一片；返回 (行, 是否掉落, 是否合成钥匙)。
 
         **钥匙只存在 ``FunItem`` 里**（``key_wood`` 等，按等级分开）。
-        这里合成成功只返回 ``earned=True``，由调用方去 ``FunItem.add``，
-        不再偷偷给本表的 ``keys`` 加一 —— 否则同一个碎片会同时点亮两个账本，
-        钱包里显示「5 把钥匙」，开箱却提示「你没有钥匙」。
+        传 ``key_item`` 时合成成功的钥匙在**同一写事务**里进背包：
+        先清碎片再另行 FunItem.add 的话，第二步失败碎片就白丢了。
         """
         row = await cls.get_or_create(user_id, bot_id, group_id)
         # 幂等检查必须在写事务内：同时敲木鱼/抛竿时也只能领一片。
@@ -919,6 +1004,8 @@ class FunKeybox(BaseModel, table=True):
 
         if row.pieces >= max(1, need):
             row.pieces = 0
+            if key_item:
+                await FunItem.add(user_id, bot_id, group_id, key_item, 1)
             return row, True, True
         return row, True, False
 
@@ -1589,9 +1676,10 @@ class FunPigDaily(BaseModel, table=True):
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
             .where(cls.date == date)
+            .order_by(asc(col(cls.id)))
         )
         result = await session.execute(stmt)
-        return result.scalar_one_or_none()
+        return result.scalars().first()
 
     @classmethod
     @with_session
@@ -1607,32 +1695,71 @@ class FunPigDaily(BaseModel, table=True):
         copies_after: int = 1,
         growth: int = 0,
         makeup: bool = False,
-    ) -> "FunPigDaily":
-        """写一条当日记录；同一天已存在时原样返回（并发下以先写入者为准）。"""
+    ) -> Tuple["FunPigDaily", bool]:
+        """原子占位当日记录：返回 (行, 是否本次新建)。
+
+        **调用方必须先拿到 created=True 再发收藏/积分**，否则并发两条
+        「今日小猪」会双发奖励。唯一索引 uq_funpigdaily_day 兜底。
+        """
         stmt = (
             select(cls)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
             .where(cls.date == date)
+            .order_by(asc(col(cls.id)))
         )
         result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
+        row = result.scalars().first()
         if row is not None:
-            return row
+            return row, False
 
         row = cls(
             user_id=user_id,
             bot_id=bot_id,
             date=date,
             pig_id=pig_id,
-            group_id="",
+            group_id=group_id,
             is_new=is_new,
             copies_after=copies_after,
             growth=growth,
             makeup=makeup,
         )
         session.add(row)
-        return row
+        try:
+            await session.flush()
+        except IntegrityError:
+            await session.rollback()
+            existing = (await session.execute(stmt)).scalars().first()
+            if existing is not None:
+                return existing, False
+            raise
+        return row, True
+
+    @classmethod
+    @with_session
+    async def update_daily(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        date: str,
+        is_new: bool,
+        copies_after: int,
+        growth: int,
+    ) -> None:
+        """占位成功后回填收藏结果（抽猪流程：先占位 → 加收藏 → 回填）。"""
+        stmt = (
+            select(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+            .where(cls.date == date)
+            .order_by(asc(col(cls.id)))
+        )
+        row = (await session.execute(stmt)).scalars().first()
+        if row is not None:
+            row.is_new = is_new
+            row.copies_after = copies_after
+            row.growth = growth
 
     @classmethod
     @with_read_session
@@ -1659,6 +1786,7 @@ class FunPigDaily(BaseModel, table=True):
         stmt = (
             select(cls)
             .where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id)
             .where(cls.date == date)
         )
         result = await session.execute(stmt)
@@ -1805,6 +1933,61 @@ class FunPigRoast(BaseModel, table=True):
         return row
 
     @classmethod
+    @with_session
+    async def claim_self_roast(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        pig_id: str,
+        pig_name: str,
+        date: str,
+        created_at: int,
+    ) -> Tuple[bool, Optional["FunPigCollection"]]:
+        """原子占住「今天烤自己一次」：已烤过返回 (False, None)。
+
+        占位成功时同一写事务里记流水 + 收藏成长 +1，
+        避免「查历史 → 加成长 → 记流水」三步之间被并发重复加餐。
+        """
+        exists = (
+            await session.execute(
+                select(cls.id)
+                .where(cls.user_id == user_id)
+                .where(cls.bot_id == bot_id)
+                .where(cls.date == date)
+                .where(cls.kind == "self")
+                .limit(1)
+            )
+        ).first()
+        if exists is not None:
+            return False, None
+        session.add(
+            cls(
+                user_id=user_id,
+                bot_id=bot_id,
+                group_id=group_id,
+                target_id=user_id,
+                target_name=pig_name,
+                date=date,
+                result="success",
+                kind="self",
+                created_at=created_at,
+            )
+        )
+        collection = (
+            await session.execute(
+                select(FunPigCollection)
+                .where(FunPigCollection.user_id == user_id)
+                .where(FunPigCollection.bot_id == bot_id)
+                .where(FunPigCollection.pig_id == pig_id)
+            )
+        ).scalars().first()
+        if collection is not None:
+            collection.growth_bonus += 1
+        return True, collection
+
+    @classmethod
     @with_read_session
     async def list_by_date(
         cls, session: AsyncSession, bot_id: str, group_id: str, date: str
@@ -1815,7 +1998,7 @@ class FunPigRoast(BaseModel, table=True):
             .where(cls.group_id == group_id)
             .where(cls.date == date)
             .order_by(desc(col(cls.id)))
-            .limit(50)
+            .limit(500)
         )
         result = await session.execute(stmt)
         return list(result.scalars().all())
@@ -1879,6 +2062,39 @@ class FunPigCharge(BaseModel, table=True):
             row.charges = charges
             row.updated_at = updated_at
         return row
+
+    @classmethod
+    @with_session
+    async def consume_charge(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        now: int,
+        cap: int,
+        recover: int,
+    ) -> Tuple["FunPigCharge", bool]:
+        """原子「补算恢复 + 扣一次配额」：返回 (行, 是否扣成功)。
+
+        读事务算恢复、写事务存绝对值的两步做法，并发两烤会互相覆盖，
+        一份配额烤两次。恢复与扣减必须在同一写事务里完成。
+        """
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        row = (await session.execute(stmt)).scalars().first()
+        if row is None:
+            row = cls(user_id=user_id, bot_id=bot_id, charges=cap, updated_at=now)
+            session.add(row)
+        else:
+            gained = max(0, (now - row.updated_at) // max(1, recover))
+            if gained > 0:
+                row.charges = min(cap, row.charges + int(gained))
+                row.updated_at = (
+                    now if row.charges >= cap else row.updated_at + int(gained) * recover
+                )
+        if row.charges <= 0:
+            return row, False
+        row.charges -= 1
+        return row, True
 
 
 class FunSchulteRecord(BaseModel, table=True):
@@ -2032,9 +2248,13 @@ class FunSchulteRecord(BaseModel, table=True):
         cls, session: AsyncSession, user_id: str, bot_id: str
     ) -> int:
         """完成次数（个人）。"""
-        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-        result = await session.execute(stmt)
-        return len(list(result.scalars().all()))
+        stmt = (
+            select(func.count())
+            .select_from(cls)
+            .where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id)
+        )
+        return int((await session.execute(stmt)).scalar() or 0)
 
 
     @classmethod
@@ -2152,7 +2372,7 @@ class FunPoint(BaseModel, table=True):
         group_id: str,
         nickname: str = "",
     ) -> None:
-        """群内出现登记（本群积分榜的名额来源），INSERT OR IGNORE。"""
+        """群内出现登记（本群积分榜的名额来源），撞唯一索引即忽略。"""
         if not group_id:
             return
         exists = (
@@ -2166,14 +2386,11 @@ class FunPoint(BaseModel, table=True):
         ).first()
         if exists is not None:
             return
-        await session.execute(
-            text(
-                "INSERT OR IGNORE INTO funpoint "
-                "(user_id, bot_id, group_id, nickname, score, earned, spent, last_at) "
-                "VALUES (:u, :b, :g, :n, 0, 0, 0, 0)"
-            ),
-            {"u": user_id, "b": bot_id, "g": group_id, "n": nickname},
-        )
+        session.add(cls(user_id=user_id, bot_id=bot_id, group_id=group_id, nickname=nickname))
+        try:
+            await session.flush()
+        except IntegrityError:
+            await session.rollback()
 
     @classmethod
     async def _bump_group(
@@ -2263,12 +2480,32 @@ class FunPoint(BaseModel, table=True):
             row.last_at = int(time.time())
             # 本群额度同步减少，保证群榜合计不超过真实拥有
             if group_id:
-                group_row = await cls._bump_group(
-                    session, user_id, bot_id, group_id, -spent
-                )
-                if group_row is not None:
-                    pass
+                await cls._bump_group(session, user_id, bot_id, group_id, -spent)
         return spent
+
+    @classmethod
+    @with_session
+    async def refund_points(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        amount: int,
+    ) -> None:
+        """退还刚扣的积分：只回余额、冲减累计消耗，**不算进账**。
+
+        并发兜底退款若走 add_points 会被记进 earned/今日进账，可刷累计与群榜。
+        """
+        if amount <= 0:
+            return
+        row = await cls._wallet(session, user_id, bot_id, create=True)
+        if row is None:  # pragma: no cover
+            return
+        row.score += amount
+        row.spent = max(0, row.spent - amount)
+        row.last_at = int(time.time())
+        await cls._bump_group(session, user_id, bot_id, group_id, amount)
 
     @classmethod
     @with_read_session
@@ -2729,30 +2966,52 @@ class FunSignIn(BaseModel, table=True):
         today: str,
         yesterday: str,
     ) -> tuple["FunSignIn", bool, int]:
-        """签到一次，返回 (行, 是否新签到, 连续天数)。"""
-        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-        row = (await session.execute(stmt)).scalar_one_or_none()
+        """签到一次，返回 (行, 是否新签到, 连续天数)。
 
-        if row is None:
-            row = cls(
-                user_id=user_id,
-                bot_id=bot_id,
+        「没签过今天」的判定与更新在同一条条件 UPDATE 里完成，
+        并发两条签到只有一条能拿到 fresh=True（跨数据库后端也成立）。
+        """
+        where = (cls.user_id == user_id, cls.bot_id == bot_id)
+        new_streak = case((cls.last_date == yesterday, cls.streak + 1), else_=1)
+        result = await session.execute(
+            update(cls)
+            .where(*where)
+            .where(cls.last_date != today)
+            .values(
+                streak=new_streak,
                 last_date=today,
-                streak=1,
-                best_streak=1,
-                total_days=1,
+                total_days=cls.total_days + 1,
+                best_streak=case(
+                    (new_streak > cls.best_streak, new_streak),
+                    else_=cls.best_streak,
+                ),
             )
-            session.add(row)
-            return row, True, 1
-
-        if row.last_date == today:
+        )
+        row = (await session.execute(select(cls).where(*where))).scalars().first()
+        if result.rowcount:
+            return row, True, row.streak
+        if row is not None:
             return row, False, row.streak
 
-        row.streak = row.streak + 1 if row.last_date == yesterday else 1
-        row.last_date = today
-        row.total_days += 1
-        row.best_streak = max(row.best_streak, row.streak)
-        return row, True, row.streak
+        row = cls(
+            user_id=user_id,
+            bot_id=bot_id,
+            last_date=today,
+            streak=1,
+            best_streak=1,
+            total_days=1,
+        )
+        session.add(row)
+        try:
+            await session.flush()
+        except IntegrityError:
+            # 并发首签撞唯一索引：以先写入者为准
+            await session.rollback()
+            existing = (await session.execute(select(cls).where(*where))).scalars().first()
+            if existing is not None:
+                return existing, False, existing.streak
+            raise
+        return row, True, 1
 
     @classmethod
     @with_read_session
@@ -2936,6 +3195,111 @@ _MERGE_PLAN: List[Tuple[str, Tuple[str, ...], Tuple[str, ...]]] = [
 ]
 
 
+def _dialect_name() -> str:
+    dialect = getattr(engine, "dialect", None)
+    return getattr(dialect, "name", "sqlite")
+
+
+def _insert_ignore(table: str, cols: str, select_sql: str) -> str:
+    """「存在即忽略」的 INSERT ... SELECT，按数据库方言生成。"""
+    name = _dialect_name()
+    if name == "mysql":
+        return f"INSERT IGNORE INTO {table} ({cols}) {select_sql}"
+    if name == "postgresql":
+        return f"INSERT INTO {table} ({cols}) {select_sql} ON CONFLICT DO NOTHING"
+    return f"INSERT OR IGNORE INTO {table} ({cols}) {select_sql}"
+
+
+async def _merge_group_rows(
+    model: type, keys: Tuple[str, ...], sums: Tuple[str, ...]
+) -> int:
+    """把同一 (user_id, bot_id, *keys) 的历史多群行合并成一行。
+
+    - 有求和列：合计写进保留行（计数类数据不丢）；
+    - 无求和列：保留最新一行（状态类数据以最近为准）。
+    表名/列名全部来自模块内的 _MERGE_PLAN 常量与模型元数据，无注入面。
+    """
+    table = model.__table__.name
+    key_cols = ("user_id", "bot_id", *keys)
+    group_by = ", ".join(key_cols)
+    keep = "MIN(id)" if sums else "MAX(id)"
+    where = " AND ".join(f"{col} = :{col}" for col in key_cols)
+
+    async with async_maker() as session:
+        dup = (
+            await session.execute(
+                text(
+                    f"SELECT {group_by}, {keep} AS keep_id FROM {table} "
+                    f"GROUP BY {group_by} HAVING COUNT(*) > 1"
+                )
+            )
+        ).mappings().all()
+        if not dup:
+            return 0
+
+        merged = 0
+        for row in dup:
+            params = {col: row[col] for col in key_cols}
+            keep_id = row["keep_id"]
+            if sums:
+                agg = ", ".join(f"COALESCE(SUM({col}), 0)" for col in sums)
+                totals = (
+                    await session.execute(
+                        text(f"SELECT {agg} FROM {table} WHERE {where}"), params
+                    )
+                ).one()
+                assignments = ", ".join(f"{col} = :sum_{i}" for i, col in enumerate(sums))
+                await session.execute(
+                    text(f"UPDATE {table} SET {assignments} WHERE id = :keep_id"),
+                    {
+                        **{f"sum_{i}": int(totals[i] or 0) for i in range(len(sums))},
+                        "keep_id": keep_id,
+                    },
+                )
+            result = await session.execute(
+                text(f"DELETE FROM {table} WHERE {where} AND id != :keep_id"),
+                {**params, "keep_id": keep_id},
+            )
+            merged += int(result.rowcount or 0)
+        await session.commit()
+        return merged
+
+
+# 合并完成后才能建的唯一索引：从此并发也插不出第二条「按人一份」
+_PER_USER_INDEXES = [
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_funfishstat_owner ON funfishstat (user_id, bot_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_funfishrecord_owner ON funfishrecord (user_id, bot_id, fish_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_funitem_owner ON funitem (user_id, bot_id, item)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_funkeybox_owner ON funkeybox (user_id, bot_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_funpigdaily_day ON funpigdaily (user_id, bot_id, date)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_funpigcollection_owner ON funpigcollection (user_id, bot_id, pig_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_funpigcharge_owner ON funpigcharge (user_id, bot_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_funsignin_owner ON funsignin (user_id, bot_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_funuserprofile_owner ON funuserprofile (user_id, bot_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_funsuperpowervote_user ON funsuperpowervote (user_id, bot_id, day)",
+    # 高频点查/群榜过滤的组合索引
+    "CREATE INDEX IF NOT EXISTS idx_funpigdaily_group_day ON funpigdaily (bot_id, group_id, date)",
+    "CREATE INDEX IF NOT EXISTS idx_funpigroast_group_day ON funpigroast (bot_id, group_id, date)",
+    "CREATE INDEX IF NOT EXISTS idx_funpigroast_user_day ON funpigroast (user_id, bot_id, date)",
+    "CREATE INDEX IF NOT EXISTS idx_funsuperpowervote_day ON funsuperpowervote (bot_id, day)",
+    "CREATE INDEX IF NOT EXISTS idx_funsuperpowercomment_day ON funsuperpowercomment (bot_id, day)",
+]
+
+# 这两张表不在 _MERGE_PLAN 里，建唯一索引前先去掉历史重复行（保留最新）
+_PRE_INDEX_DEDUP = [
+    "DELETE FROM funsignin WHERE id NOT IN (SELECT MAX(id) FROM funsignin GROUP BY user_id, bot_id)",
+    "DELETE FROM funsuperpowervote WHERE id NOT IN "
+    "(SELECT MAX(id) FROM funsuperpowervote GROUP BY user_id, bot_id, day)",
+]
+
+
+async def _ensure_per_user_indexes() -> None:
+    async with async_maker() as session:
+        for statement in _PRE_INDEX_DEDUP + _PER_USER_INDEXES:
+            await session.execute(text(statement))
+        await session.commit()
+
+
 
 
 async def _seed_wallets() -> None:
@@ -2976,21 +3340,21 @@ async def _seed_wallets() -> None:
         "CREATE UNIQUE INDEX IF NOT EXISTS uq_funpointwallet_user "
         "ON FunPointWallet (user_id, bot_id)",
         # 3) 缺啥补啥（并发安全）
-        """
-        INSERT OR IGNORE INTO funmeritwallet
-            (user_id, bot_id, nickname, merit, earned, today_merit, today_date,
-             knocks, incense, knock_today, knock_date)
-        SELECT user_id, bot_id, MAX(nickname), SUM(merit), SUM(merit), 0, '',
-               SUM(knocks), SUM(incense), 0, ''
-        FROM funmerit GROUP BY user_id, bot_id
-        """,
-        """
-        INSERT OR IGNORE INTO funpointwallet
-            (user_id, bot_id, nickname, score, earned, spent, last_at)
-        SELECT user_id, bot_id, MAX(nickname), SUM(score), SUM(earned),
-               SUM(spent), COALESCE(MAX(last_at), 0)
-        FROM funpoint GROUP BY user_id, bot_id
-        """,
+        _insert_ignore(
+            "funmeritwallet",
+            "user_id, bot_id, nickname, merit, earned, today_merit, today_date, "
+            "knocks, incense, knock_today, knock_date",
+            "SELECT user_id, bot_id, MAX(nickname), SUM(merit), SUM(merit), 0, '', "
+            "SUM(knocks), SUM(incense), 0, '' "
+            "FROM funmerit GROUP BY user_id, bot_id",
+        ),
+        _insert_ignore(
+            "funpointwallet",
+            "user_id, bot_id, nickname, score, earned, spent, last_at",
+            "SELECT user_id, bot_id, MAX(nickname), SUM(score), SUM(earned), "
+            "SUM(spent), COALESCE(MAX(last_at), 0) "
+            "FROM funpoint GROUP BY user_id, bot_id",
+        ),
         # 4) 老钱包行补「累计获得」：至少等于当前余额，解锁进度不会因为升级回退
         "UPDATE funmeritwallet SET earned = merit WHERE earned IS NULL OR earned < merit",
     ]
@@ -3051,19 +3415,19 @@ async def _seed_membership() -> None:
     from gsuid_core.utils.database import base_models as _base_models
 
     statements = [
-        """
-        INSERT OR IGNORE INTO funmerit
-            (user_id, bot_id, group_id, nickname, merit, today_merit, today_date,
-             knocks, incense, knock_today, knock_date)
-        SELECT user_id, bot_id, group_id, nickname, 0, 0, '', 0, 0, 0, ''
-        FROM funuserprofile WHERE group_id != ''
-        """,
-        """
-        INSERT OR IGNORE INTO funpoint
-            (user_id, bot_id, group_id, nickname, score, earned, spent, last_at)
-        SELECT user_id, bot_id, group_id, nickname, 0, 0, 0, 0
-        FROM funuserprofile WHERE group_id != ''
-        """,
+        _insert_ignore(
+            "funmerit",
+            "user_id, bot_id, group_id, nickname, merit, today_merit, today_date, "
+            "knocks, incense, knock_today, knock_date",
+            "SELECT user_id, bot_id, group_id, nickname, 0, 0, '', 0, 0, 0, '' "
+            "FROM funuserprofile WHERE group_id != ''",
+        ),
+        _insert_ignore(
+            "funpoint",
+            "user_id, bot_id, group_id, nickname, score, earned, spent, last_at",
+            "SELECT user_id, bot_id, group_id, nickname, 0, 0, 0, 0 "
+            "FROM funuserprofile WHERE group_id != ''",
+        ),
     ]
 
     async with _base_models.async_maker() as session:
@@ -3098,11 +3462,20 @@ async def _apply_schema_patch(statement: str) -> Optional[str]:
         return None
 
 
+_SCHEMA_CHECK_DONE = False
+_SCHEMA_TASK: Optional[asyncio.Task] = None
+
+
 async def _ensure_funuid_schema() -> None:
     """建表 + 给老库补列（幂等；已存在会报错，忽略即可）。"""
+    global _SCHEMA_CHECK_DONE
     # 测试 / 未初始化环境里 engine 可能还是个占位字符串，直接跳过
     if not hasattr(engine, "begin"):
         return
+    # import 期任务与 on_core_start 兜底只跑一份，避免并发双跑
+    if _SCHEMA_CHECK_DONE:
+        return
+    _SCHEMA_CHECK_DONE = True
 
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)
@@ -3118,11 +3491,12 @@ async def _ensure_funuid_schema() -> None:
         _cleanup_fake_groups,
         _seed_membership,
         _migrate_per_user_tables,
+        _ensure_per_user_indexes,
     ):
         migrate_results.append(await asyncio.gather(step(), return_exceptions=True))
     for result in migrate_results:
         if isinstance(result, BaseException):
-            logger.debug(f"[FunUID] 按人合并失败: {result}")
+            logger.warning(f"[FunUID] 数据迁移/索引步骤失败: {result!r}")
     for statement, result in zip(_FUNUID_SCHEMA_PATCHES, results):
         if isinstance(result, BaseException):
             logger.debug(f"[FunUID] schema patch 失败: {statement} -> {result}")
@@ -3131,15 +3505,15 @@ async def _ensure_funuid_schema() -> None:
 
 
 def _schedule_schema_patch() -> None:
+    global _SCHEMA_TASK
     coro = _ensure_funuid_schema()
-    scheduled = False
     # import 时可能没有事件循环（测试 / 离线脚本）：那时不排任务，交给 on_core_start 兜底
     with contextlib.suppress(RuntimeError):
-        asyncio.create_task(coro)
-        scheduled = True
-    if not scheduled:
-        coro.close()
-        logger.debug("[FunUID] 无运行中事件循环，schema 自检交给 on_core_start")
+        # 持有引用，防止任务被 GC 提前回收
+        _SCHEMA_TASK = asyncio.create_task(coro)
+        return
+    coro.close()
+    logger.debug("[FunUID] 无运行中事件循环，schema 自检交给 on_core_start")
 
 
 @on_core_start(priority=-60)

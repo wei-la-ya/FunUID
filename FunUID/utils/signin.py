@@ -5,7 +5,7 @@
 - 每次签到 **+5 积分**（``point_sign``）
 - 连签第 **10** 天额外 **+10**、第 **20** 天额外 **+30**、第 **30** 天额外 **+50**
   （``sign_bonus_10`` / ``sign_bonus_20`` / ``sign_bonus_30``）
-- 断签从 1 重新计；连签超过 30 天按 30 天档位继续给（每 10 天一次）
+- 断签从 1 重新计；连签超过 30 天按 30/20/10 的倍数循环判档（见 ``bonus_of``）
 - 签到记录跨群共用：一个人一天只能签一次
 """
 
@@ -25,7 +25,7 @@ MILESTONES: Tuple[int, ...] = (10, 20, 30)
 
 
 def _base_points() -> int:
-    return max(0, cfg_int("point_sign") or 5)
+    return max(0, cfg_int("point_sign"))
 
 
 def bonus_of(streak: int) -> int:
@@ -33,23 +33,26 @@ def bonus_of(streak: int) -> int:
     if streak <= 0:
         return 0
     if streak % 30 == 0:
-        return max(0, cfg_int("sign_bonus_30") or 50)
+        return max(0, cfg_int("sign_bonus_30"))
     if streak % 20 == 0:
-        return max(0, cfg_int("sign_bonus_20") or 30)
+        return max(0, cfg_int("sign_bonus_20"))
     if streak % 10 == 0:
-        return max(0, cfg_int("sign_bonus_10") or 10)
+        return max(0, cfg_int("sign_bonus_10"))
     return 0
 
 
 def next_milestone(streak: int) -> int:
-    """距离下一个里程碑还差几天（已满 30 就按 30 的倍数算）。"""
-    if streak <= 0:
-        return MILESTONES[0]
-    for step in MILESTONES:
-        if streak < step:
-            return step - streak
-    remainder = streak % 30
-    return 30 - remainder if remainder else 30
+    """距离下一个**实际有奖**的连签里程碑还差几天。
+
+    bonus_of 按 30/20/10 的优先级判档（60 天一循环），不能简单按 30 取余：
+    连签 35 天时下一个有奖日是第 40 天（20 的倍数），不是第 60 天。
+    管理员把某档配成 0 时该档不算有奖，直接跳过。
+    """
+    start = max(0, streak)
+    for step in range(1, 61):
+        if bonus_of(start + step) > 0:
+            return step
+    return 30  # 所有档位都配成 0 时的兜底文案
 
 
 async def sign_in(

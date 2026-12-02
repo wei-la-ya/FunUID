@@ -97,10 +97,10 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     ),
     "fish_bait_price": GsIntConfig(
         title="鱼饵价格",
-        desc="积分与功德同价：买一个鱼饵要多少。默认 15——"
+        desc="积分与功德同价：买一个鱼饵要多少。默认 18——"
         "一竿期望卖价约 15~18 积分（普通 10 / 稀有 30 / 史诗 90 / 传说 300 / 珍品 800），"
-        "所以买饵钓鱼是「回本 + 略赚」，不是倒贴",
-        data=15,
+        "买饵钓鱼大致回本，不是印钞机",
+        data=18,
         max_value=100000,
     ),
     "fish_merit": GsIntConfig(
@@ -108,6 +108,12 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         desc="实际值按稀有度倍率（普通1 / 稀有3 / 史诗8 / 传说25）放大",
         data=2,
         max_value=100,
+    ),
+    "fish_merit_daily_cap": GsIntConfig(
+        title="钓鱼功德每日上限",
+        desc="钓鱼所得功德每天最多多少，0 表示不限；与木鱼上限分开计",
+        data=200,
+        max_value=100000,
     ),
     "keybox_divider": GsDivider(title="钥匙宝箱", desc=""),
     "keybox_enable": GsBoolConfig(title="启用钥匙宝箱", desc="关闭后不掉碎片也不能开箱", data=True),
@@ -419,9 +425,17 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     ),
     "misc_divider": GsDivider(title="其它", desc=""),
     "only_group": GsBoolConfig(
-        title="仅群聊可用",
-        desc="关闭后私聊也能用（抢答类玩法在私聊无意义）",
-        data=True,
+        title="仅群聊可用（全局）",
+        desc="默认关闭。开启后私聊一律拦截（档案记录与超能力审核除外）；"
+        "只想限制个别功能时用下面的「功能会话范围」",
+        data=False,
+    ),
+    "feature_scope": GsStrConfig(
+        title="功能会话范围",
+        desc="每行「功能=群聊」或「功能=私聊」，限制单个功能只能在群聊/私聊用；"
+        "没列出的功能两边都能用。功能名：钓鱼/木鱼/小猪/抢答/舒尔特/守岸人/"
+        "超能力/菜谱/每日密码/商店/签到/主页/菜单。例如 抢答=群聊",
+        data="",
     ),
     "prefix_hint": GsStrConfig(
         title="徽记",

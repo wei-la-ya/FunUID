@@ -32,16 +32,18 @@ async def schulte_start(bot: Bot, ev: Event) -> None:
         await bot.send(BUTTON_ONLY_TIP)
         return
 
-    await bot.send(
-        await start(
-            str(ev.user_id),
-            sender_name(ev),
-            str(ev.bot_id),
-            gid(ev),
-            group_chat=not is_private(ev),
-            bot=bot,
-        )
+    # start() 传入 bot 时会自己发送方格（计时从发送完成后开始），返回空列表；
+    # 只有冷却 / 未开启等提示才走这里的发送。
+    messages = await start(
+        str(ev.user_id),
+        sender_name(ev),
+        str(ev.bot_id),
+        gid(ev),
+        group_chat=not is_private(ev),
+        bot=bot,
     )
+    if messages:
+        await bot.send(messages)
 
 
 @sv_schulte.on_regex(r"^#?st\|([0-9a-f]+)\|([0-9a-f]+)\|(\d+)$", block=True)

@@ -135,22 +135,33 @@ async def superpower_comment(bot: Bot, ev: Event) -> None:
 
 @sv_superpower_review.on_fullmatch(("超能力联系主人", "超能力设置审核地点"), block=True)
 async def superpower_contact_master(bot: Bot, ev: Event) -> None:
-    """把当前会话设为超能力评论的待审推送地点（主人）。"""
+    """把当前私聊设为超能力评论的待审推送地点（主人）。
+
+    审核推送固定走私聊：群里发本命令只提示，不登记群会话。
+    """
     if not cfg_bool("superpower_enable"):
         return
 
-    # 只保留最新注册的这一处，避免多个群同时收到待审
+    if str(ev.user_type or "") != "direct":
+        await bot.send(
+            tip(
+                "待审评论固定推送到主人私聊。请在私聊里发送本命令指定推送会话；"
+                "审核命令（通过/拒绝/待审）在群里也能直接用。"
+            )
+        )
+        return
+
+    # 只保留最新注册的这一处，避免多个私聊同时收到待审
     await Subscribe.delete_row(task_name=REVIEW_TARGET_TASK)
     await gs_subscribe.add_subscribe("session", REVIEW_TARGET_TASK, ev)
 
-    where = "本群" if str(ev.user_type) == "group" else "本会话"
     await bot.send(
         panel(
             "\n".join(
                 [
                     "## ✅ 已设置待审推送地点",
                     "",
-                    f"> 之后 `#评论` 提交的内容会推送到{where}，带「通过 / 拒绝」按钮。",
+                    "> 之后 `#评论` 提交的内容会推送到本私聊，带「通过 / 拒绝」按钮。",
                 ]
             ),
             [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")]],
@@ -179,10 +190,14 @@ async def _notify_master(
         logger.warning("[FunUID] 未配置主人，超能力评论已入待审但无人可审")
         return cfg_bool("superpower_allow_no_master")
 
-    # 1) 最先看「#超能力联系主人」注册的地点
+    # 1) 最先看「#超能力联系主人」注册的私聊（审核推送固定私聊；
+    #    历史遗留的群登记忽略）
     targets = await gs_subscribe.get_subscribe(REVIEW_TARGET_TASK)
-    if targets:
-        target = list(targets)[-1]
+    target = next(
+        (t for t in reversed(list(targets or [])) if str(t.user_type) == "direct"),
+        None,
+    )
+    if target is not None:
         # 私聊消息不能带 permisson=0/specify_user_ids，否则按钮点不动
         owner = _owner_for(str(target.user_type), masters, str(target.user_id))
         logger.info(

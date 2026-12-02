@@ -8,6 +8,7 @@
 """
 
 import random
+import time
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from gsuid_core.models import Message
@@ -250,13 +251,30 @@ EXTRA_KNOCK_TEXTS = [
 ]
 
 
+# 音效包持有情况的短 TTL 缓存：纯文案差异，不值得每敲一下查一次 SQL。
+# 刚买音效包最多 60 秒后才换拟声词，可接受。
+_SKIN_CACHE: Dict[Tuple[str, str], Tuple[bool, float]] = {}
+_SKIN_TTL = 60.0
+
+
 async def _sound_pools(
     user_id: str, bot_id: str, group_id: str
 ) -> Tuple[Sequence[str], Sequence[str]]:
     """(单敲池, 连敲池)；买了音效包就多一套。"""
-    owns_skin = (
-        await FunItem.get_count(user_id, bot_id, group_id, "skin_knock") > 0
-    )
+    key = (user_id, bot_id)
+    now = time.monotonic()
+    cached = _SKIN_CACHE.get(key)
+    if cached is not None and now - cached[1] < _SKIN_TTL:
+        owns_skin = cached[0]
+    else:
+        owns_skin = (
+            await FunItem.get_count(user_id, bot_id, group_id, "skin_knock") > 0
+        )
+        _SKIN_CACHE[key] = (owns_skin, now)
+        if len(_SKIN_CACHE) > 1000:
+            for stale_key, (_owns, stamp) in list(_SKIN_CACHE.items()):
+                if now - stamp >= _SKIN_TTL:
+                    _SKIN_CACHE.pop(stale_key, None)
     if owns_skin:
         return [*KNOCK_TEXTS, *EXTRA_KNOCK_TEXTS], COMBO_TEXTS
     return KNOCK_TEXTS, COMBO_TEXTS
@@ -390,15 +408,11 @@ async def incense(
     """
     today = today_key()
 
-    # 1) 每天的免费香烛
+    # 1) 每天的免费香烛（同一事务进背包，不再单独 FunItem.add）
     free = max(0, cfg_int("incense_free_daily"))
     granted = await FunMerit.claim_free_incense(
-        user_id, bot_id, group_id, today, free
+        user_id, bot_id, group_id, today, free, item=INCENSE_TIERS[0].item
     )
-    if granted:
-        await FunItem.add(
-            user_id, bot_id, group_id, INCENSE_TIERS[0].item, granted
-        )
 
     stock = await _incense_stock(user_id, bot_id, group_id)
     total = sum(stock.values())
@@ -456,10 +470,9 @@ async def incense(
             [[btn("商店", "商店"), btn("上香", "上香")]],
         ), False
 
-    # 4) 记账：上香次数 +1、香火值 +value
-    before_row = await FunMerit.get_merit(user_id, bot_id, group_id)
-    before_value = before_row.incense_value if before_row is not None else 0
-    row = await FunMerit.burn_incense(
+    # 4) 记账：上香次数 +1、香火值 +value；before 值在同一写事务内取得，
+    # 并发两炷香不会读到同一个 before 把里程碑奖励发两次
+    row, before_value = await FunMerit.burn_incense(
         user_id, bot_id, group_id, tier.value, nickname
     )
 
@@ -666,8 +679,7 @@ async def rank(
         ]
         return panel("\n".join(lines), [[btn("敲一下", "敲")]])
 
-    group_rows = await FunMerit.get_group_rows(bot_id, group_id)
-    total = sum(item.merit for item in group_rows)
+    total = await FunMerit.group_total_of(bot_id, group_id)
 
     table_rows: List[Sequence[str]] = []
     for index, item in enumerate(rows_db):

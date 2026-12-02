@@ -19,7 +19,7 @@
 import time
 import asyncio
 import secrets
-from typing import Dict, List, Tuple, Optional
+from typing import Dict, List, Set, Tuple, Optional
 from dataclasses import field, dataclass
 
 from gsuid_core.models import Message
@@ -69,6 +69,44 @@ SESSIONS: Dict[str, Session] = {}
 USER_INDEX: Dict[str, str] = {}
 # "bot:user" -> 上次开局时刻（monotonic），用于频率限制
 LAST_START: Dict[str, float] = {}
+# 超时任务必须持有引用，否则可能被 GC（与 xieyin.TASKS 同一套做法）
+TASKS: Set[asyncio.Task] = set()
+# 最近已结算的 sid -> 结算时刻（monotonic）。桥接端会把同一次点击投递两次，
+# 第二次到达时对局已 drop，靠它识别「重复投递」并静默忽略，而不是误回
+# 「这局已经结束了」。有界 + 短 TTL，只覆盖投递抖动的时间窗。
+DONE_SIDS: Dict[str, float] = {}
+_DONE_TTL = 60.0
+_DONE_MAX = 64
+
+
+def _retire(task: asyncio.Task) -> None:
+    """任务收尾：移出集合，并把异常标记成「已取出」，避免无人消费的告警。"""
+    TASKS.discard(task)
+    if not task.cancelled():
+        task.exception()
+
+
+def _schedule(coro) -> None:
+    task = asyncio.create_task(coro)
+    TASKS.add(task)
+    task.add_done_callback(_retire)
+
+
+def _remember_done(sid: str) -> None:
+    now = time.monotonic()
+    DONE_SIDS[sid] = now
+    if len(DONE_SIDS) > _DONE_MAX:
+        for old_sid, stamp in list(DONE_SIDS.items()):
+            if now - stamp > _DONE_TTL:
+                DONE_SIDS.pop(old_sid, None)
+        # TTL 清完仍超界（短时间内大量结算）就按插入序淘汰最旧的
+        while len(DONE_SIDS) > _DONE_MAX:
+            DONE_SIDS.pop(next(iter(DONE_SIDS)), None)
+
+
+def _recently_done(sid: str) -> bool:
+    stamp = DONE_SIDS.get(sid)
+    return stamp is not None and time.monotonic() - stamp <= _DONE_TTL
 
 
 def _user_key(bot_id: str, user_id: str) -> str:
@@ -93,6 +131,7 @@ def _drop(session: Session) -> None:
     key = _user_key(session.bot_id, session.user_id)
     if USER_INDEX.get(key) == session.sid:
         USER_INDEX.pop(key, None)
+    _remember_done(session.sid)
 
 
 def _fmt(ms: int) -> str:
@@ -189,7 +228,11 @@ async def start(
     group_chat: bool = True,
     bot: Optional[object] = None,
 ) -> List[Message]:
-    """开始训练：有冷却；已有对局直接作废（与原版一致）。"""
+    """开始训练：有冷却；已有对局直接作废（与原版一致）。
+
+    传入 ``bot`` 时由本函数直接发送方格消息（计时从发送完成后开始），
+    返回空列表；``bot`` 为空时返回消息列表，由调用方自己发送。
+    """
     if not cfg_bool("schulte_enable"):
         return tip("舒尔特方格未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
 
@@ -225,8 +268,6 @@ async def start(
         bot=bot,
     )
     SESSIONS[session.sid] = session
-    if bot is not None:
-        asyncio.create_task(_timeout(session.sid))
     USER_INDEX[_user_key(bot_id, user_id)] = session.sid
 
     content = "\n".join(
@@ -239,7 +280,21 @@ async def start(
             "> 点错立刻结束，计时从这条消息开始",
         ]
     )
-    return panel(content, _grid_rows(session))
+    messages = panel(content, _grid_rows(session))
+    if bot is None:
+        # 没有 bot（测试 / 旧调用）：维持原接口，由调用方自己发送
+        return messages
+
+    # 计时起点 = 消息**发送完成**后，网络延迟不计入成绩。
+    # 发送失败要把已登记的 session 清掉，不能留一局点不了的死局。
+    try:
+        await bot.send(messages)
+    except BaseException:
+        _drop(session)
+        raise
+    session.started_at = time.monotonic()
+    _schedule(_timeout(session.sid))
+    return []
 
 
 async def click(
@@ -260,6 +315,10 @@ async def click(
     """
     session = SESSIONS.get(sid)
     if session is None:
+        # 刚结算的 sid 又收到点击 = 桥接端重复投递，静默忽略，
+        # 不能回「这局已经结束了」打扰玩家。
+        if _recently_done(sid):
+            return None, []
         return None, panel(
             "这局已经结束了，发 `#开始训练` 再来一局。",
             [[btn("开始训练", "开始训练"), btn("舒尔特排行", "舒尔特排行")]],

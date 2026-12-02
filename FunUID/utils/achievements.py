@@ -131,8 +131,11 @@ async def check_achievements(
     for achv in pending:
         if not _reached(achv, snap):
             continue
-        # 先记徽记再发奖：同一条成就不会被并发重复发
-        await FunItem.add(user_id, bot_id, group_id, f"{ACHV_PREFIX}{achv.key}", 1)
+        # 原子占徽记：并发结算只有一路拿到 True，拿不到就不发奖
+        if not await FunItem.claim_once(
+            user_id, bot_id, group_id, f"{ACHV_PREFIX}{achv.key}"
+        ):
+            continue
         if achv.reward_kind == "merit":
             await FunMerit.add_merit(
                 user_id, bot_id, group_id, achv.reward, today_key()

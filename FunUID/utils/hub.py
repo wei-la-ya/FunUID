@@ -128,14 +128,13 @@ async def maybe_drop_fragment(user_id: str, bot_id: str, group_id: str) -> str:
     today = today_key()
     need = max(1, cfg_int("keybox_fragments"))
     box, dropped, earned = await FunKeybox.add_fragment(
-        user_id, bot_id, group_id, today, need
+        user_id, bot_id, group_id, today, need,
+        key_item=key_item(CHEST_TIERS[0]),
     )
     if not dropped:
         return ""
     if earned:
-        await FunItem.add(
-            user_id, bot_id, group_id, key_item(CHEST_TIERS[0]), 1
-        )
+        # 合成出的钥匙已在 add_fragment 的同一事务里进背包，不要再单独 add
         return "\n\n🗝️ **碎片集齐，合成了一把普通钥匙！** 发 `#开宝箱` 打开它。"
 
     return f"\n\n🔑 掉了一片钥匙碎片（{box.pieces}/{need}）"
@@ -459,19 +458,19 @@ async def buy_key(
     count = max(1, min(20, count))
     unit = _key_unit_price(tier, currency)
     price = unit * count
-    today = today_key()
     unit_name = "功德" if currency == "merit" else "积分"
 
     if currency == "merit":
-        row = await FunMerit.get_merit(user_id, bot_id, group_id)
-        have = row.merit if row is not None else 0
-        if have < price:
+        # 原子扣款：查余额和扣钱分两步时，并发购买都能过余额检查（双花）
+        spent = await FunMerit.spend_merit(user_id, bot_id, group_id, price)
+        if spent < price:
+            row = await FunMerit.get_merit(user_id, bot_id, group_id)
+            have = row.merit if row is not None else 0
             return tip(
                 f"功德不够：{count} 把{tier.name}钥匙要 {price} 功德"
                 f"（{unit}/把，你有 {have}）。",
                 [[btn("敲木鱼", "木鱼"), btn("签到", "签到")]],
             )
-        await FunMerit.add_merit(user_id, bot_id, group_id, -price, today)
     else:
         # 先查余额再扣：spend_points 扣到 0 为止，直接扣会「钱没了、钥匙没到」
         have = await FunPoint.total_of(user_id, bot_id)
@@ -482,8 +481,8 @@ async def buy_key(
                 [[btn("签到", "签到"), btn("我的积分", "我的积分")]],
             )
         spent = await FunPoint.spend_points(user_id, bot_id, group_id, price)
-        if spent < price:  # 并发兜底：钱不够就把扣掉的还回去
-            await FunPoint.add_points(user_id, bot_id, group_id, spent)
+        if spent < price:  # 并发兜底：钱不够就把扣掉的还回去（不算进账）
+            await FunPoint.refund_points(user_id, bot_id, group_id, spent)
             return tip(
                 f"积分不够：{count} 把{tier.name}钥匙要 {price} 积分。",
                 [[btn("签到", "签到"), btn("我的积分", "我的积分")]],

@@ -334,6 +334,12 @@ def _key(bot_id: str, group_id: str) -> str:
     return f"{bot_id}:{group_id}"
 
 
+def has_running(bot_id: str, group_id: str) -> bool:
+    """本群是否有进行中的题（命令层用来决定「猜」这类别名要不要响应）。"""
+    running = ROUNDS.get(_key(bot_id, group_id))
+    return running is not None and not running.solved
+
+
 def _limit_seconds() -> int:
     """每题限时（秒），xyg 默认 100。"""
     return max(20, cfg_int("xieyin_expire"))
@@ -678,9 +684,12 @@ async def new_question(
         _PENDING.add(key)
         COOLDOWN[key] = now
 
-    delivery = await _start_level(bot, bot_id, group_id, starter_id)
-    _PENDING.discard(key)
-    return delivery
+    # try/finally 保证占位一定释放：出题途中任何异常（读图 OSError、
+    # PIL 解码损坏缓存图）都不能把本群永久卡在「正在出题」。
+    try:
+        return await _start_level(bot, bot_id, group_id, starter_id)
+    finally:
+        _PENDING.discard(key)
 
 
 # ---------------- 抢答 ----------------
@@ -717,6 +726,7 @@ async def guess(
 
     if _remaining(running) <= 0:
         ROUNDS.pop(key, None)
+        COOLDOWN.pop(key, None)
         return [
             Delivery(
                 None,
@@ -729,7 +739,10 @@ async def guess(
 
     level = running.level
     answer = _normalize(text)
-    if len(answer) < 2:
+    accepted = {_normalize(item) for item in _answers_of(level)}
+    # 只拦空串；单字提交仅在答案集里确有单字答案（如「鸡」）时放行，
+    # 否则仍提示带完整答案，避免一个字一个字地穷举。
+    if not answer or (len(answer) < 2 and not any(len(item) < 2 for item in accepted)):
         running.solved = False
         return [
             Delivery(
@@ -741,13 +754,20 @@ async def guess(
             )
         ]
 
-    correct = answer in {_normalize(item) for item in _answers_of(level)}
+    correct = answer in accepted
     name = nickname or short_uid(user_id, "选手")
 
     if not correct:
+        # 参与者登记必须在**还锁之前**：否则下面 await 期间别人答对结算，
+        # 会漏记这个人的「被抢答」。
+        running.participants[user_id] = name
         running.solved = False  # 答错不结束本题，把锁还回去
         await FunXieyinScore.add_stat(user_id, bot_id, group_id, "failed", nickname)
-        running.participants[user_id] = name
+        # 重发题面前再校验：await 期间本题可能已被别人答对 / 揭晓 / 超时作废，
+        # 那就不能再把已作废的题面发出去。
+        current = ROUNDS.get(key)
+        if current is not running or current.solved:
+            return []
         # 回显玩家实际提交的内容（多个空格/全角标点都已经被归一化掉，不会影响判定，
         # 但显示出来能让他自己看出是不是打错字）
         shown = " ".join(str(text).split())[:20]
@@ -983,9 +1003,9 @@ async def my_stats(user_id: str, bot_id: str, nickname: str) -> List[Message]:
             f"## 📊 {name} 的游玩战绩",
             "",
             f"> ✅ 累计答对：**{correct}** 题",
+            f"> 🏆 抢答成功：**{robbed_count}** 次",
             f"> 💨 被抢答：**{robbed}** 次",
             f"> ❌ 答错：**{failed}** 次",
-            f"> ❌ 失败次数：**{failed}** 次",
             "",
             "继续加油，冲击排行榜！",
         ]

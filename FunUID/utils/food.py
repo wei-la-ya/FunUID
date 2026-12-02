@@ -44,7 +44,7 @@ _SPACE_RE = re.compile(r"[ \t\u3000]+")
 _BROKEN_NUM_RE = re.compile(r"\d+\.\s*(?=大约|约)")
 
 
-def _clean(text: str, limit: int = 0) -> str:
+def _clean(text: str, limit: int = 0, keep_brackets: bool = False) -> str:
     """把题库里的 markdown 杂质清掉，让它在图里正常显示。
 
     题库是社区维护的，正文里混着这些东西：
@@ -54,9 +54,14 @@ def _clean(text: str, limit: int = 0) -> str:
     - 全角空格缩进、多余换行
 
     不清洗的话，图里会直接印出方括号和网址（第一版就是这样）。
+
+    ``keep_brackets=True`` 用于**材料列表**：括号里常是关键说明
+    （如「五花肉（肥瘦相间最好）」），删掉会让人买错食材；
+    步骤 / 简介 / 贴士仍按默认清洗。
     """
     raw = _LINK_RE.sub(r"\1", str(text or ""))
-    raw = _BRACKET_RE.sub("", raw)
+    if not keep_brackets:
+        raw = _BRACKET_RE.sub("", raw)
     raw = _SPACE_RE.sub(" ", raw.replace("\n", " ").replace("\r", " "))
     raw = _BROKEN_NUM_RE.sub("", raw)
     raw = raw.strip(" 。；、")
@@ -209,11 +214,11 @@ def _card_payload(entry: Dict, detail: Dict) -> tuple:
         for item in (detail.get("tips") or [])
         if _clean(item) not in ("参考", "参考:", "")
     ]
-    # 材料也全列：少写一样就会有人漏买
+    # 材料也全列：少写一样就会有人漏买；括号里的说明（肥瘦相间最好）必须保留
     ingredients = [
-        _clean(part)
+        _clean(part, keep_brackets=True)
         for part in _ingredients_text(detail, limit=60).split("、")
-        if _clean(part)
+        if _clean(part, keep_brackets=True)
     ]
     name = str(entry.get("name", "这道菜"))
     return (
