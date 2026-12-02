@@ -412,6 +412,115 @@ async def rank_card(
     return await convert_img(canvas)
 
 
+def _render_dual_rank(
+    title: str,
+    subtitle: str,
+    left: "DualPanel",
+    right: "DualPanel",
+    avatars: dict,
+) -> Image.Image:
+    """一左一右两块榜（同一张图）。"""
+    title = _plain(title) or "排行榜"
+    subtitle = _plain(subtitle)
+
+    lines = max(len(left.rows), len(right.rows), 1)
+    panel_w = (W - PAD * 2 - COL_GAP) // 2
+    height = HEADER_H + 58 + lines * (ROW_H + ROW_GAP) + PAD
+    canvas = _paper_bg((W, height))
+    draw = ImageDraw.Draw(canvas)
+
+    draw.rounded_rectangle([PAD, PAD + 6, PAD + 7, PAD + 42], radius=3, fill=ACCENT_BAR)
+    draw.text((PAD + 22, PAD), title, font=core_font(34), fill=INK)
+    if subtitle:
+        draw.text((PAD + 24, PAD + 48), subtitle, font=core_font(17), fill=MUTED)
+    _crown(draw, (W - PAD - 34, PAD + 34), 30)
+
+    name_font = core_font(19)
+    value_font = core_font(21)
+    band_top = HEADER_H + 14
+
+    for panel_index, panel in enumerate((left, right)):
+        px = PAD + panel_index * (panel_w + COL_GAP)
+        band = _band((panel_w, 36))
+        mask = Image.new("L", band.size, 0)
+        ImageDraw.Draw(mask).rounded_rectangle(
+            [0, 0, panel_w - 1, 35], radius=8, fill=255
+        )
+        band.putalpha(mask)
+        canvas.alpha_composite(band, (px, band_top))
+        draw = ImageDraw.Draw(canvas)
+        draw.text(
+            (px + 14, band_top + 18),
+            _plain(panel.title),
+            font=core_font(19),
+            fill=(253, 250, 243),
+            anchor="lm",
+        )
+
+        for index, row in enumerate(panel.rows):
+            y = band_top + 46 + index * (ROW_H + ROW_GAP)
+            mid = y + ROW_H // 2
+            draw.rounded_rectangle(
+                [px, y, px + panel_w, y + ROW_H],
+                radius=10,
+                fill=CARD_BG,
+                outline=CARD_EDGE,
+            )
+            _badge(draw, (px + 28, mid), index)
+            avatar_img = _circle_avatar(avatars.get(row.user_id), AVATAR, _plain(row.name))
+            canvas.alpha_composite(avatar_img, (px + 50, mid - AVATAR // 2))
+
+            value_text = f"{row.value}{panel.unit}"
+            value_w = int(draw.textlength(value_text, font=value_font))
+            draw.text(
+                (px + panel_w - 14, mid), value_text, font=value_font, fill=VALUE_FG, anchor="rm"
+            )
+
+            name_x = px + 50 + AVATAR + 10
+            max_w = px + panel_w - 14 - value_w - 10 - name_x
+            name = _plain(row.name) or row.user_id
+            if max_w > 20:
+                while name and draw.textlength(name + "…", font=name_font) > max_w:
+                    name = name[:-1]
+            draw.text((name_x, mid), name, font=name_font, fill=INK, anchor="lm")
+
+    return canvas.convert("RGB")
+
+
+@dataclass
+class DualPanel:
+    """双榜的一栏：标题 + 行 + 单位。"""
+
+    title: str
+    rows: List[RankRow]
+    unit: str = ""
+
+
+async def dual_rank_card(
+    title: str,
+    subtitle: str,
+    left: DualPanel,
+    right: DualPanel,
+    bot_id: str = "",
+) -> bytes:
+    """一左一右两块榜，同一张图（左：主榜，右：副榜）。"""
+    fixed_left, avatars_left = await _prepare(left.rows, bot_id)
+    fixed_right, avatars_right = await _prepare(right.rows, bot_id)
+    avatars = {**avatars_left, **avatars_right}
+    logger.debug(
+        f"[FunUID] 双榜出图：{title}，{len(fixed_left)} + {len(fixed_right)} 行"
+    )
+    canvas = await asyncio.to_thread(
+        _render_dual_rank,
+        title,
+        subtitle,
+        DualPanel(left.title, list(fixed_left), left.unit),
+        DualPanel(right.title, list(fixed_right), right.unit),
+        avatars,
+    )
+    return await convert_img(canvas)
+
+
 async def send_rank(bot, delivery: RankDelivery) -> None:
     """图 + 「你的排名」**同一条消息**发出。
 

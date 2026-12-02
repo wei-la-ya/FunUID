@@ -2521,6 +2521,22 @@ class FunShoreScore(BaseModel, table=True):
 
     @classmethod
     @with_read_session
+    async def top_speed(
+        cls, session: AsyncSession, bot_id: str, limit: int = 10
+    ) -> List["FunShoreScore"]:
+        """全服速度榜：按**最快成功用时**升序（没有有效用时的不上榜）。"""
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.best_ms > 0)
+            .order_by(asc(col(cls.best_ms)), desc(col(cls.success)), asc(col(cls.user_id)))
+            .limit(limit)
+        )
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+
+    @classmethod
+    @with_read_session
     async def success_rank_of(
         cls, session: AsyncSession, bot_id: str, user_id: str
     ) -> int:
