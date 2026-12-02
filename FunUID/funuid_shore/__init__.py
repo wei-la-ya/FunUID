@@ -14,7 +14,7 @@ from gsuid_core.models import Event
 
 from ..utils.shore import click, rank_view, start, stats
 from ..utils.rank_card import send_rank
-from ..utils.msg import _image_msg, btn, no_btn_segments, panel
+from ..utils.msg import btn, panel, with_image
 from ..utils.adapter import BUTTON_ONLY_TIP, is_rich
 from ..utils.event_fields import is_private, sender_name, gid
 
@@ -63,10 +63,8 @@ async def shore_click(bot: Bot, ev: Event) -> None:
         str(ev.bot_id),
         enforce_owner=not is_private(ev),
     )
-    if image is not None:
-        await bot.send([_image_msg(image), *no_btn_segments()])
-    if messages:
-        await bot.send(messages)
+    if image is not None or messages:
+        await bot.send(with_image(image, messages or []))
 
 
 @sv_shore.on_fullmatch(("守岸人战绩", "找守岸人战绩"), block=True)
