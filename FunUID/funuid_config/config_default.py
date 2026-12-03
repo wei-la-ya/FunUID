@@ -361,6 +361,13 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     ),
     "shore_min_ms": GsIntConfig(title="回合要求下限（毫秒）", desc="每局随机取区间", data=1500, max_value=5000),
     "shore_high_ms": GsIntConfig(title="回合要求上限（毫秒）", desc="每局随机取区间", data=2000, max_value=5000),
+    "shore_idle_s": GsIntConfig(
+        title="静默超时（秒）",
+        desc="方格出现后这么久完全没人点才判超时并发超时文案；"
+        "点了但太慢走「太慢」结算，不会叠发超时文案",
+        data=10,
+        max_value=60,
+    ),
     "grid_callback_button": GsBoolConfig(
         title="格子按钮用回调按钮",
         desc="开=action=1 回调按钮（点击不在群里留消息，需要适配器实现回调上报）；"

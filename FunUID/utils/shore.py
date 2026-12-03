@@ -24,6 +24,7 @@ from typing import Set, Dict, List, Tuple, Optional
 from dataclasses import field, dataclass
 
 from gsuid_core.bot import Bot
+from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
 from ..utils.msg import btn, hr, panel, text_msg, with_image
@@ -36,7 +37,6 @@ from ..utils.rank_card import (
     my_rank_line,
     rank_card,
 )
-from ..utils.card import ACCENT_SHORE, result_card
 from ..utils.logic import num, medal, md_table
 from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_bool
@@ -112,6 +112,8 @@ class Round:
     nonce: str = ""
     # 本局发出去的消息 id（公告 + 方格），结算后要撤回
     message_ids: List[str] = field(default_factory=list)
+    # 公告发出的墙钟时刻：适配器不给回执时按出站历史兜底找消息 id 用
+    sent_wall: float = 0.0
     # 群聊：角色按钮用 permisson=0 + specify_user_ids 限定只有开局本人能点
     group_chat: bool = True
     tasks: List[asyncio.Task] = field(default_factory=list)
@@ -231,12 +233,38 @@ def _grid_rows(round_: Round) -> List[List]:
     return rows
 
 
-async def _recall(bot: Optional[Bot], message_ids: List[str]) -> None:
-    """撤回公告与方格消息；失败（超时 / 无权限）不影响结算。"""
-    if bot is None or not message_ids:
+async def _recall(round_: Round) -> None:
+    """撤回公告与方格消息；失败（超时 / 无权限）不影响结算。
+
+    消息 id 优先用 ``send(wait_recall=True)`` 的回执；适配器不给回执时
+    退回到出站消息历史里按时间窗捞本局发出的消息 id。
+    """
+    bot = round_.bot
+    if bot is None:
         return
-    await asyncio.gather(bot.unsend(list(message_ids)), return_exceptions=True)
-    message_ids.clear()
+    ids = list(round_.message_ids)
+    if not ids and round_.sent_wall > 0:
+        try:
+            from gsuid_core.message_history.cache import CoreMessageCache
+
+            rows = await CoreMessageCache.select_recent(bot.session_id, 12)
+            ids = [
+                row.msg_id
+                for row in rows
+                if row.role != "user"
+                and row.msg_id
+                and row.timestamp >= round_.sent_wall - 0.5
+            ]
+        except Exception as exc:  # noqa: BLE001 - 历史缓存不可用时放弃兜底
+            logger.debug(f"[FunUID] 守岸人撤回兜底查询失败: {exc}")
+    if not ids:
+        logger.warning("[FunUID] 守岸人结算撤回跳过：适配器未返回消息 id 且出站历史无记录")
+        return
+    try:
+        await bot.unsend(ids)
+    except Exception as exc:  # noqa: BLE001 - 平台不支持撤回时只告警
+        logger.warning(f"[FunUID] 守岸人撤回失败: {exc}")
+    round_.message_ids.clear()
 
 
 # ---------------- 冷却 ----------------
@@ -255,9 +283,9 @@ async def cooldown_left(user_id: str, bot_id: str) -> int:
 async def _reveal(bot: Bot, sid: str) -> None:
     """延迟到点后把 9 个角色发出来。
 
-    **计时锚点**：``appear_at`` 取「方格消息真正发出去之后」的时刻。
-    平台不提供点击时间戳，只能用本进程单调时钟；若在 send 之前取锚点，
-    发消息本身的耗时（上传按钮 + Markdown）会被算进玩家成绩，属于冤枉人。
+    **计时锚点**：``appear_at`` 取「方格消息发出去」的时刻（send 调用起点）。
+    玩家成绩 = 点击回调到达本进程的时刻 - 锚点，即「按钮发出 → 点击到我们」
+    的整段时间（含上传与网络往返），与玩法口径一致。
 
     send 期间置 ``sending`` 宽限态：消息可能已送达但 send 还没返回，
     此间的极速点击由 ``click()`` 等锚点落定再判，不误判抢跑；
@@ -274,6 +302,9 @@ async def _reveal(bot: Bot, sid: str) -> None:
 
     target = round_
     target.sending = True
+    # 计时锚点 = 方格「发出去」的时刻（send 调用起点）：玩家成绩 = 点击到达本进程
+    # 的时刻 - 锚点，含上传与网络往返，口径与「按钮发出→点击到我们」一致。
+    target.appear_at = time.monotonic()
     try:
         ids = await bot.send(
             panel("## 🔍 快速找出守岸人！", _grid_rows(target)),
@@ -289,18 +320,19 @@ async def _reveal(bot: Bot, sid: str) -> None:
     round_ = ROUNDS.get(sid)
     if round_ is None or round_.done:
         # send 期间局已结束（结算时方格 id 还没拿到）：这里补撤回
-        await _recall(bot, target.message_ids)
+        await _recall(target)
         return
 
     round_.revealed = True
-    round_.appear_at = time.monotonic()
     round_.reveal_event.set()
 
 
 async def _timeout(bot: Bot, sid: str) -> None:
-    """方格出现后超过要求时间还没点中：静默判负。
+    """方格出现后**长时间没人点**才判超时发文案。
 
-    超时也从 ``appear_at`` 起算，与成绩口径一致（不然发消息慢就会提前判负）。
+    窗口 = max(回合要求 + 0.2s, 静默超时配置)：点了但太慢的点击落在窗口内，
+    走「太慢」结算（摆实际/要求对比），不会又叠一条超时文案；
+    只有真的一直没操作才发「这局已经超时结束了」。
     """
     round_ = ROUNDS.get(sid)
     if round_ is None:
@@ -312,7 +344,8 @@ async def _timeout(bot: Bot, sid: str) -> None:
     if round_ is None or round_.done or not round_.revealed:
         return
 
-    remaining = round_.appear_at + round_.deadline_ms / 1000 + 0.2 - time.monotonic()
+    idle = max(round_.deadline_ms / 1000 + 0.2, float(max(5, cfg_int("shore_idle_s"))))
+    remaining = round_.appear_at + idle - time.monotonic()
     if remaining > 0:
         await asyncio.sleep(remaining)
 
@@ -340,8 +373,8 @@ async def _timeout(bot: Bot, sid: str) -> None:
 async def _settle(
     round_: Round, win: bool, elapsed: int, reason: str, wrong_name: str = ""
 ) -> Tuple[Optional[bytes], List[Message]]:
-    """写库、撤回公告与方格、生成「成绩卡 + 文案」。"""
-    await _recall(round_.bot, round_.message_ids)
+    """写库、撤回公告与方格、生成结算文案（成功失败都只发文字）。"""
+    await _recall(round_)
     row = await FunShoreScore.settle(
         round_.user_id,
         round_.bot_id,
@@ -364,12 +397,6 @@ async def _settle(
             round_.nickname,
         )
         headline = "🎉 找到守岸人了！"
-        lines = [
-            f"本次用时：**{_fmt_ms(elapsed)}**（要求 {_fmt_ms(round_.deadline_ms)}）",
-            f"守岸人战绩分 **+{_reward()}**，当前 **{row.score}**",
-            point_line(point_gain, point_total),
-            f"最快纪录：**{_fmt_ms(row.best_ms)}**" if row.best_ms else "最快纪录：本次刷新",
-        ]
     else:
         # 先取当前余额，再用积分账本统一扣款；实扣不会超过余额或配置值。
         before = await FunPoint.total_of(round_.user_id, round_.bot_id)
@@ -400,29 +427,15 @@ async def _settle(
             if actual_deduction
             else "积分不足，本次未扣除"
         )
-        lines = [
-            hint,
-            requirement,
-            deduction_line,
-            f"守岸人战绩分 **-{_penalty()}**，当前 **{row.score}**",
-            f"冷却 {cooldown} 秒",
-        ]
 
-    # 成功才出图；失败按参考截图那样只发 md 文字
-    image = None
-    if win:
-        image = await result_card(
-            "🔍 找守岸人",
-            headline,
-            lines,
-            ACCENT_SHORE,
-            subtitle=f"守岸人战绩分 {row.score}｜成功 {row.success}｜失败 {row.failed}",
-        )
+    # 成功失败都只发 md 文字（成功不再出成绩卡图）
     if win:
         panel_lines = [
             f"> {headline}",
             f"> 本次用时 **{_fmt_ms(elapsed)}**（要求 {_fmt_ms(round_.deadline_ms)}）",
+            f"> 守岸人战绩分 **+{_reward()}**，当前 **{row.score}**",
             f"> {point_line(point_gain, point_total)}",
+            f"> 最快纪录：**{_fmt_ms(row.best_ms)}**" if row.best_ms else "> 最快纪录：本次刷新",
         ]
     else:
         panel_lines = [
@@ -437,7 +450,7 @@ async def _settle(
         "\n".join(panel_lines),
         [[btn("🏆 排行", "守岸人排行"), btn("再来一次", "找守岸人")]],
     )
-    return image, messages
+    return None, messages
 
 
 # ---------------- 对外接口 ----------------
@@ -501,6 +514,7 @@ async def start(
     if bot is None:
         return announcement
 
+    round_.sent_wall = time.time()
     ids = await bot.send(announcement, wait_recall=True)
     if ids:
         round_.message_ids.extend(ids)
@@ -522,6 +536,8 @@ async def click(
 
     ``enforce_owner``：群聊里只允许开局本人点；**私聊不校验**。
     """
+    # 点击到达本进程的时刻：宽限等待之前先记，成绩不算等待耗时
+    arrival = time.monotonic()
     round_ = ROUNDS.get(sid)
     if round_ is None or round_.done:
         expired = EXPIRED.get(sid)
@@ -570,7 +586,7 @@ async def click(
         image, messages = await _settle(round_, win=False, elapsed=0, reason="early")
         return image, messages
 
-    elapsed = int((time.monotonic() - round_.appear_at) * 1000)
+    elapsed = int((arrival - round_.appear_at) * 1000)
     win = name == TARGET and elapsed <= round_.deadline_ms
     _drop(round_)
 
