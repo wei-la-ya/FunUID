@@ -20,7 +20,6 @@ Feature = Tuple[str, str]
 
 ECONOMY: Sequence[Feature] = (
     ("🎣 钓鱼", "抛竿"),
-    ("🎒 仓库", "仓库"),
     ("🪷 木鱼", "木鱼"),
     ("📅 签到", "签到"),
 )
@@ -29,14 +28,11 @@ SKILL: Sequence[Feature] = (
     ("🎯 谐音梗", "谐音梗挑战"),
     ("🧩 舒尔特", "开始训练"),
     ("🔍 找守岸人", "找守岸人"),
-    ("🎏 鱼竿", "鱼竿"),
-    ("🏅 成就", "成就"),
-    ("🏪 商店", "商店"),
 )
 
 DAILY: Sequence[Feature] = (
     ("🐷 今日小猪", "今日小猪"),
-    ("🔮 今日超能力", "今日超能力"),
+    ("🔮 超能力", "今日超能力"),
     ("🍽️ 吃什么", "吃什么"),
     ("🔐 每日密码", "每日密码"),
     ("🌍 世界事件", "世界事件"),
@@ -50,16 +46,19 @@ ACCOUNT: Sequence[Feature] = (
 ALL_FEATURES: Sequence[Feature] = (*ECONOMY, *DAILY, *SKILL, *ACCOUNT)
 
 
-def _rows(features: Sequence[Feature], per_row: int = 4) -> List[List]:
-    """每行 4 个，最多 5 行（QQ 键盘上限），17 个入口正好 5 行。"""
+def _rows(features: Sequence[Feature], per_row: int = 3) -> List[List]:
+    """每行 3 个；分组各自成行，不跨组拼行。"""
     rows: List[List] = []
     for index in range(0, len(features), per_row):
         chunk = features[index : index + per_row]
         rows.append([btn(label, command) for label, command in chunk])
-    return rows[:5]
+    return rows
 
 
 def menu_messages() -> List[Message]:
-    """娱乐菜单：一句用法 + 全部入口按钮。"""
+    """娱乐菜单：一句用法 + 全部入口按钮（13 入口 = 5 行，QQ 键盘上限）。"""
     content = "## 🎏 娱乐菜单"
-    return panel(with_feedback(content), _rows(ALL_FEATURES))
+    rows = (
+        _rows(ECONOMY) + _rows(DAILY) + _rows(SKILL) + _rows(ACCOUNT)
+    )
+    return panel(with_feedback(content), rows[:5])
