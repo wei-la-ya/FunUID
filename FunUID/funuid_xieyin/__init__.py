@@ -95,7 +95,7 @@ async def xieyin_guess(bot: Bot, ev: Event) -> None:
     match = GUESS_PATTERN.match(ev.raw_text.strip())
     if match is None:
         return
-    if not has_running(str(ev.bot_id), gid(ev)):
+    if not has_running(str(ev.bot_id), gid(ev), str(ev.user_id)):
         return
     text = match.group(1).strip()
     if text.startswith("谐音梗"):

@@ -330,13 +330,17 @@ async def sync_images(limit: int = 0) -> tuple[int, int, int]:
 # ---------------- 工具 ----------------
 
 
-def _key(bot_id: str, group_id: str) -> str:
-    return f"{bot_id}:{group_id}"
+def _key(bot_id: str, group_id: str, user_id: str = "") -> str:
+    # 私聊没有群维度：按人隔离，否则所有私聊共用一个空群 key，
+    # 别人（或自己上一道没答完的）题会把全私聊的出题都挡掉
+    if group_id:
+        return f"{bot_id}:{group_id}"
+    return f"{bot_id}:d:{user_id}"
 
 
-def has_running(bot_id: str, group_id: str) -> bool:
-    """本群是否有进行中的题（命令层用来决定「猜」这类别名要不要响应）。"""
-    running = ROUNDS.get(_key(bot_id, group_id))
+def has_running(bot_id: str, group_id: str, user_id: str = "") -> bool:
+    """本群（私聊则本人）是否有进行中的题（命令层用来决定「猜」这类别名要不要响应）。"""
+    running = ROUNDS.get(_key(bot_id, group_id, user_id))
     return running is not None and not running.solved
 
 
@@ -623,7 +627,7 @@ async def _start_level(
     bot: Optional[Bot], bot_id: str, group_id: str, starter_id: str = ""
 ) -> Delivery:
     """抽一道题并登记为本群当前题（覆盖旧题，与 xyg 一致）。"""
-    key = _key(bot_id, group_id)
+    key = _key(bot_id, group_id, starter_id)
     level = await _pick_level()
     if level is None:
         return Delivery(None, tip("题库为空，暂时出不了题。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
@@ -648,7 +652,7 @@ async def new_question(
     if not cfg_bool("xieyin_enable"):
         return Delivery(None, tip("谐音梗功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
 
-    key = _key(bot_id, group_id)
+    key = _key(bot_id, group_id, starter_id)
     if not force:
         now = time.monotonic()
         left = _cooldown_seconds() - (now - COOLDOWN.get(key, 0.0))
@@ -662,10 +666,15 @@ async def new_question(
             )
         running = ROUNDS.get(key)
         if running is not None and not running.solved:
+            busy = (
+                "⏳ 你还有上一道题没答完，先答完这道吧。"
+                if not group_id
+                else "⏳ 本群已经有一道题在进行了，先答完这道吧。"
+            )
             return Delivery(
                 None,
                 tip(
-                    "⏳ 本群已经有一道题在进行了，先答完这道吧。",
+                    busy,
                     [
                         [btn("抢答", "抢答 ", action=2, enter=False), btn("查看答案", "查看答案")],
                         [btn("排行榜", "谐音梗排行榜"), btn("回首页", "首页")],
@@ -714,7 +723,7 @@ async def guess(
     if not cfg_bool("xieyin_enable"):
         return [Delivery(None, tip("谐音梗功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))]
 
-    key = _key(bot_id, group_id)
+    key = _key(bot_id, group_id, user_id)
     running = ROUNDS.get(key)
     if running is None or running.solved:
         return [Delivery(None, _no_question())]
@@ -847,7 +856,7 @@ async def reveal(
     if not cfg_bool("xieyin_enable"):
         return [Delivery(None, tip("谐音梗功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))]
 
-    key = _key(bot_id, group_id)
+    key = _key(bot_id, group_id, user_id)
     running = ROUNDS.get(key)
     if running is None or running.solved:
         return [Delivery(None, _no_question())]
@@ -897,7 +906,7 @@ async def end_challenge(
     群聊里**只有出题人能关**（其他人可以正常抢答，但不能替人结束本题）；
     私聊不校验。``starter_id`` 为空（老数据 / 进程重启前的题）也不拦。
     """
-    key = _key(bot_id, group_id)
+    key = _key(bot_id, group_id, user_id)
     running = ROUNDS.get(key)
     if group_chat and running is not None and running.starter_id and user_id:
         if running.starter_id != user_id:
