@@ -270,6 +270,11 @@ async def _recall(round_: Round) -> None:
     round_.message_ids.clear()
 
 
+# 回调按钮固有开销标定值（作者定案）：adapter→QQ 发送、QQ→adapter 回调两次 HTTP
+# 往返假设共 300ms，从成绩里扣除；显示与判定同口径（都显示扣后值），窗口保持原样。
+CALLBACK_COMP_MS = 300
+
+
 # ---------------- 冷却 ----------------
 
 
@@ -591,7 +596,7 @@ async def click(
         image, messages = await _settle(round_, win=False, elapsed=0, reason="early")
         return image, messages
 
-    elapsed = int((arrival - round_.appear_at) * 1000)
+    elapsed = max(0, int((arrival - round_.appear_at) * 1000) - CALLBACK_COMP_MS)
     win = name == TARGET and elapsed <= round_.deadline_ms
     _drop(round_)
 
