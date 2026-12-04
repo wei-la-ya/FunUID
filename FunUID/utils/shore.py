@@ -270,9 +270,10 @@ async def _recall(round_: Round) -> None:
     round_.message_ids.clear()
 
 
-# 回调按钮固有开销标定值（作者定案）：adapter→QQ 发送、QQ→adapter 回调两次 HTTP
-# 往返假设共 300ms，从成绩里扣除；显示与判定同口径（都显示扣后值），窗口保持原样。
-CALLBACK_COMP_MS = 300
+# 回调链路开销标定值（作者定案 1000ms）：实测回调段（QQ→adapter→Core）约 1.3-1.8s，
+# 其中含玩家反应个体差异；作者取 1000ms 作为扣除标定。显示与判定同口径（都显示扣后值），
+# 窗口保持 1500-2000 拼反应。锚点为确定性 send 起点，不受回执等待污染。
+CALLBACK_COMP_MS = 1000
 
 
 # ---------------- 冷却 ----------------
