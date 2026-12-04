@@ -114,10 +114,12 @@ class Round:
     message_ids: List[str] = field(default_factory=list)
     # 公告发出的墙钟时刻：适配器不给回执时按出站历史兜底找消息 id 用
     sent_wall: float = 0.0
+    # send 调用起点：回执阻塞使锚点晚于点击时，回退用它算全链路成绩
+    send_start: float = 0.0
     # 群聊：角色按钮用 permisson=0 + specify_user_ids 限定只有开局本人能点
     group_chat: bool = True
     tasks: List[asyncio.Task] = field(default_factory=list)
-    # 方格真正发出去的时刻；计时与超时都锚在它上面
+    # 方格发送完成的时刻；计时与超时锚在它上面（回执阻塞时 click 回退 send_start）
     reveal_event: asyncio.Event = field(default_factory=asyncio.Event)
 
 
@@ -286,9 +288,11 @@ async def cooldown_left(user_id: str, bot_id: str) -> int:
 async def _reveal(bot: Bot, sid: str) -> None:
     """延迟到点后把 9 个角色发出来。
 
-    **计时锚点**：``appear_at`` 取「方格消息发出去」的时刻（send 调用起点）。
-    玩家成绩 = 点击回调到达本进程的时刻 - 锚点，即「按钮发出 → 点击到我们」
-    的整段时间（含上传与网络往返），与玩法口径一致。
+    **计时锚点**：``appear_at`` 取 **send 返回（发送完成）** 的时刻，成绩 =
+    点击到达本进程 - 锚点，即「送达 → 点击到我们」（反应 + 回传），扣掉发送/
+    上传段——与旧口径一致，1000+ms 的净反应能落在窗口内。
+    回执缺失/慢使 send 阻塞时锚点会晚于点击（负值），click 里回退到
+    ``send_start`` 的全链路口径判，不再产负值假成功。
 
     send 期间置 ``sending`` 宽限态：消息可能已送达但 send 还没返回，
     此间的极速点击由 ``click()`` 等锚点落定再判，不误判抢跑；
@@ -305,9 +309,7 @@ async def _reveal(bot: Bot, sid: str) -> None:
 
     target = round_
     target.sending = True
-    # 计时锚点 = 方格「发出去」的时刻（send 调用起点）：玩家成绩 = 点击到达本进程
-    # 的时刻 - 锚点，含上传与网络往返，口径与「按钮发出→点击到我们」一致。
-    target.appear_at = time.monotonic()
+    target.send_start = time.monotonic()
     try:
         ids = await bot.send(
             panel("## 🔍 快速找出守岸人！", _grid_rows(target)),
@@ -315,6 +317,8 @@ async def _reveal(bot: Bot, sid: str) -> None:
         )
     finally:
         target.sending = False
+    # 锚点 = 发送完成时刻（扣掉发送/上传段）；send 阻塞时由 click 回退兜底
+    target.appear_at = time.monotonic()
 
     # 无论这局还在不在，消息 id 都要记下，保证任何路径都能撤回方格
     if ids:
@@ -590,6 +594,10 @@ async def click(
         return image, messages
 
     elapsed = int((arrival - round_.appear_at) * 1000)
+    if elapsed < 0:
+        # 回执缺失/慢使 send 阻塞、锚点晚于点击：负值不是真成绩，
+        # 回退 send 起点的全链路口径判，杜绝旧口径的负值假成功
+        elapsed = int((arrival - round_.send_start) * 1000)
     win = name == TARGET and elapsed <= round_.deadline_ms
     _drop(round_)
 
