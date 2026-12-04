@@ -114,12 +114,10 @@ class Round:
     message_ids: List[str] = field(default_factory=list)
     # 公告发出的墙钟时刻：适配器不给回执时按出站历史兜底找消息 id 用
     sent_wall: float = 0.0
-    # send 调用起点：回执阻塞使锚点晚于点击时，回退用它算全链路成绩
-    send_start: float = 0.0
     # 群聊：角色按钮用 permisson=0 + specify_user_ids 限定只有开局本人能点
     group_chat: bool = True
     tasks: List[asyncio.Task] = field(default_factory=list)
-    # 方格发送完成的时刻；计时与超时锚在它上面（回执阻塞时 click 回退 send_start）
+    # 方格交给发送队列的时刻；计时与超时都锚在它上面（确定性早于任何点击）
     reveal_event: asyncio.Event = field(default_factory=asyncio.Event)
 
 
@@ -288,11 +286,12 @@ async def cooldown_left(user_id: str, bot_id: str) -> int:
 async def _reveal(bot: Bot, sid: str) -> None:
     """延迟到点后把 9 个角色发出来。
 
-    **计时锚点**：``appear_at`` 取 **send 返回（发送完成）** 的时刻，成绩 =
-    点击到达本进程 - 锚点，即「送达 → 点击到我们」（反应 + 回传），扣掉发送/
-    上传段——与旧口径一致，1000+ms 的净反应能落在窗口内。
-    回执缺失/慢使 send 阻塞时锚点会晚于点击（负值），click 里回退到
-    ``send_start`` 的全链路口径判，不再产负值假成功。
+    **计时锚点**：``appear_at`` 取 **send 调用起点**（消息交给发送队列的时刻）。
+    该时刻确定性地早于任何点击，与撤回回执是否到达**无关**——旧实现把锚点放在
+    send 返回处，而 send(wait_recall=True) 的返回裹着等回执的等待（桥接不回回执时
+    干等 10s，连续零回执后 Core 又会 latch 成「不支持回执」立即返回），锚点语义
+    随回执情况漂移，正是负值假成绩与口径忽松忽紧的根源。
+    成绩 = 点击到达 - 锚点 = 全链路（发送 + 反应 + 回传），窗口按实测链路开销标定。
 
     send 期间置 ``sending`` 宽限态：消息可能已送达但 send 还没返回，
     此间的极速点击由 ``click()`` 等锚点落定再判，不误判抢跑；
@@ -309,7 +308,8 @@ async def _reveal(bot: Bot, sid: str) -> None:
 
     target = round_
     target.sending = True
-    target.send_start = time.monotonic()
+    # 锚点 = send 调用起点：确定性早于任何点击，不受回执等待影响（见 docstring）
+    target.appear_at = time.monotonic()
     try:
         ids = await bot.send(
             panel("## 🔍 快速找出守岸人！", _grid_rows(target)),
@@ -317,8 +317,6 @@ async def _reveal(bot: Bot, sid: str) -> None:
         )
     finally:
         target.sending = False
-    # 锚点 = 发送完成时刻（扣掉发送/上传段）；send 阻塞时由 click 回退兜底
-    target.appear_at = time.monotonic()
 
     # 无论这局还在不在，消息 id 都要记下，保证任何路径都能撤回方格
     if ids:
@@ -594,10 +592,6 @@ async def click(
         return image, messages
 
     elapsed = int((arrival - round_.appear_at) * 1000)
-    if elapsed < 0:
-        # 回执缺失/慢使 send 阻塞、锚点晚于点击：负值不是真成绩，
-        # 回退 send 起点的全链路口径判，杜绝旧口径的负值假成功
-        elapsed = int((arrival - round_.send_start) * 1000)
     win = name == TARGET and elapsed <= round_.deadline_ms
     _drop(round_)
 

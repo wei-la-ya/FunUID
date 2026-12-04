@@ -2723,8 +2723,8 @@ class FunShoreScore(BaseModel, table=True):
         if win:
             row.success += 1
             row.score += max(0, reward)
-            # <100ms 经网络回调物理上不可能，属计时缺陷脏数据，不记最快
-            if elapsed_ms >= 100 and (row.best_ms <= 0 or elapsed_ms < row.best_ms):
+            # 锚点确定性早于点击，elapsed 恒非负；正数即真实测量，直接记最快
+            if elapsed_ms > 0 and (row.best_ms <= 0 or elapsed_ms < row.best_ms):
                 row.best_ms = elapsed_ms
         else:
             row.failed += 1
@@ -3367,23 +3367,6 @@ _PRE_INDEX_DEDUP = [
 ]
 
 
-async def _cleanup_shore_best_ms() -> None:
-    """清掉计时缺陷留下的不可能成绩（<100ms 经网络回调物理上达不到）。"""
-    from sqlalchemy import update
-
-    from gsuid_core.utils.database import base_models as _base_models
-
-    async with _base_models.async_maker() as session:
-        result = await session.execute(
-            update(FunShoreScore)
-            .where(FunShoreScore.best_ms > 0)
-            .where(FunShoreScore.best_ms < 100)
-            .values(best_ms=0)
-        )
-        await session.commit()
-        if result.rowcount:
-            logger.info(f"[FunUID] 清理守岸人不可能成绩 {result.rowcount} 行")
-
 
 async def _ensure_per_user_indexes() -> None:
     async with async_maker() as session:
@@ -3588,7 +3571,6 @@ async def _ensure_funuid_schema() -> None:
         _seed_membership,
         _migrate_per_user_tables,
         _ensure_per_user_indexes,
-        _cleanup_shore_best_ms,
     ):
         migrate_results.append(await asyncio.gather(step(), return_exceptions=True))
     for result in migrate_results:
