@@ -60,6 +60,13 @@ def table() -> Dict[str, int]:
     return _CACHE
 
 
+def master_exempt() -> bool:
+    """主人（pm=0）不受任何冷却限制（通用命令冷却与各玩法冷却都查这里）。"""
+    from .adapter import current_pm
+
+    return current_pm() == 0
+
+
 def seconds_of(command: str) -> int:
     if not command:
         return 0

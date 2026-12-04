@@ -48,6 +48,7 @@ from ..utils.water import unlocked_waters
 from ..utils.points import award_points
 from ..funuid_config import cfg_int, cfg_bool, cfg_float
 from ..utils.sprites import strip as sprite_strip
+from ..utils.cooldown import master_exempt
 from ..utils.dex_card import RARITY_ORDER, dex_card, group_by_rarity
 from ..utils.list_card import Row, list_card, section_card
 from ..utils.achievements import achievement_lines, check_achievements
@@ -310,7 +311,7 @@ async def do_cast(
 
     cooldown_key = f"{bot_id}:{user_id}"
     now = time.monotonic()
-    cooldown = max(0, cfg_int("fish_cooldown"))
+    cooldown = 0 if master_exempt() else max(0, cfg_int("fish_cooldown"))
     last_cast = _CAST_LAST.get(cooldown_key)
     left = cooldown - (now - last_cast) if last_cast is not None else 0
     if left > 0:

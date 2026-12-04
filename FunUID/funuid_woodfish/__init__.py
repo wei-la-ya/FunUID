@@ -9,6 +9,7 @@ from gsuid_core.models import Event, Message as Message
 from ..utils.hub import maybe_drop_fragment
 from ..utils.msg import btn, tip, append_text
 from ..funuid_config import cfg_int, cfg_bool
+from ..utils.cooldown import master_exempt
 from ..utils.woodfish import (
     knock,
     incense,
@@ -44,8 +45,11 @@ def _incense_lock(user_id: str, bot_id: str) -> asyncio.Lock:
 
 
 def _left_seconds(user_key: str, seconds: float) -> float:
-    """还剩多少秒冷却（0 表示可以敲）。"""
+    """还剩多少秒冷却（0 表示可以敲）；主人无冷却。"""
     import time
+
+    if master_exempt():
+        return 0.0
 
     now = time.monotonic()
     last = _LAST.get(user_key, 0.0)
@@ -65,8 +69,11 @@ def _mark(user_key: str) -> None:
 
 
 def _cooled(user_key: str, seconds: float) -> bool:
-    """返回 True 表示还在冷却中。"""
+    """返回 True 表示还在冷却中；主人无冷却。"""
     import time
+
+    if master_exempt():
+        return False
 
     now = time.monotonic()
     last = _LAST.get(user_key, 0.0)
