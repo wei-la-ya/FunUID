@@ -3015,6 +3015,86 @@ class FunSignIn(BaseModel, table=True):
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
         return (await session.execute(stmt)).scalar_one_or_none()
 
+    @classmethod
+    @with_read_session
+    async def count_today(cls, session: AsyncSession, bot_id: str, today: str) -> int:
+        """今天已签到的人数（签到回复里「今日第 N 个签到」的 N）。"""
+        stmt = (
+            select(func.count())
+            .select_from(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.last_date == today)
+        )
+        return int((await session.execute(stmt)).scalar() or 0)
+
+    @classmethod
+    @with_read_session
+    async def top_total(
+        cls, session: AsyncSession, bot_id: str, limit: int = 10
+    ) -> List["FunSignIn"]:
+        """累计签到榜：天数降序，同天数比连续、再比 ID（稳定序）。"""
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.total_days > 0)
+            .order_by(desc(col(cls.total_days)), desc(col(cls.streak)), asc(col(cls.user_id)))
+            .limit(limit)
+        )
+        return list((await session.execute(stmt)).scalars().all())
+
+    @classmethod
+    @with_read_session
+    async def top_streak(
+        cls, session: AsyncSession, bot_id: str, limit: int = 10
+    ) -> List["FunSignIn"]:
+        """连续签到榜：当前连续降序，同连续比累计、再比 ID。"""
+        stmt = (
+            select(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.streak > 0)
+            .order_by(desc(col(cls.streak)), desc(col(cls.total_days)), asc(col(cls.user_id)))
+            .limit(limit)
+        )
+        return list((await session.execute(stmt)).scalars().all())
+
+    @classmethod
+    @with_read_session
+    async def rank_total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        """累计榜名次（未上榜返回 0）；并列同名次（只数严格更大的）。"""
+        mine = (
+            await session.execute(
+                select(cls.total_days).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+            )
+        ).scalar_one_or_none()
+        if mine is None or mine <= 0:
+            return 0
+        higher = (
+            select(func.count())
+            .select_from(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.total_days > mine)
+        )
+        return int((await session.execute(higher)).scalar() or 0) + 1
+
+    @classmethod
+    @with_read_session
+    async def rank_streak_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        """连续榜名次（未上榜返回 0）；并列同名次。"""
+        mine = (
+            await session.execute(
+                select(cls.streak).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+            )
+        ).scalar_one_or_none()
+        if mine is None or mine <= 0:
+            return 0
+        higher = (
+            select(func.count())
+            .select_from(cls)
+            .where(cls.bot_id == bot_id)
+            .where(cls.streak > mine)
+        )
+        return int((await session.execute(higher)).scalar() or 0) + 1
+
 
 @site.register_admin
 class FunSignInAdmin(GsAdminModel):
