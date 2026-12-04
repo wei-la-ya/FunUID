@@ -361,13 +361,13 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     ),
     "shore_min_ms": GsIntConfig(
         title="回合要求下限（毫秒）",
-        desc="每局随机取区间；成绩为全链路（发送+反应+回传），按实测链路开销标定",
-        data=2500, max_value=8000,
+        desc="每局随机取区间；成绩已扣回调固有开销 CALLBACK_COMP_MS",
+        data=1500, max_value=5000,
     ),
     "shore_high_ms": GsIntConfig(
         title="回合要求上限（毫秒）",
-        desc="每局随机取区间；与下限之差即留给反应的余量",
-        data=3500, max_value=8000,
+        desc="每局随机取区间；拼用户反应，成绩为扣开销后的净用时",
+        data=2000, max_value=5000,
     ),
     "shore_idle_s": GsIntConfig(
         title="静默超时（秒）",
