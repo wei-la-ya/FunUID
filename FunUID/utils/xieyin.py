@@ -40,6 +40,7 @@ from gsuid_core.models import Message
 from ..utils.msg import btn, nav, tip, panel, text_msg, with_image, buttons_message
 from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
+from ..utils.cooldown import master_exempt
 from ..utils.lifecycle import track_tasks
 from ..utils.rank_card import (
     RANK_LIMIT,
@@ -360,7 +361,7 @@ def _limit_seconds() -> int:
 
 
 def _cooldown_seconds() -> int:
-    return max(0, cfg_int("xieyin_cooldown"))
+    return 0 if master_exempt() else max(0, cfg_int("xieyin_cooldown"))
 
 
 def blanks(answer: str) -> str:

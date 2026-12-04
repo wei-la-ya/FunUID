@@ -145,7 +145,11 @@ def _remember_adapter(func: Callable) -> Callable:
         # 上下文进出成对：handler 结束（含拦截分支）即复原，不泄漏到同任务
         # 后续代码；handler 里创建的后台任务在创建时拷贝上下文，不受复原影响。
         private = str(ev.user_type or "") == "direct"
-        with adapter_context(str(ev.bot_id or ""), private):
+        with adapter_context(
+            str(ev.bot_id or ""),
+            private,
+            pm=int(ev.user_pm) if ev.user_pm is not None else 6,
+        ):
             # 会话限制：按功能的「功能会话范围」（没列出的功能群聊/私聊都能用）。
             # 审核命令豁免（固定私聊推送、群里也能审）；档案钩子根本不包这层。
             from ..funuid_config import cfg_str
@@ -161,13 +165,16 @@ def _remember_adapter(func: Callable) -> Callable:
                     return None
 
             command = str(ev.command or "")
-            left = cooldown.remaining(str(ev.user_id), str(ev.bot_id), command)
+            left = 0.0 if cooldown.master_exempt() else cooldown.remaining(
+                str(ev.user_id), str(ev.bot_id), command
+            )
             if left > 0:
                 await _warn_cooldown(bot, command, left)
                 return None
 
             result = await func(*args, **kwargs)
-            cooldown.mark(str(ev.user_id), str(ev.bot_id), command)
+            if not cooldown.master_exempt():
+                cooldown.mark(str(ev.user_id), str(ev.bot_id), command)
             await _ensure_member(ev)
             return result
 

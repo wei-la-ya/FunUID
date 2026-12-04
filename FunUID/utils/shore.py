@@ -30,6 +30,7 @@ from gsuid_core.models import Message
 from ..utils.msg import btn, panel, text_msg, with_image
 from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_bool
+from ..utils.cooldown import master_exempt
 from ..utils.lifecycle import track_tasks
 from ..utils.rank_card import (
     RANK_LIMIT,
@@ -133,7 +134,7 @@ EXPIRED_TTL = 300.0
 
 
 def _cooldown_seconds() -> int:
-    return max(0, cfg_int("shore_cooldown"))
+    return 0 if master_exempt() else max(0, cfg_int("shore_cooldown"))
 
 
 def _reward() -> int:

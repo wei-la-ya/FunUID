@@ -30,6 +30,7 @@ BUTTON_ONLY_TIP = (
 
 _CURRENT_BOT_ID: ContextVar[str] = ContextVar("funuid_bot_id", default="")
 _CURRENT_PRIVATE: ContextVar[bool] = ContextVar("funuid_private", default=False)
+_CURRENT_PM: ContextVar[int] = ContextVar("funuid_pm", default=6)
 
 
 def set_current_bot_id(bot_id: str) -> None:
@@ -44,6 +45,15 @@ def current_bot_id() -> str:
 def set_current_private(flag: bool) -> None:
     """记录本次事件是不是私聊。"""
     _CURRENT_PRIVATE.set(bool(flag))
+
+
+def set_current_pm(pm: int) -> None:
+    """记录本次事件的权限档（0=主人），冷却豁免用。"""
+    _CURRENT_PM.set(int(pm))
+
+
+def current_pm() -> int:
+    return _CURRENT_PM.get()
 
 
 def is_private_context() -> bool:
@@ -61,7 +71,7 @@ def is_rich(bot_id: Optional[str] = None) -> bool:
 
 
 @contextmanager
-def adapter_context(bot_id: str, private: bool) -> Iterator[None]:
+def adapter_context(bot_id: str, private: bool, pm: Optional[int] = None) -> Iterator[None]:
     """临时切换适配器上下文：给**别的会话**构造消息时用。
 
     典型场景：超能力待审推送——评论可能来自 OneBot 群，主人的审核会话却是
@@ -69,11 +79,14 @@ def adapter_context(bot_id: str, private: bool) -> Iterator[None]:
     """
     token_id = _CURRENT_BOT_ID.set(str(bot_id or ""))
     token_private = _CURRENT_PRIVATE.set(bool(private))
+    token_pm = _CURRENT_PM.set(int(pm)) if pm is not None else None
     try:
         yield
     finally:
         _CURRENT_BOT_ID.reset(token_id)
         _CURRENT_PRIVATE.reset(token_private)
+        if token_pm is not None:
+            _CURRENT_PM.reset(token_pm)
 
 
 _SEP_ROW = re.compile(r"^\s*\|?\s*:?-{2,}")
@@ -255,4 +268,6 @@ __all__ = [
     "is_rich",
     "md_to_plain",
     "set_current_bot_id",
+    "set_current_pm",
+    "current_pm",
 ]
