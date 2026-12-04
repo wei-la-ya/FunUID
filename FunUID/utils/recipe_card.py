@@ -9,7 +9,7 @@
 """
 
 import asyncio
-from typing import List, Sequence, Tuple
+from typing import List, Tuple, Sequence
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -17,8 +17,8 @@ from gsuid_core.logger import logger
 from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
-from .rank_card import ACCENT_BAR, BG_BOTTOM, BG_TOP, CARD_BG, CARD_EDGE, INK, MUTED
 from .textutil import strip_emoji
+from .rank_card import INK, MUTED, BG_TOP, CARD_BG, BG_BOTTOM, CARD_EDGE, ACCENT_BAR
 
 W = 900
 PAD = 28

@@ -1,43 +1,34 @@
-"""运行时适配器适配：一条代码，QQ Bot 发按钮，OneBot 等发纯文本。
+"""FunUID handler 守卫层：冷却 / 功能会话范围 / 适配器上下文 / 群成员登记。
 
-这里做两件事，都是「一次安装、全局生效」，命令层不用改：
+**不修改任何框架类。** 旧实现全局 patch ``SV.on_*`` 与 ``Bot.send``：
+热重载/卸载摘不掉、会吞掉其他插件的发送异常、还会按硬编码白名单改写
+其他插件的消息形态（审核 P0-1）。现在：
 
-1. 在 ``SV.on_*`` 注册层包一层，触发时把 ``ev.bot_id`` 记进 contextvar；
-2. 包一层 ``Bot.send``，当前适配器不支持 markdown/按钮时自动降级成纯文本。
+- ``FunSV`` 子类只包装**本插件注册**的 handler，框架 ``SV`` 行为不变；
+- 消息降级在 ``utils/msg.py`` 构造出口按 contextvar 适配器判定，
+  只影响本插件构造的消息；
+- ``on_message`` 旁路（用户档案）继承框架原样行为，不包守卫层。
 
-这样同一套玩法：QQ 群触发就正常发按钮，OneBot 触发就走文本 + 命令提示。
+``FunSV`` 刻意**不覆盖** ``__init__`` / ``__new__``：框架用调用栈解析
+插件归属（sv.py 的 ``traceback.extract_stack``），多包一层会移帧深度。
 """
 
 import functools
-from typing import Any, Callable, List
+from typing import Set, Dict, List, Tuple, Union, Callable, Optional, Protocol, Awaitable, runtime_checkable
 
+from gsuid_core.sv import SV
 from gsuid_core.logger import logger
 from gsuid_core.models import Event
 
 from . import cooldown
-from .adapter import (
-    current_bot_id,
-    degrade,
-    is_rich,
-    set_current_bot_id,
-    set_current_private,
-)
+from .adapter import adapter_context
 
-_HOOK_NAMES = (
-    "on_fullmatch",
-    "on_command",
-    "on_prefix",
-    "on_suffix",
-    "on_keyword",
-    "on_regex",
-    "on_message",
-    "on_file",
-)
 
-_PATCH_MARK = "_funuid_adapter_installed"
+@runtime_checkable
+class _Sender(Protocol):
+    """「能发消息」的鸭子类型：框架 Bot 与测试 FakeBot 都满足。"""
 
-# 已经包过的函数（用 id 记录，避免往函数对象上挂标记）
-_WRAPPED: dict[int, Callable[..., Any]] = {}
+    def send(self, message: object) -> Awaitable[object]: ...
 
 # 命令模块 → 功能名（「功能会话范围」配置按功能名限制群聊/私聊）
 _FEATURE_OF_MODULE = {
@@ -69,16 +60,16 @@ _REVIEW_ALWAYS = frozenset(
     }
 )
 
-_SCOPE_CACHE: dict[str, str] = {}
-_SCOPE_RAW: str | None = None
+_SCOPE_CACHE: Dict[str, str] = {}
+_SCOPE_RAW: Optional[str] = None
 
 
-def _scope_table(raw: str) -> dict[str, str]:
+def _scope_table(raw: str) -> Dict[str, str]:
     """解析「功能会话范围」：每行 ``功能=群聊|私聊``，配置变了才重算。"""
     global _SCOPE_CACHE, _SCOPE_RAW
     if raw == _SCOPE_RAW:
         return _SCOPE_CACHE
-    table: dict[str, str] = {}
+    table: Dict[str, str] = {}
     for line in str(raw or "").splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
@@ -99,11 +90,12 @@ def _scope_table(raw: str) -> dict[str, str]:
     return table
 
 
-def _feature_of(func: Callable[..., Any]) -> str:
+def _feature_of(func: Callable) -> str:
     return _FEATURE_OF_MODULE.get(func.__module__.rsplit(".", 1)[-1], "")
 
+
 # 已经登记过群名的 (bot, group, user)，避免每条命令都写库
-_MEMBER_SEEN: set[tuple[str, str, str]] = set()
+_MEMBER_SEEN: Set[Tuple[str, str, str]] = set()
 _MEMBER_SEEN_MAX = 20000
 
 
@@ -125,11 +117,13 @@ async def _ensure_member(ev: Event) -> None:
     await FunPoint.ensure_member(str(ev.user_id), str(ev.bot_id), group_id)
 
 
-def _is_our_func(func: Callable[..., Any]) -> bool:
-    return "FunUID" in func.__module__
+# 已经包过的函数（用 id 记录，避免往函数对象上挂标记）。
+# 注册边界沿用框架自身的 bare Callable 约定（sv.py 的 deco 同样如此），
+# 内部取值一律 isinstance 收窄，不做 getattr 兜底。
+_WRAPPED: Dict[int, Callable] = {}
 
 
-def _remember_adapter(func: Callable[..., Any]) -> Callable[..., Any]:
+def _remember_adapter(func: Callable) -> Callable:
     # 档案钩子是全量 on_message 旁路记录：不能包拦截层，否则功能被限制时
     # 每条私聊消息都会收到一句拦截提示，且私聊头像/昵称永远不落库。
     if "funuid_profile" in func.__module__:
@@ -142,46 +136,46 @@ def _remember_adapter(func: Callable[..., Any]) -> Callable[..., Any]:
         return cached
 
     @functools.wraps(func)
-    async def wrapper(*args: Any, **kwargs: Any) -> Any:
+    async def wrapper(*args: object, **kwargs: object) -> object:
         ev = _find_event(args, kwargs)
         bot = args[0] if args else kwargs.get("bot")
         if ev is None:
             return await func(*args, **kwargs)
 
-        set_current_bot_id(str(ev.bot_id or ""))
-        set_current_private(str(ev.user_type or "") == "direct")
-
-        # 会话限制：按功能的「功能会话范围」（没列出的功能群聊/私聊都能用）。
-        # 审核命令豁免（固定私聊推送、群里也能审）；档案钩子根本不包这层。
-        from ..funuid_config import cfg_str
-
+        # 上下文进出成对：handler 结束（含拦截分支）即复原，不泄漏到同任务
+        # 后续代码；handler 里创建的后台任务在创建时拷贝上下文，不受复原影响。
         private = str(ev.user_type or "") == "direct"
-        if func.__name__ not in _REVIEW_ALWAYS:
-            feature = _feature_of(func)
-            scope = _scope_table(cfg_str("feature_scope")).get(feature, "")
-            if scope == "group" and private:
-                await _warn_scope(bot, f"「{feature}」仅限群聊使用，请到群里再试。")
-                return None
-            if scope == "direct" and not private:
-                await _warn_scope(bot, f"「{feature}」仅限私聊使用，请私聊机器人。")
+        with adapter_context(str(ev.bot_id or ""), private):
+            # 会话限制：按功能的「功能会话范围」（没列出的功能群聊/私聊都能用）。
+            # 审核命令豁免（固定私聊推送、群里也能审）；档案钩子根本不包这层。
+            from ..funuid_config import cfg_str
+
+            if func.__name__ not in _REVIEW_ALWAYS:
+                feature = _feature_of(func)
+                scope = _scope_table(cfg_str("feature_scope")).get(feature, "")
+                if scope == "group" and private:
+                    await _warn_scope(bot, f"「{feature}」仅限群聊使用，请到群里再试。")
+                    return None
+                if scope == "direct" and not private:
+                    await _warn_scope(bot, f"「{feature}」仅限私聊使用，请私聊机器人。")
+                    return None
+
+            command = str(ev.command or "")
+            left = cooldown.remaining(str(ev.user_id), str(ev.bot_id), command)
+            if left > 0:
+                await _warn_cooldown(bot, command, left)
                 return None
 
-        command = str(ev.command or "")
-        left = cooldown.remaining(str(ev.user_id), str(ev.bot_id), command)
-        if left > 0:
-            await _warn_cooldown(bot, command, left)
-            return None
-
-        result = await func(*args, **kwargs)
-        cooldown.mark(str(ev.user_id), str(ev.bot_id), command)
-        await _ensure_member(ev)
-        return result
+            result = await func(*args, **kwargs)
+            cooldown.mark(str(ev.user_id), str(ev.bot_id), command)
+            await _ensure_member(ev)
+            return result
 
     _WRAPPED[id(func)] = wrapper
     return wrapper
 
 
-def _find_event(args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
+def _find_event(args: Tuple[object, ...], kwargs: Dict[str, object]) -> Optional[Event]:
     """从 handler 入参里找出 Event（按类型判断，不做属性探测）。"""
     candidate = kwargs.get("ev")
     if isinstance(candidate, Event):
@@ -192,9 +186,9 @@ def _find_event(args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
     return None
 
 
-async def _warn_cooldown(bot: Any, command: str, left: float) -> None:
+async def _warn_cooldown(bot: object, command: str, left: float) -> None:
     """冷却提示：只给一句 + 一个回菜单的按钮。发送失败不影响命令主流程。"""
-    if bot is None or not hasattr(bot, "send"):
+    if not isinstance(bot, _Sender):
         return
     from .msg import btn, tip
 
@@ -209,9 +203,9 @@ async def _warn_cooldown(bot: Any, command: str, left: float) -> None:
         logger.warning(f"[FunUID] 冷却提示发送失败: {exc}")
 
 
-async def _warn_scope(bot: Any, text: str) -> None:
+async def _warn_scope(bot: object, text: str) -> None:
     """会话范围拦截提示。发送失败只告警，不抛。"""
-    if bot is None or not hasattr(bot, "send"):
+    if not isinstance(bot, _Sender):
         return
     from .msg import tip
 
@@ -221,61 +215,199 @@ async def _warn_scope(bot: Any, text: str) -> None:
         logger.warning(f"[FunUID] 会话范围提示发送失败: {exc}")
 
 
-def _patch_send() -> None:
-    from gsuid_core.bot import Bot
+class FunSV(SV):
+    """本插件专用 SV：注册的 handler 自动加守卫层（冷却/范围/上下文/成员）。
 
-    if getattr(Bot, _PATCH_MARK, False):
-        return
+    只覆盖本插件用到的注册入口；``on_message``（档案旁路）与 ``on_file``
+    继承框架原样行为。其他插件的 SV 完全不受影响。
+    """
 
-    original = Bot.send
+    def on_fullmatch(
+        self,
+        keyword: Union[str, Tuple[str, ...]],
+        block: bool = False,
+        to_me: bool = False,
+        prefix: bool = True,
+        to_ai: str = "",
+        covers: Optional[List[str]] = None,
+        aliases: Optional[List[str]] = None,
+        aside: Optional[bool] = None,
+        timeout: Optional[float] = 60.0,
+        background: bool = False,
+        background_grace: float = 5.0,
+    ) -> Callable:
+        return self._guard(
+            super().on_fullmatch(
+                keyword,
+                block=block,
+                to_me=to_me,
+                prefix=prefix,
+                to_ai=to_ai,
+                covers=covers,
+                aliases=aliases,
+                aside=aside,
+                timeout=timeout,
+                background=background,
+                background_grace=background_grace,
+            )
+        )
 
-    @functools.wraps(original)
-    async def send(self: Any, message: Any, *args: Any, **kwargs: Any) -> Any:
-        try:
-            # 优先按 Bot 自身的 bot_id 判定平台：后台任务/其他插件路径里
-            # contextvar 可能是空的或串台的，只作兜底。
-            bot_id = str(getattr(self, "bot_id", "") or "") or current_bot_id()
-            if not is_rich(bot_id):
-                message = degrade(message)
-            return await original(self, message, *args, **kwargs)
-        except Exception as exc:  # noqa: BLE001 - 风控/网络导致发送失败只告警
-            logger.warning(f"[FunUID] 消息发送失败（不影响命令主流程）: {exc}")
-            return None
+    def on_command(
+        self,
+        keyword: Union[str, Tuple[str, ...]],
+        block: bool = False,
+        to_me: bool = False,
+        prefix: bool = True,
+        to_ai: str = "",
+        covers: Optional[List[str]] = None,
+        aliases: Optional[List[str]] = None,
+        aside: Optional[bool] = None,
+        timeout: Optional[float] = 60.0,
+        background: bool = False,
+        background_grace: float = 5.0,
+    ) -> Callable:
+        return self._guard(
+            super().on_command(
+                keyword,
+                block=block,
+                to_me=to_me,
+                prefix=prefix,
+                to_ai=to_ai,
+                covers=covers,
+                aliases=aliases,
+                aside=aside,
+                timeout=timeout,
+                background=background,
+                background_grace=background_grace,
+            )
+        )
 
-    setattr(Bot, "send", send)
-    setattr(Bot, _PATCH_MARK, True)
-    logger.debug("[FunUID] 已安装 Bot.send 适配器降级")
+    def on_regex(
+        self,
+        keyword: Union[str, Tuple[str, ...]],
+        block: bool = False,
+        to_me: bool = False,
+        prefix: bool = True,
+        to_ai: str = "",
+        covers: Optional[List[str]] = None,
+        aliases: Optional[List[str]] = None,
+        aside: Optional[bool] = None,
+        timeout: Optional[float] = 60.0,
+        background: bool = False,
+        background_grace: float = 5.0,
+    ) -> Callable:
+        return self._guard(
+            super().on_regex(
+                keyword,
+                block=block,
+                to_me=to_me,
+                prefix=prefix,
+                to_ai=to_ai,
+                covers=covers,
+                aliases=aliases,
+                aside=aside,
+                timeout=timeout,
+                background=background,
+                background_grace=background_grace,
+            )
+        )
+
+    def on_prefix(
+        self,
+        keyword: Union[str, Tuple[str, ...]],
+        block: bool = False,
+        to_me: bool = False,
+        prefix: bool = True,
+        to_ai: str = "",
+        covers: Optional[List[str]] = None,
+        aliases: Optional[List[str]] = None,
+        aside: Optional[bool] = None,
+        timeout: Optional[float] = 60.0,
+        background: bool = False,
+        background_grace: float = 5.0,
+    ) -> Callable:
+        return self._guard(
+            super().on_prefix(
+                keyword,
+                block=block,
+                to_me=to_me,
+                prefix=prefix,
+                to_ai=to_ai,
+                covers=covers,
+                aliases=aliases,
+                aside=aside,
+                timeout=timeout,
+                background=background,
+                background_grace=background_grace,
+            )
+        )
+
+    def on_suffix(
+        self,
+        keyword: Union[str, Tuple[str, ...]],
+        block: bool = False,
+        to_me: bool = False,
+        prefix: bool = True,
+        to_ai: str = "",
+        covers: Optional[List[str]] = None,
+        aliases: Optional[List[str]] = None,
+        aside: Optional[bool] = None,
+        timeout: Optional[float] = 60.0,
+        background: bool = False,
+        background_grace: float = 5.0,
+    ) -> Callable:
+        return self._guard(
+            super().on_suffix(
+                keyword,
+                block=block,
+                to_me=to_me,
+                prefix=prefix,
+                to_ai=to_ai,
+                covers=covers,
+                aliases=aliases,
+                aside=aside,
+                timeout=timeout,
+                background=background,
+                background_grace=background_grace,
+            )
+        )
+
+    def on_keyword(
+        self,
+        keyword: Union[str, Tuple[str, ...]],
+        block: bool = False,
+        to_me: bool = False,
+        prefix: bool = True,
+        to_ai: str = "",
+        covers: Optional[List[str]] = None,
+        aliases: Optional[List[str]] = None,
+        aside: Optional[bool] = None,
+        timeout: Optional[float] = 60.0,
+        background: bool = False,
+        background_grace: float = 5.0,
+    ) -> Callable:
+        return self._guard(
+            super().on_keyword(
+                keyword,
+                block=block,
+                to_me=to_me,
+                prefix=prefix,
+                to_ai=to_ai,
+                covers=covers,
+                aliases=aliases,
+                aside=aside,
+                timeout=timeout,
+                background=background,
+                background_grace=background_grace,
+            )
+        )
+
+    @staticmethod
+    def _guard(deco: Callable) -> Callable:
+        def outer(func: Callable) -> Callable:
+            return deco(_remember_adapter(func))
+
+        return outer
 
 
-def install() -> None:
-    """给 SV.on_* 与 Bot.send 各套一层，全插件自动生效。"""
-    from gsuid_core.sv import SV
-
-    if not getattr(SV, _PATCH_MARK, False):
-        for name in _HOOK_NAMES:
-            original = getattr(SV, name, None)
-            if original is None:
-                continue
-
-            def make(orig: Callable[..., Any]) -> Callable[..., Any]:
-                @functools.wraps(orig)
-                def patched(self: Any, *args: Any, **kwargs: Any) -> Any:
-                    decorator = orig(self, *args, **kwargs)
-
-                    def outer(func: Callable[..., Any]) -> Callable[..., Any]:
-                        if _is_our_func(func):
-                            func = _remember_adapter(func)
-                        return decorator(func)
-
-                    return outer
-
-                return patched
-
-            setattr(SV, name, make(original))
-
-        setattr(SV, _PATCH_MARK, True)
-
-    _patch_send()
-
-
-__all__: List[str] = ["install"]
+__all__: List[str] = ["FunSV"]

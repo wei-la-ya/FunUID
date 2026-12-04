@@ -19,23 +19,25 @@
 import time
 import asyncio
 import secrets
-from typing import Dict, List, Set, Tuple, Optional
+from typing import Set, Dict, List, Tuple, Literal, Optional
 from dataclasses import field, dataclass
 
+from gsuid_core.bot import Bot
+from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import nav, btn, panel, tip
+from ..utils.msg import btn, nav, tip, panel
 from ..utils.card import ACCENT_SCHULTE, result_card
-from ..utils.logic import md_table
 from ..utils.points import point_line, award_points
+from ..funuid_config import cfg_int, cfg_bool
+from ..utils.lifecycle import track_tasks
 from ..utils.rank_card import (
     RANK_LIMIT,
-    RankDelivery,
     RankRow,
-    my_rank_line,
+    RankDelivery,
     rank_card,
+    my_rank_line,
 )
-from ..funuid_config import cfg_int, cfg_bool
 from ..utils.event_fields import short_uid
 from ..utils.database.models import FunSchulteRecord
 
@@ -57,7 +59,7 @@ class Session:
     # 群聊：格子按钮用 permisson=0 + specify_user_ids 限定只有开局本人能点
     group_chat: bool = True
     # 超时任务要发消息，所以留着 bot
-    bot: Optional[object] = None
+    bot: Optional[Bot] = None
     started_at: float = 0.0
     # 一次性 nonce：拼进按钮 data，防止有人手打 `st|sid|数字` 冒充点击
     nonce: str = ""
@@ -71,6 +73,7 @@ USER_INDEX: Dict[str, str] = {}
 LAST_START: Dict[str, float] = {}
 # 超时任务必须持有引用，否则可能被 GC（与 xieyin.TASKS 同一套做法）
 TASKS: Set[asyncio.Task] = set()
+track_tasks("schulte", lambda: TASKS)
 # 最近已结算的 sid -> 结算时刻（monotonic）。桥接端会把同一次点击投递两次，
 # 第二次到达时对局已 drop，靠它识别「重复投递」并静默忽略，而不是误回
 # 「这局已经结束了」。有界 + 短 TTL，只覆盖投递抖动的时间窗。
@@ -83,7 +86,9 @@ def _retire(task: asyncio.Task) -> None:
     """任务收尾：移出集合，并把异常标记成「已取出」，避免无人消费的告警。"""
     TASKS.discard(task)
     if not task.cancelled():
-        task.exception()
+        exc = task.exception()
+        if exc is not None:
+            logger.warning(f"[FunUID] 舒尔特后台任务异常: {exc!r}")
 
 
 def _schedule(coro) -> None:
@@ -138,7 +143,7 @@ def _fmt(ms: int) -> str:
     return f"{ms / 1000:.2f} 秒"
 
 
-def _grid_action() -> int:
+def _grid_action() -> Literal[1, 2]:
     """格子按钮的 action（1 = 回调按钮，2 = 命令按钮）。
 
     默认用回调按钮：点击不会在群里留下一条 `#st|...` 消息。
@@ -226,7 +231,7 @@ async def start(
     bot_id: str,
     group_id: str,
     group_chat: bool = True,
-    bot: Optional[object] = None,
+    bot: Optional[Bot] = None,
 ) -> List[Message]:
     """开始训练：有冷却；已有对局直接作废（与原版一致）。
 

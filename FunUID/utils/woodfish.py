@@ -7,32 +7,31 @@
 香档越高香火值越高，香火值到里程碑会给奖励（见 ``data.INCENSE_MILESTONES``）。
 """
 
-import random
 import time
-from typing import Dict, List, Optional, Sequence, Tuple
+import random
+from typing import Dict, List, Tuple, Optional, Sequence
 
 from gsuid_core.models import Message
 
-from ..utils.msg import nav, ActionResult, hr, btn, panel, text_msg, tip
+from ..utils.msg import ActionResult, hr, btn, nav, tip, panel
+from ..utils.data import (
+    INCENSE_TIERS,
+    INCENSE_MILESTONES,
+    tier_of,
+    incense_of,
+)
 from ..utils.logic import num, medal, md_table, today_key, event_line, merit_multiplier
 from ..funuid_config import cfg_int, cfg_bool
-from ..utils.data import (
-    INCENSE_BY_KEY,
-    INCENSE_MILESTONES,
-    INCENSE_TIERS,
-    incense_of,
-    tier_of,
-)
-from ..utils.event_fields import short_uid
 from ..utils.rank_card import (
     RANK_LIMIT,
-    RankDelivery,
     RankRow,
-    my_rank_line,
+    RankDelivery,
     rank_card,
+    my_rank_line,
 )
-from ..utils.database.models import FunItem, FunKeybox, FunMerit
 from ..utils.achievements import achievement_lines, check_achievements
+from ..utils.event_fields import short_uid
+from ..utils.database.models import FunItem, FunMerit, FunKeybox
 
 KNOCK_TEXTS = [
     "咚——",
@@ -434,7 +433,11 @@ async def incense(
                         "",
                         f"> 你手上没有{tier.name}了。",
                         "",
-                        f"现有：{'、'.join(f'{t.emoji}{t.name}×{stock[t.key]}' for t in INCENSE_TIERS if stock[t.key]) or '一支都没有'}",
+                        "现有："
+                        + (
+                            "、".join(f"{t.emoji}{t.name}×{stock[t.key]}" for t in INCENSE_TIERS if stock[t.key])
+                            or "一支都没有"
+                        ),
                         "",
                         f"商店价：{_incense_price_line()}（积分/功德同价）",
                     ]
@@ -560,7 +563,6 @@ async def rank_view(
     """本群功德榜（图）：前 50 位，图下带「你的排名」。"""
     rows_db = await FunMerit.top_members(bot_id, group_id, RANK_LIMIT)
 
-    fallback_note = ""
     if not rows_db:
         # 本群还没人攒过功德（老数据当年记在私聊里，已经并进钱包）：
         # 直接用全服榜兜底，别给一张空图。
@@ -721,7 +723,7 @@ async def woodfish_panel(user_id: str, bot_id: str, group_id: str) -> List[Messa
     )
 
     box = await FunKeybox.get_or_create(user_id, bot_id, group_id)
-    today = today_key()
+    today_key()
     pieces = box.pieces
 
     stock = await _incense_stock(user_id, bot_id, group_id)

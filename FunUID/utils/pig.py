@@ -30,12 +30,11 @@ from dataclasses import dataclass
 
 from gsuid_core.models import Message
 
-from ..utils.msg import tip, btn, panel, text_msg
+from ..utils.msg import btn, tip, panel
 from ..utils.card import (
     SheetEntry,
-    pig_card,
-    roast_card,
     read_image,
+    roast_card,
     catalog_card,
     yesterday_card,
     random_pig_card,
@@ -480,7 +479,13 @@ async def roast_self(user_id: str, bot_id: str, group_id: str) -> PigDelivery:
 
     pig = pig_of(row.pig_id)
     if pig is None:
-        return PigDelivery(None, tip("这只猪暂时不在图鉴里，换一只再来。", [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]]))
+        return PigDelivery(
+            None,
+            tip(
+                "这只猪暂时不在图鉴里，换一只再来。",
+                [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]],
+            ),
+        )
 
     # 原子占住「今天烤自己一次」：成功时同事务记流水 + 收藏成长 +1，
     # 避免「查历史 → 加成长 → 记流水」三步之间被并发重复加餐
@@ -555,7 +560,8 @@ async def roast_other(
     if urgent:
         if any(item.kind == "urgent" for item in history):
             return PigDelivery(
-                None, tip("今天的加急生火已经用掉了，明天再来。", [[btn("今日小猪", "今日小猪"), btn("回首页", "首页")]])
+                None,
+                tip("今天的加急生火已经用掉了，明天再来。", [[btn("今日小猪", "今日小猪"), btn("回首页", "首页")]]),
             )
     else:
         # 原子「补算恢复 + 扣一次配额」：读→算→写绝对值的两步做法并发会互相覆盖
@@ -568,7 +574,10 @@ async def roast_other(
             hours = max(1, wait // 3600)
             return PigDelivery(
                 None,
-                tip(f"烤群友次数用完了，约 {hours} 小时后恢复 1 次。", [[btn("今日小猪", "今日小猪"), btn("回首页", "首页")]]),
+                tip(
+                    f"烤群友次数用完了，约 {hours} 小时后恢复 1 次。",
+                    [[btn("今日小猪", "今日小猪"), btn("回首页", "首页")]],
+                ),
             )
 
     outcome = "success" if urgent else _roll_outcome()
@@ -640,7 +649,9 @@ async def yesterday_pig(user_id: str, bot_id: str, group_id: str) -> PigDelivery
     if row is None:
         pig = await _pick_pig(user_id, bot_id)
         if pig is None:
-            return PigDelivery(None, tip("图鉴为空，补签不了。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
+            return PigDelivery(
+                None, tip("图鉴为空，补签不了。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
+            )
         # 先原子占位再发收藏：并发补签只有一路拿到 created=True
         row, created = await FunPigDaily.create_daily(
             user_id,
@@ -667,7 +678,13 @@ async def yesterday_pig(user_id: str, bot_id: str, group_id: str) -> PigDelivery
 
     pig = pig_of(row.pig_id)
     if pig is None:
-        return PigDelivery(None, tip("昨天那只猪暂时不在图鉴里。", [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]]))
+        return PigDelivery(
+            None,
+            tip(
+                "昨天那只猪暂时不在图鉴里。",
+                [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]],
+            ),
+        )
 
     roasts = await FunPigRoast.list_user_date(user_id, bot_id, date)
     fired = sum(1 for item in roasts if item.kind != "self")

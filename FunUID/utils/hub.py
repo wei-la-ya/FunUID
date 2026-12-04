@@ -16,23 +16,21 @@ from typing import Dict, List
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import hr, btn, panel, tip, text_msg
+from ..utils.msg import hr, btn, tip, panel
 from ..utils.data import (
     WATERS,
-    CHEST_TIERS,
     TOTAL_FISH,
+    CHEST_TIERS,
+    tier_of,
     key_item,
     next_tier,
-    tier_of,
     ticket_item,
 )
-from ..utils.logic import num, md_table, today_key, event_line, merit_multiplier
-from ..utils.points import point_line
 from ..utils.shop import merit_price
+from ..utils.logic import num, md_table, today_key, event_line, merit_multiplier, is_water_unlocked
 from ..utils.water import unlocked_waters
-from ..utils.logic import is_water_unlocked
-from ..utils.achievements import achievement_lines, check_achievements
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
+from ..utils.achievements import achievement_lines, check_achievements
 from ..utils.pig_resource import catalog as pig_catalog
 from ..utils.database.models import (
     FunItem,
@@ -116,7 +114,10 @@ async def wallet(user_id: str, bot_id: str, group_id: str) -> List[Message]:
         [btn("敲木鱼", "木鱼"), btn("签到", "签到"), btn("开箱", "开宝箱")],
         [btn("谐音梗", "谐音梗"), btn("今日小猪", "今日小猪"), btn("猪圈", "猪圈")],
         [btn("舒尔特", "开始训练"), btn("守岸人", "找守岸人"), btn("鱼竿", "鱼竿"), btn("商店", "商店")],
-        [btn("我的积分", "我的积分"), btn("成就", "成就"), btn("今日超能力", "今日超能力"), btn("吃什么", "吃什么"), btn("每日密码", "每日密码")],
+        [
+            btn("我的积分", "我的积分"), btn("成就", "成就"), btn("今日超能力", "今日超能力"),
+            btn("吃什么", "吃什么"), btn("每日密码", "每日密码"),
+        ],
     ])
 
 
@@ -541,7 +542,7 @@ async def craft_key(
     return panel(
         "\n".join(
             [
-                f"## ⚒️ 合成成功",
+                "## ⚒️ 合成成功",
                 "",
                 f"> {tier.name}钥匙 **-{need}**（剩 {left}）",
                 f"> {upper.name}钥匙 **+{times}**（现有 {total}）",
@@ -561,9 +562,9 @@ async def event_panel() -> List[Message]:
     所有群、所有机器看到的事件完全一致。
     """
     from ..utils.logic import (
-        current_event,
         next_event,
         format_left,
+        current_event,
         multiplier_of,
         night_multiplier,
         event_left_seconds,

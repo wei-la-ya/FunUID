@@ -26,16 +26,16 @@ from typing import List, Tuple
 
 from gsuid_core.models import Message
 
-from ..utils.msg import nav, btn, panel
+from ..utils.msg import btn, nav, panel
 from ..utils.logic import num, medal, md_table
-from ..utils.event_fields import short_uid
 from ..utils.rank_card import (
     RANK_LIMIT,
-    RankDelivery,
     RankRow,
-    my_rank_line,
+    RankDelivery,
     rank_card,
+    my_rank_line,
 )
+from ..utils.event_fields import short_uid
 from ..utils.database.models import FunPoint
 
 
@@ -203,7 +203,8 @@ async def my_points(user_id: str, bot_id: str, group_id: str, nickname: str = ""
     name = nickname or (row.nickname if row is not None and row.nickname else "") or short_uid(user_id, "玩家")
     if row is None:
         return panel(
-            f"## ⭐ {name} 的积分\n\n还没有积分。\n\n发 `#签到` / `#谐音梗挑战` / `#开始训练` / `#找守岸人` / `#今日小猪` 都能拿。",
+            f"## ⭐ {name} 的积分\n\n还没有积分。\n\n"
+            "发 `#签到` / `#谐音梗挑战` / `#开始训练` / `#找守岸人` / `#今日小猪` 都能拿。",
             [[btn("签到", "签到"), btn("谐音梗", "谐音梗挑战"), btn("商店", "商店")]],
         )
 

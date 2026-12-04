@@ -3,24 +3,29 @@
 QQ 官方机器人（``qqgroup`` / ``qqguild`` …）支持 markdown + keyboard 按钮；
 OneBot / Telegram / KOOK 之类没有按钮引导，只能发文本。所以：
 
-- 触发时把 ``ev.bot_id`` 记进 contextvar；
-- 发送时按当前适配器决定要不要降级；
-- 降级规则：``markdown`` 段 → ``text`` 段；``buttons`` 段 → 一份「命令提示」文本。
+- 触发时把 ``ev.bot_id`` 记进 contextvar（``botfilter.FunSV`` 的守卫层负责）；
+- **本插件消息在 ``utils/msg.py`` 构造出口**按当前适配器决定要不要降级
+  （不再 patch 框架 ``Bot.send``，其他插件的消息不受影响）；
+- 降级规则：``markdown`` 段 → ``text`` 段；``buttons`` 段 → 一份「命令提示」文本；
+  ``text`` 段里为 QQ 桥接端写的 markdown 语法也一并拍平。
   按钮本来就带 ``#命令``，所以纯文本用户照着敲一样能用。
 """
 
+import re
+from typing import List, Tuple, Iterator, Optional, Sequence
+from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import List, Optional, Sequence
 
 from gsuid_core.models import Message
+from gsuid_core.message_models import Button
 
 # 支持 markdown / 键盘按钮的适配器
-RICH_BOT_IDS: tuple[str, ...] = ("qqgroup", "qqguild", "qqchannel", "qqbot")
+RICH_BOT_IDS: Tuple[str, ...] = ("qqgroup", "qqguild", "qqchannel", "qqbot")
 
 # 纯按钮玩法：在无按钮适配器上直接不给玩，免得进去就卡死
 BUTTON_ONLY_TIP = (
-    "⚠️ 这个玩法要靠点按钮进行，当前适配器（OneBot 等）没有按钮引导，"
-    "请到 QQ 群里玩。"
+    "⚠️ 这个玩法要靠点按钮进行，当前适配器（OneBot 等）没有按钮引导。"
+    "发 #娱乐菜单 看全部文字版玩法。"
 )
 
 _CURRENT_BOT_ID: ContextVar[str] = ContextVar("funuid_bot_id", default="")
@@ -55,17 +60,31 @@ def is_rich(bot_id: Optional[str] = None) -> bool:
     return target in RICH_BOT_IDS
 
 
-_SEP_ROW = __import__("re").compile(r"^\s*\|?\s*:?-{2,}")
+@contextmanager
+def adapter_context(bot_id: str, private: bool) -> Iterator[None]:
+    """临时切换适配器上下文：给**别的会话**构造消息时用。
+
+    典型场景：超能力待审推送——评论可能来自 OneBot 群，主人的审核会话却是
+    QQ 私聊。消息形态要按**收件方**的适配器决定，不能跟着提交方走。
+    """
+    token_id = _CURRENT_BOT_ID.set(str(bot_id or ""))
+    token_private = _CURRENT_PRIVATE.set(bool(private))
+    try:
+        yield
+    finally:
+        _CURRENT_BOT_ID.reset(token_id)
+        _CURRENT_PRIVATE.reset(token_private)
 
 
-def _md_to_plain(text: str) -> str:
+_SEP_ROW = re.compile(r"^\s*\|?\s*:?-{2,}")
+
+
+def md_to_plain(text: str) -> str:
     """把插件里用到的 markdown 子集拍平成纯文本。
 
     覆盖：``## 标题``、``**加粗**``、``| 表格 |``、``***`` 分隔线、
     ``> 引用``、``[文字](链接)``。不认识的行原样保留。
     """
-    import re
-
     out: List[str] = []
     lines = text.splitlines()
     index = 0
@@ -127,24 +146,51 @@ def _md_to_plain(text: str) -> str:
     return joined.strip()
 
 
+# 命令提示只留最基础的一两条：OneBot 单条回复保持短，别刷屏；
+# 详细玩法目录由「#娱乐菜单」的 core 帮助图承担（非富适配器不走按钮菜单）。
 MAX_HINTS = 2
 
 
-def _buttons_to_text(rows: Sequence[Sequence[dict]]) -> str:
-    """把按钮行拍平成「标签 → #命令」，只留最基础的一两条。"""
+def _button_fields(button: object) -> Optional[Tuple[str, str, bool]]:
+    """从按钮（payload dict 或 Button 对象）取 (标签, data, 是否点了直接发送)。"""
+    from .msg import FunButton
+
+    if isinstance(button, dict):
+        label = str(button.get("text", "")).strip()
+        data = str(button.get("data", "")).strip()
+        enter = button.get("enter")
+        return label, data, True if enter is None else bool(enter)
+    if isinstance(button, FunButton):
+        enter = (button.action == 2) if button.enter_override is None else bool(button.enter_override)
+        return str(button.text or "").strip(), str(button.data or "").strip(), enter
+    if isinstance(button, Button):
+        return str(button.text or "").strip(), str(button.data or "").strip(), button.action == 2
+    return None
+
+
+def _buttons_to_text(rows: Sequence[Sequence[object]]) -> str:
+    """把按钮行拍平成「标签 → #命令」，只留最基础的一两条（去重）。
+
+    ``enter=False`` 的按钮（抢答/评论这类要补内容的）在提示尾部加 ``…``，
+    告诉玩家命令后面还要自己打字。
+    """
     hints: List[str] = []
+    seen: set = set()
     for row in rows:
         for button in row:
-            if not isinstance(button, dict):
+            fields = _button_fields(button)
+            if fields is None:
                 continue
-            label = str(button.get("text", "")).strip()
-            data = str(button.get("data", "")).strip()
+            label, data, enter = fields
             if not label or not data:
                 continue
-            if label == data:
-                hints.append(data)
-            else:
-                hints.append(f"{label} → {data}")
+            if not enter:
+                data = f"{data}…"
+            item = data if label == data else f"{label} → {data}"
+            if item in seen:
+                continue
+            seen.add(item)
+            hints.append(item)
             if len(hints) >= MAX_HINTS:
                 break
         if len(hints) >= MAX_HINTS:
@@ -155,13 +201,14 @@ def _buttons_to_text(rows: Sequence[Sequence[dict]]) -> str:
 
 
 def degrade(messages: object) -> object:
-    """把富消息降级成纯文本（只在非富适配器上调用）。
+    """把富消息降级成纯文本（只在非富适配器上、由 msg.py 构造出口调用）。
 
-    - ``markdown`` 段 → ``text`` 段（内容原样保留）
+    - ``markdown`` 段 → ``text`` 段（内容拍平）
     - ``buttons`` 段 → 一段「可用命令」文本
+    - ``text`` 段 → 剥掉 ``[[NO_BTN]]`` 标记（那是给 QQBotfork 看的），
+      并把为 QQ 桥接端写的 markdown 语法（**加粗**、> 引用、表格）拍平
     - ``image`` 段原样保留
-    - 所有文本剥掉 ``[[NO_BTN]]`` 标记：那是给 QQBotfork 看的，
-      OneBot 用户不该看到字面标记；剥完变空的文本段直接丢掉。
+    - 剥完/拍完变空的文本段直接丢掉
     """
     if not isinstance(messages, list):
         return messages
@@ -177,7 +224,7 @@ def degrade(messages: object) -> object:
         if item.type == "markdown":
             data = item.data
             content = data.get("content", "") if isinstance(data, dict) else str(data)
-            plain = _md_to_plain(str(content).replace(NO_BTN_MARK, ""))
+            plain = md_to_plain(str(content).replace(NO_BTN_MARK, ""))
             if plain.strip():
                 out.append(Message(type="text", data=plain))
         elif item.type == "buttons":
@@ -186,7 +233,7 @@ def degrade(messages: object) -> object:
             if hint:
                 out.append(Message(type="text", data=hint))
         elif item.type == "text" and isinstance(item.data, str):
-            cleaned = item.data.replace(NO_BTN_MARK, "")
+            cleaned = md_to_plain(item.data.replace(NO_BTN_MARK, ""))
             if cleaned.strip():
                 out.append(Message(type="text", data=cleaned))
         else:
@@ -196,11 +243,13 @@ def degrade(messages: object) -> object:
 
 __all__ = [
     "BUTTON_ONLY_TIP",
+    "adapter_context",
     "is_private_context",
     "set_current_private",
     "RICH_BOT_IDS",
     "current_bot_id",
     "degrade",
     "is_rich",
+    "md_to_plain",
     "set_current_bot_id",
 ]

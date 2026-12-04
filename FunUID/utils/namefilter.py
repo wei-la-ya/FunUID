@@ -46,8 +46,8 @@ def _normalize(text: str) -> str:
 def _words() -> List[str]:
     """词表带缓存：配置没变就不重复解析（出榜单时会被调用几十次）。"""
     global _CACHE, _CACHE_KEY
-    from ..funuid_config import cfg_bool, cfg_list
     from .superpower import BUILTIN_BAN_WORDS
+    from ..funuid_config import cfg_bool, cfg_list
 
     key = (
         cfg_bool("name_filter_builtin"),

@@ -4,57 +4,53 @@
 ``FunFishRecord`` 存图鉴（每鱼一行），``FunFishStat`` 存当日/累计竿数、当前钓点、稀有券。
 """
 
-import asyncio
-import base64
 import io
-import random
 import time
-from typing import Dict, List, Optional, Sequence, Tuple
+import base64
+import random
+import asyncio
+from typing import Dict, List, Tuple, Optional, Sequence
 
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import tip, ActionResult, hr, btn, panel, text_msg, with_image
-from ..utils.dex_card import RARITY_ORDER, dex_card, group_by_rarity
-from ..utils.points import award_points
-from ..utils.shop import merit_price
-from ..utils.sprites import icon as sprite_icon
-from ..utils.sprites import strip as sprite_strip
-from ..utils.list_card import Row, list_card, section_card
-from ..utils.water import unlock_price, unlocked_waters
-from ..utils.data import water_item
-from ..utils.achievements import achievement_lines, check_achievements
+from ..utils.msg import ActionResult, hr, btn, tip, panel, with_image
 from ..utils.data import (
     FISH,
     WATERS,
-    TOTAL_FISH,
-    BAIT_TIERS,
-    CHEST_TIERS,
     ROD_TIERS,
-    ChestTier,
+    BAIT_TIERS,
     FISH_BY_ID,
-    RodTier,
     SELL_PRICE,
-    key_item,
+    TOTAL_FISH,
+    CHEST_TIERS,
+    RodTier,
+    ChestTier,
     pool_of,
+    key_item,
     rarity_of,
-    tier_of,
+    water_item,
     ticket_item,
 )
 from ..utils.logic import (
     num,
     md_table,
-    fish_meta,
     roll_fish,
     today_key,
     cast_merit,
     event_line,
-    merit_multiplier,
     dex_summary,
     multiplier_of,
+    merit_multiplier,
     is_water_unlocked,
 )
-from ..funuid_config import cfg_float, cfg_int, cfg_bool
+from ..utils.water import unlocked_waters
+from ..utils.points import award_points
+from ..funuid_config import cfg_int, cfg_bool, cfg_float
+from ..utils.sprites import strip as sprite_strip
+from ..utils.dex_card import RARITY_ORDER, dex_card, group_by_rarity
+from ..utils.list_card import Row, list_card, section_card
+from ..utils.achievements import achievement_lines, check_achievements
 from ..utils.database.models import (
     FunItem,
     FunMerit,
@@ -62,6 +58,7 @@ from ..utils.database.models import (
     FunKeybox,
     FunFishStat,
     FunFishRecord,
+    FunMeritWallet,
 )
 
 # 稀有抛竿券的加成倍率（来自开箱奖励）
@@ -144,7 +141,7 @@ def _cast_flavor(rarity: str) -> str:
     return random.choice(pool)
 
 
-def _merit_of(row: FunMerit | None) -> int:
+def _merit_of(row: FunMeritWallet | None) -> int:
     return row.merit if row is not None else 0
 
 
@@ -330,7 +327,9 @@ async def do_cast(
     daily_bait = _daily_bait()
 
     if cap > 0 and stat.today_date == today and stat.today_casts >= cap:
-        return ActionResult(tip(f"今天已经钓了 {cap} 竿，鱼也要休息。", [[btn("看图鉴", "图鉴"), btn("回首页", "首页")]]))
+        return ActionResult(
+            tip(f"今天已经钓了 {cap} 竿，鱼也要休息。", [[btn("看图鉴", "图鉴"), btn("回首页", "首页")]])
+        )
 
     water = stat.water if stat.water in WATERS else "pond"
     unlocked = await unlocked_waters(user_id, bot_id, group_id)
@@ -415,13 +414,14 @@ async def do_cast(
             )
         else:
             miss_note = "> 空军只吃鱼饵、只磨鱼竿，不消耗稀有券和渔汛符。"
+        dex_owned = len(await FunFishRecord.get_dex(user_id, bot_id, group_id))
         lines = [
             "## 🎣 空军",
             "",
             f"> {random.choice(MISS_LINES)}",
             "",
             hr(),
-            f"今日第 **{stat.today_casts}** 竿　图鉴 **{len(await FunFishRecord.get_dex(user_id, bot_id, group_id))} / {TOTAL_FISH}**",
+            f"今日第 **{stat.today_casts}** 竿　图鉴 **{dex_owned} / {TOTAL_FISH}**",
             f"鱼饵 {_bait_label(used_plus_bait)}　鱼竿 {_rod_label(rod, rod_left, rod_broken)}",
             f"功德 **{num(_merit_of(merit_row))}**",
             "",
@@ -517,7 +517,7 @@ async def do_cast(
             f"🎯 这一竿稀有率合计 **×{boost:g}**"
             "（世界事件 × 鱼竿 × 鱼饵 × 券 × 符，全乘算）"
         )
-    if rod_broken:
+    if rod_broken and rod is not None:
         lines.extend(["", f"💔 **{rod.name}鱼竿耐久耗尽，断了。** 去 `#商店 鱼竿` 换一根。"])
 
     # 攒着符没用的玩家，顺着卡片提醒一句（只在没自动用的时候说）
@@ -653,7 +653,7 @@ async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Mess
         unit = SELL_PRICE.get(fish.rarity, 1)
         subtotal = unit * count
         total_value += subtotal
-        rows.append([
+        rows.append((
             fish.id,
             [
                 fish.name,
@@ -662,7 +662,7 @@ async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Mess
                 num(unit),
                 num(subtotal),
             ],
-        ])
+        ))
 
     image = await list_card(
         "我的仓库",
@@ -893,7 +893,10 @@ async def unlock_water(
                 f"> 已经切到 {water.name}，直接 `#抛竿` 就行。",
             ]
         ),
-        [[btn("抛竿", "抛竿"), btn("图鉴", f"图鉴 {water.name.split(' ')[-1]}")], [btn("钓点", "钓点"), btn("回首页", "首页")]],
+        [
+            [btn("抛竿", "抛竿"), btn("图鉴", f"图鉴 {water.name.split(' ')[-1]}")],
+            [btn("钓点", "钓点"), btn("回首页", "首页")],
+        ],
     )
 
 
@@ -910,7 +913,7 @@ async def dex_overview(user_id: str, bot_id: str, group_id: str) -> List[Message
         pool = pool_of(key)
         owned = sum(1 for fish in pool if fish.id in owned_ids)
         status = "已解锁" if is_water_unlocked(key, unlocked) else f"🔒 {num(water.unlock_merit)}"
-        water_rows.append([None, [water.name, f"{owned} / {len(pool)}", status]])
+        water_rows.append((None, [water.name, f"{owned} / {len(pool)}", status]))
 
     rarity_rows: List[Row] = []
     for rarity_key in RARITY_ORDER:
@@ -920,7 +923,7 @@ async def dex_overview(user_id: str, bot_id: str, group_id: str) -> List[Message
             continue
         owned = sum(1 for fish in pool if fish.id in owned_ids)
         sample = next((fish for fish in pool if fish.id in owned_ids), pool[0])
-        rarity_rows.append([sample.id, [f"{rarity.stars} {rarity.label}", f"{owned} / {len(pool)}", ""]])
+        rarity_rows.append((sample.id, [f"{rarity.stars} {rarity.label}", f"{owned} / {len(pool)}", ""]))
 
     image = await section_card(
         "钓鱼图鉴",

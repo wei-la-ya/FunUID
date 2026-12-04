@@ -13,10 +13,10 @@ from typing import List, Tuple
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, hr, panel
+from ..utils.msg import hr, btn, panel
 from ..utils.logic import today_key
-from ..funuid_config import cfg_int
 from ..utils.points import award_points
+from ..funuid_config import cfg_int
 from ..utils.event_fields import short_uid
 from ..utils.database.models import FunPoint, FunSignIn
 

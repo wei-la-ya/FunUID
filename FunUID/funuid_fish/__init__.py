@@ -4,31 +4,32 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.hub import buy_key, craft_key, open_box, maybe_drop_fragment
-from ..utils.msg import append_text, btn, tip
+from ..utils.hub import buy_key, open_box, craft_key, maybe_drop_fragment
+from ..utils.msg import btn, tip, append_text
+from ..utils.data import RARITY_ALIAS, tier_from_text
 from ..utils.fish import (
-    achievement_panel,
+    do_cast,
     buy_bait,
     rod_panel,
-    unlock_water,
-    sell_items,
-    warehouse_panel,
-    do_cast,
     fish_panel,
+    sell_items,
     water_list,
     dex_of_water,
     dex_overview,
     keybox_panel,
     switch_water,
+    unlock_water,
+    warehouse_panel,
+    achievement_panel,
 )
-from ..utils.event_fields import sender_name, gid
-from ..utils.data import RARITY_ALIAS, tier_from_text
-from ..utils.database.models import FunFishStat, FunItem
+from ..utils.botfilter import FunSV
+from ..utils.event_fields import gid, sender_name
+from ..utils.database.models import FunItem, FunFishStat
 
-sv_fish: SV = SV("FunUID 钓鱼", pm=6, priority=5)
-sv_fish_water: SV = SV("FunUID 钓点", pm=6, priority=5)
-sv_fish_dex: SV = SV("FunUID 图鉴", pm=6, priority=5)
-sv_fish_key: SV = SV("FunUID 钥匙", pm=6, priority=5)
+sv_fish: SV = FunSV("FunUID 钓鱼", pm=6, priority=5)
+sv_fish_water: SV = FunSV("FunUID 钓点", pm=6, priority=5)
+sv_fish_dex: SV = FunSV("FunUID 图鉴", pm=6, priority=5)
+sv_fish_key: SV = FunSV("FunUID 钥匙", pm=6, priority=5)
 
 # 中文水域名 -> key
 WATER_ALIAS = {
@@ -201,7 +202,12 @@ async def fish_use_ticket(bot: Bot, ev: Event) -> None:
     group_id = gid(ev)
     inventory = await FunItem.list_of(user_id, bot_id, group_id)
     if not any(key.startswith("ticket_") for key in inventory):
-        await bot.send(tip("你还没有稀有抛竿券，开宝箱能拿到。", [[btn("看钥匙", "钥匙"), btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                "你还没有稀有抛竿券，开宝箱能拿到。",
+                [[btn("看钥匙", "钥匙"), btn("回首页", "首页")]],
+            )
+        )
         return
     result = await do_cast(user_id, bot_id, group_id, sender_name(ev), force_ticket=True)
     frag_tip = await maybe_drop_fragment(user_id, bot_id, group_id) if result.succeeded else ""

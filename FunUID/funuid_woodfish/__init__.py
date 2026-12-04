@@ -4,23 +4,24 @@ import asyncio
 
 from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
-from gsuid_core.models import Event, Message
+from gsuid_core.models import Event, Message as Message
 
 from ..utils.hub import maybe_drop_fragment
-from ..utils.msg import append_text, btn, tip
-from ..utils.rank_card import send_rank
-from ..funuid_config import cfg_bool, cfg_int
+from ..utils.msg import btn, tip, append_text
+from ..funuid_config import cfg_int, cfg_bool
 from ..utils.woodfish import (
-    rank_view,
     knock,
     incense,
-    rank_global_view,
+    rank_view,
     woodfish_panel,
+    rank_global_view,
 )
-from ..utils.event_fields import group_name, sender_name, gid
+from ..utils.botfilter import FunSV
+from ..utils.rank_card import send_rank
+from ..utils.event_fields import gid, group_name, sender_name
 
-sv_woodfish: SV = SV("FunUID 木鱼", pm=6, priority=5)
-sv_woodfish_rank: SV = SV("FunUID 功德榜", pm=6, priority=5)
+sv_woodfish: SV = FunSV("FunUID 木鱼", pm=6, priority=5)
+sv_woodfish_rank: SV = FunSV("FunUID 功德榜", pm=6, priority=5)
 
 # 最后一次敲击时间（按 用户+动作 分开计时，避免互相封杀）
 _LAST: dict[str, float] = {}
@@ -96,7 +97,12 @@ async def woodfish_knock(bot: Bot, ev: Event) -> None:
     group_id = gid(ev)
 
     if not cfg_bool("woodfish_enable"):
-        await bot.send(tip("木鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                "木鱼功能未开启。",
+                [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]],
+            )
+        )
         return
 
     combo_left = _left_seconds(
@@ -128,7 +134,12 @@ async def woodfish_combo(bot: Bot, ev: Event) -> None:
     """一次加 combo 次。"""
     user_id = str(ev.user_id)
     if not cfg_bool("woodfish_enable"):
-        await bot.send(tip("木鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                "木鱼功能未开启。",
+                [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]],
+            )
+        )
         return
 
     # 连敲自己也要吃长冷却，否则「连敲十下」可以无限刷
@@ -175,7 +186,12 @@ async def woodfish_incense(bot: Bot, ev: Event) -> None:
     只有**真的烧掉一支**才进冷却：没香/没指定档的提示不该占 30 秒。
     """
     if not cfg_bool("woodfish_enable"):
-        await bot.send(tip("木鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                "木鱼功能未开启。",
+                [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]],
+            )
+        )
         return
 
     user_id = str(ev.user_id)

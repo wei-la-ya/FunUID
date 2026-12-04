@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from gsuid_core.data_store import get_res_path
 from gsuid_core.logger import logger
+from gsuid_core.data_store import get_res_path
 
 # data/FunUID/
 MAIN_PATH: Path = get_res_path() / "FunUID"

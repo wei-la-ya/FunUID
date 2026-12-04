@@ -20,26 +20,25 @@ import time
 import random
 import asyncio
 import secrets
-from typing import Set, Dict, List, Tuple, Optional
+from typing import Set, Dict, List, Tuple, Union, Literal, Optional
 from dataclasses import field, dataclass
 
 from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, hr, panel, text_msg, with_image
-from ..utils.rank_card import (
-    RANK_LIMIT,
-    DualPanel,
-    RankDelivery,
-    RankRow,
-    dual_rank_card,
-    my_rank_line,
-    rank_card,
-)
-from ..utils.logic import num, medal, md_table
+from ..utils.msg import btn, panel, text_msg, with_image
 from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_bool
+from ..utils.lifecycle import track_tasks
+from ..utils.rank_card import (
+    RANK_LIMIT,
+    RankRow,
+    DualPanel,
+    RankDelivery,
+    my_rank_line,
+    dual_rank_card,
+)
 from ..utils.event_fields import short_uid
 from ..utils.database.models import FunPoint, FunShoreScore
 
@@ -124,6 +123,7 @@ class Round:
 ROUNDS: Dict[str, Round] = {}
 USER_INDEX: Dict[str, str] = {}
 TASKS: Set[asyncio.Task] = set()
+track_tasks("shore", lambda: TASKS)
 # 静默超时的 sid -> (user_id, bot_id, 过期时刻)，用来给「迟到的点击」一句明确提示
 EXPIRED: Dict[str, Tuple[str, str, float]] = {}
 EXPIRED_TTL = 300.0
@@ -173,7 +173,9 @@ def _label(name: str, limit: int = 5) -> str:
 def _retire(task: asyncio.Task) -> None:
     TASKS.discard(task)
     if not task.cancelled():
-        task.exception()
+        exc = task.exception()
+        if exc is not None:
+            logger.warning(f"[FunUID] 守岸人后台任务异常: {exc!r}")
 
 
 def _schedule(coro) -> asyncio.Task:
@@ -206,7 +208,7 @@ def _build_grid() -> Tuple[List[str], int]:
     return names, names.index(TARGET)
 
 
-def _grid_action() -> int:
+def _grid_action() -> Literal[1, 2]:
     """格子按钮的 action（1 = 回调按钮，2 = 命令按钮）。
 
     与舒尔特一致，默认回调按钮，避免每次点击都在群里发一条 `#sk|...`。
@@ -242,7 +244,7 @@ async def _recall(round_: Round) -> None:
     bot = round_.bot
     if bot is None:
         return
-    ids = list(round_.message_ids)
+    ids: List[Union[str, int]] = list(round_.message_ids)
     if not ids and round_.sent_wall > 0:
         try:
             from gsuid_core.message_history.cache import CoreMessageCache

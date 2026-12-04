@@ -12,21 +12,21 @@
 """
 
 import asyncio
-from dataclasses import dataclass
 from io import BytesIO
-from typing import List, Optional, Sequence, Tuple
+from typing import List, Tuple, Optional, Sequence
+from dataclasses import dataclass
 
 from PIL import Image, ImageDraw
 
-from gsuid_core.models import Message
 from gsuid_core.logger import logger
+from gsuid_core.models import Message
 from gsuid_core.utils.fonts.fonts import core_font
-from gsuid_core.utils.image.convert import convert_img
 from gsuid_core.utils.image.utils import sget
+from gsuid_core.utils.image.convert import convert_img
 
+from .namefilter import mask_name
 from ..utils.profiles import profile_map
 from ..utils.textutil import strip_emoji
-from .namefilter import mask_name
 
 W = 1440
 PAD = 26

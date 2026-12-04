@@ -8,16 +8,16 @@
 原插件的成菜图有 80+ MB，这里只移植文字，图片不随插件走。
 """
 
+import re
 import json
 import random
-import re
 import asyncio
 from typing import Dict, List, Optional
 from pathlib import Path
 
 from gsuid_core.models import Message
 
-from ..utils.msg import tip, btn, panel, text_msg, with_image
+from ..utils.msg import btn, tip, panel, with_image
 from ..utils.list_card import grid_card, section_card
 from ..utils.recipe_card import recipe_card
 
@@ -33,7 +33,11 @@ async def _index() -> Dict:
         if not path.exists():
             return {"categories": [], "dishes": []}
         raw = await asyncio.to_thread(path.read_text, encoding="utf-8")
-        _INDEX = json.loads(raw)
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            parsed = None
+        _INDEX = parsed if isinstance(parsed, dict) else {"categories": [], "dishes": []}
     return _INDEX
 
 
@@ -71,7 +75,8 @@ def _clean(text: str, limit: int = 0, keep_brackets: bool = False) -> str:
 
 
 def _diff_text(level: object) -> str:
-    stars = max(1, min(5, int(level or 1)))
+    value = level if isinstance(level, (int, float)) else 1
+    stars = max(1, min(5, int(value)))
     return "★" * stars + "☆" * (5 - stars)
 
 
@@ -247,7 +252,10 @@ async def random_dish(category: str = "") -> List[Message]:
     data = await _index()
     dishes = data.get("dishes") or []
     if not dishes:
-        return tip("菜谱库为空，检查 resources/food/index.json。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
+        return tip(
+            "菜谱库为空，检查 resources/food/index.json。",
+            [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]],
+        )
 
     pool = dishes
     if category:
@@ -327,11 +335,14 @@ async def by_name(keyword: str) -> List[Message]:
     keyword = keyword.strip()
     matched = [item for item in data.get("dishes") or [] if keyword and keyword in str(item.get("name", ""))]
     if not matched:
-        return tip(f"没找到「{keyword}」这道菜，发 `吃什么 全部` 看看菜名。", [[btn("吃什么", "吃什么"), btn("回首页", "首页")]])
+        return tip(
+            f"没找到「{keyword}」这道菜，发 `吃什么 全部` 看看菜名。",
+            [[btn("吃什么", "吃什么"), btn("回首页", "首页")]],
+        )
 
     entry = matched[0]
     detail = await _dish_detail(entry)
-    name = str(entry.get("name", keyword))
+    str(entry.get("name", keyword))
 
     # 做法正文化成图片：步骤铺开、材料/小贴士一起排版
     title, meta, ingredients, step_texts, tips = _card_payload(entry, detail)
