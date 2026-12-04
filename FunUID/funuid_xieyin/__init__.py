@@ -3,7 +3,7 @@
 | 命令 | 行为 |
 | --- | --- |
 | `#谐音梗挑战` | 出新题（覆盖旧题，100 秒限时） |
-| `抢答 <答案>` | 抢答：答错不结束，答对立刻出下一题 |
+| `抢答 <答案>` | 抢答：答错不结束，答对结算本题（不自动开下一题） |
 | `猜 <答案>` | `抢答` 的兼容别名（须空格分隔，且本群有进行中对局才响应） |
 | `#查看答案` | 公布答案并自动开下一题 |
 | `#谐音梗排行榜` | 全局 TOP10 |
@@ -14,29 +14,32 @@
 裸 `抢答` 不触发任何玩法，避免误触。
 """
 
+import re
+
 from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-import re
-
+from ..utils.msg import btn, tip, panel, text_msg as text_msg, with_image
 from ..utils.xieyin import (
     Delivery,
-    has_running,
-    rank_view,
-    sync_images,
-    rank,
+    rank as rank,
     guess,
     reveal,
     my_stats,
+    rank_view,
+    has_running,
+    sync_images,
     new_question,
     end_challenge,
 )
-from ..utils.event_fields import is_private, sender_name, gid
-from ..utils.msg import btn, panel, text_msg, with_image, tip
+from ..utils.botfilter import FunSV
 from ..utils.rank_card import send_rank
+from ..utils.event_fields import gid, is_private, sender_name
 
-sv_xieyin: SV = SV("FunUID 谐音梗", pm=6, priority=5)
+sv_xieyin: SV = FunSV("FunUID 谐音梗", pm=6, priority=5)
+# 图包同步是主人操作：独立 pm=0 SV（handler 内再留一道 user_pm 校验）
+sv_xieyin_admin: SV = FunSV("FunUID 谐音梗管理", pm=0, priority=5)
 
 # xyg 的抢答正则：抢答 + **至少一个空白** + 答案。
 # 不能用 \s*：那样「抢答机多少钱」这种闲聊也会触发答题。
@@ -164,14 +167,24 @@ async def xieyin_stats(bot: Bot, ev: Event) -> None:
     )
 
 
-@sv_xieyin.on_fullmatch(("同步谐音梗图", "同步谐音梗图片"), block=True)
+@sv_xieyin_admin.on_fullmatch(("同步谐音梗图", "同步谐音梗图片"), block=True)
 async def xieyin_sync_images(bot: Bot, ev: Event) -> None:
     """主人专用：把题库配图批量缓存到本地（仓库里不带图，首次需要拉一次）。"""
     if ev.user_pm != 0:
-        await bot.send(tip("只有主人可以同步谐音梗图片。", [[btn("谐音梗挑战", "谐音梗挑战"), btn("谐音梗排行榜", "谐音梗排行榜")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                "只有主人可以同步谐音梗图片。",
+                [[btn("谐音梗挑战", "谐音梗挑战"), btn("谐音梗排行榜", "谐音梗排行榜")], [btn("回首页", "首页")]],
+            )
+        )
         return
 
-    await bot.send(tip("开始同步谐音梗配图，请稍等……", [[btn("谐音梗挑战", "谐音梗挑战"), btn("谐音梗排行榜", "谐音梗排行榜")], [btn("回首页", "首页")]]))
+    await bot.send(
+        tip(
+            "开始同步谐音梗配图，请稍等……",
+            [[btn("谐音梗挑战", "谐音梗挑战"), btn("谐音梗排行榜", "谐音梗排行榜")], [btn("回首页", "首页")]],
+        )
+    )
     cached, downloaded, failed = await sync_images()
     await bot.send(
         panel(

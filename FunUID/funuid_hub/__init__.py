@@ -4,12 +4,13 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.hub import event_panel, home, wallet
+from ..utils.hub import home, wallet, event_panel
 from ..utils.points import my_points, rank_view
+from ..utils.botfilter import FunSV
 from ..utils.rank_card import send_rank
-from ..utils.event_fields import sender_name, gid
+from ..utils.event_fields import gid, sender_name
 
-sv_hub: SV = SV("FunUID 主页", pm=6, priority=5)
+sv_hub: SV = FunSV("FunUID 主页", pm=6, priority=5)
 
 
 @sv_hub.on_fullmatch(("首页", "娱乐", "我的进度"), block=True)

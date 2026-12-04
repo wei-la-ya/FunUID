@@ -4,9 +4,10 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.food import by_name, all_names, categories, category_names, random_dish
+from ..utils.food import by_name, all_names, categories, random_dish, category_names
+from ..utils.botfilter import FunSV
 
-sv_food: SV = SV("FunUID 吃什么", pm=6, priority=5)
+sv_food: SV = FunSV("FunUID 吃什么", pm=6, priority=5)
 
 CATEGORY_WORDS = ("分类", "列表", "菜单")
 

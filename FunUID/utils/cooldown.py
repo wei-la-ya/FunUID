@@ -14,7 +14,7 @@
 """
 
 import time
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple, Optional
 
 _SEEN: Dict[Tuple[str, str, str], float] = {}
 _CLEAN_SIZE = 5000

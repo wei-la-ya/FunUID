@@ -6,13 +6,15 @@
   QQ 官方 API 要求 ``{"content": str}`` 对象，否则发送失败。
 """
 
-from dataclasses import dataclass
 from typing import Dict, List, Literal, Optional, Sequence
+from dataclasses import dataclass
 
 import msgspec
 
 from gsuid_core.models import Message
 from gsuid_core.message_models import Button
+
+from .adapter import is_rich, md_to_plain, current_bot_id
 
 
 @dataclass
@@ -43,10 +45,29 @@ def _no_btn_enabled() -> bool:
 
 
 def _with_no_btn(content: str) -> str:
-    """按配置在正文末尾补上 NO_BTN 标记（已存在就不重复加）。"""
-    if not content or NO_BTN_MARK in content or not _no_btn_enabled():
+    """按配置在正文末尾补上 NO_BTN 标记（已存在就不重复加）。
+
+    标记只给 QQBotfork 看；非富适配器（OneBot 等）不加，免得白占字符。
+    """
+    if not content or NO_BTN_MARK in content or not _no_btn_enabled() or not is_rich(current_bot_id()):
         return content
     return f"{content}{NO_BTN_MARK}"
+
+
+def _finish(messages: List[Message]) -> List[Message]:
+    """构造出口：非富适配器（OneBot 等）就地降级成纯文本 + 命令提示。
+
+    **只影响本插件构造的消息**——不 patch 框架 ``Bot.send``，其他插件与
+    Core 自身的发送行为不受任何影响（旧实现的全局补丁见审核 P0-1）。
+    适配器来源是 contextvar：命令 handler 由 ``botfilter.FunSV`` 守卫层设置，
+    后台任务创建时拷贝上下文，跨会话推送用 ``adapter.adapter_context`` 显式切换。
+    """
+    if is_rich(current_bot_id()):
+        return messages
+    from .adapter import degrade
+
+    result = degrade(messages)
+    return result if isinstance(result, list) else messages
 
 
 def _image_msg(image: bytes) -> Message:
@@ -61,14 +82,17 @@ def no_btn_segments() -> List[Message]:
 
     适配器在 sendMsg 入口按「整条消息」判定：只要任意一段带标记，
     本条就不加全局按钮；标记会被剥掉，这段文本本身不留痕迹。
+    非富适配器没有全局按钮这回事，直接不给段。
     """
-    if not _no_btn_enabled():
+    if not _no_btn_enabled() or not is_rich(current_bot_id()):
         return []
     return [Message(type="text", data=NO_BTN_MARK)]
 
 
 def text_msg(data: str) -> Message:
     """纯文本消息：统一走这里，才能带上 NO_BTN 标记。"""
+    if not is_rich(current_bot_id()):
+        return Message(type="text", data=md_to_plain(data))
     return Message(type="text", data=_with_no_btn(data))
 
 
@@ -89,7 +113,7 @@ def md_message(content: str, buttons: Optional[Sequence[Sequence[Button]]] = Non
         rows = [[button for button in row] for row in buttons if row]
         if rows:
             msg.append(Message(type="buttons", data=rows))
-    return msg
+    return _finish(msg)
 
 
 def btn(
@@ -164,11 +188,16 @@ def _button_payload(button: Button) -> Dict[str, object]:
 
 
 def buttons_message(rows: Sequence[Sequence[Button]]) -> Message:
-    """单独的按钮消息（图文混排时按钮要单独一段）。"""
-    return Message(
+    """单独的按钮消息（图文混排时按钮要单独一段）。
+
+    非富适配器上降级成一条「可用命令」文本段。
+    """
+    message = Message(
         type="buttons",
         data=[[_button_payload(button) for button in row] for row in rows if row],
     )
+    finished = _finish([message])
+    return finished[0] if finished else Message(type="text", data="")
 
 
 def panel(content: str, rows: Sequence[Sequence[Button]]) -> List[Message]:
@@ -181,7 +210,7 @@ def panel(content: str, rows: Sequence[Sequence[Button]]) -> List[Message]:
     messages: List[Message] = [Message(type="markdown", data={"content": _with_no_btn(content)})]
     if payload_rows:
         messages.append(Message(type="buttons", data=payload_rows))
-    return messages
+    return _finish(messages)
 
 
 # 使用反馈入口：菜单和短回复都带上，方便用户反馈
@@ -226,7 +255,7 @@ def with_image(image: Optional[bytes], messages: Sequence[Message]) -> List[Mess
             out.append(Message(type="text", data=str(msg.data.get("content", ""))))
         else:
             out.append(msg)
-    return out
+    return _finish(out)
 
 
 GROUP_NAV_PREFIX = "本群"
@@ -258,6 +287,13 @@ def append_text(msgs: List[Message], tail: str) -> List[Message]:
     """
     if not tail or not msgs:
         return msgs
+
+    # 追加的尾巴也可能带 markdown（碎片提示的 **加粗** / > 引用）：
+    # 非富适配器上先拍平，别让 OneBot 用户看到裸符号。
+    if not is_rich(current_bot_id()):
+        tail = md_to_plain(tail)
+        if not tail:
+            return msgs
 
     for index, msg in enumerate(msgs):
         if msg.type == "markdown" and isinstance(msg.data, dict):

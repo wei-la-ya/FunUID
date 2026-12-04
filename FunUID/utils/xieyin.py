@@ -20,6 +20,7 @@
 - 100 秒到点由后台任务公布答案（xyg 只在有人抢答时才发现超时，这里更主动）
 """
 
+import os
 import json
 import time
 import base64
@@ -33,20 +34,20 @@ from dataclasses import field, dataclass
 import httpx
 
 from gsuid_core.bot import Bot
+from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.card import ACCENT_ROAST, ACCENT_XIEYIN, result_card
-from ..utils.msg import tip, nav, with_image, hr, btn, panel, buttons_message, text_msg
-from ..utils.logic import medal, md_table, today_key
+from ..utils.msg import btn, nav, tip, panel, text_msg, with_image, buttons_message
 from ..utils.points import point_line, award_points
+from ..funuid_config import cfg_int, cfg_str, cfg_bool
+from ..utils.lifecycle import track_tasks
 from ..utils.rank_card import (
     RANK_LIMIT,
-    RankDelivery,
     RankRow,
-    my_rank_line,
+    RankDelivery,
     rank_card,
+    my_rank_line,
 )
-from ..funuid_config import cfg_int, cfg_str, cfg_bool
 from ..utils.event_fields import short_uid
 from ..utils.database.models import FunXieyinScore
 from ..utils.resource.RESOURCE_PATH import MAIN_PATH, PLUGIN_ROOT
@@ -110,6 +111,7 @@ ROUNDS: Dict[str, Round] = {}
 COOLDOWN: Dict[str, float] = {}
 # 后台任务（超时公布）必须持有引用，否则可能被 GC
 TASKS: Set[asyncio.Task] = set()
+track_tasks("xieyin", lambda: TASKS)
 # 正在出题的群：同一秒内连点几次（或多个人同时发）时，靠它挡住第二次。
 # 冷却秒数可配成 0，所以不能只依赖 COOLDOWN。
 _PENDING: Set[str] = set()
@@ -220,7 +222,11 @@ def image_urls() -> Dict[int, Tuple[str, str]]:
     if not URLS_PATH.exists():
         return _URLS
 
-    raw = json.loads(URLS_PATH.read_text(encoding="utf-8"))
+    try:
+        raw = json.loads(URLS_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        logger.warning("[FunUID] 谐音梗图片 URL 表不可读，远程兜底关闭")
+        return _URLS
     if not isinstance(raw, dict):
         return _URLS
 
@@ -254,7 +260,10 @@ async def _download(url: str, target: Path) -> bool:
         return False
 
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(payload)
+    # 临时文件 + 原子替换：中途断电不会把半截 PNG 永久留在缓存里
+    tmp = target.with_name(f".{target.name}.tmp")
+    tmp.write_bytes(payload)
+    os.replace(tmp, target)
     return True
 
 
@@ -380,7 +389,9 @@ def _retire(task: asyncio.Task) -> None:
     """任务收尾：移出集合，并把异常标记成「已取出」，避免无人消费的告警。"""
     TASKS.discard(task)
     if not task.cancelled():
-        task.exception()
+        exc = task.exception()
+        if exc is not None:
+            logger.warning(f"[FunUID] 谐音梗后台任务异常: {exc!r}")
 
 
 def _schedule(coro) -> None:
@@ -525,15 +536,14 @@ async def _question_messages(
             )
         )
         messages.append(
-            Message(
-                type="buttons",
-                data=[
+            buttons_message(
+                [
                     [
                         btn("抢答", "抢答 ", action=2, enter=False),
                         btn("查看答案", "查看答案", owner=starter_id),
                     ],
                     [btn("结束挑战", "结束挑战", owner=starter_id), btn("排行榜", "谐音梗排行榜")],
-                ],
+                ]
             )
         )
         return messages
@@ -596,7 +606,7 @@ async def _announce_timeout(bot: Bot, key: str, running: Round) -> None:
     await asyncio.sleep(_limit_seconds())
 
     current = ROUNDS.get(key)
-    if current is not running or current.solved:
+    if current is None or current is not running or current.solved:
         return
 
     ROUNDS.pop(key, None)
@@ -776,7 +786,7 @@ async def guess(
         # 重发题面前再校验：await 期间本题可能已被别人答对 / 揭晓 / 超时作废，
         # 那就不能再把已作废的题面发出去。
         current = ROUNDS.get(key)
-        if current is not running or current.solved:
+        if current is None or current is not running or current.solved:
             return []
         # 回显玩家实际提交的内容（多个空格/全角标点都已经被归一化掉，不会影响判定，
         # 但显示出来能让他自己看出是不是打错字）

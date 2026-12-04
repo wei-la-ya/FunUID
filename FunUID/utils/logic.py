@@ -7,7 +7,7 @@
 import time
 import random
 import hashlib
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, Optional, Sequence
 from datetime import datetime, timezone, timedelta
 
 from ..utils.data import (
@@ -18,6 +18,7 @@ from ..utils.data import (
     TOTAL_FISH,
     QUIET_EVENT,
     WORLD_EVENTS,
+    Fish,
     WorldEvent,
     pool_of,
     rarity_of,
@@ -162,7 +163,7 @@ def _tier_weights(pool: Sequence, boost: float) -> Dict[str, float]:
     return totals
 
 
-def roll_fish(water: str, rare_boost: float = 1.0) -> Optional[object]:
+def roll_fish(water: str, rare_boost: float = 1.0) -> Optional[Fish]:
     """抽一条鱼：先按档位概率选档，再在档内按原权重抽。
 
     加成只作用于档位概率（普通档 ×1），并且传说+珍品合计有 3% 的软上限，

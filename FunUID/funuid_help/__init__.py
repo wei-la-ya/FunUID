@@ -11,7 +11,7 @@
 """
 
 import json
-from typing import Dict
+from typing import Dict, Union
 from pathlib import Path
 
 import aiofiles
@@ -25,8 +25,9 @@ from gsuid_core.help.utils import register_help
 from gsuid_core.help.draw_new_plugin_help import get_new_help
 
 from ..version import FunUID_version
-from ..utils.adapter import is_rich
 from ..utils.menu import menu_messages
+from ..utils.adapter import is_rich
+from ..utils.botfilter import FunSV
 
 HELP_PATH = Path(__file__).parent / "help.json"
 ICON_PATH = Path(__file__).parent.parent.parent / "ICON.png"
@@ -35,7 +36,7 @@ ICON_PATH = Path(__file__).parent.parent.parent / "ICON.png"
 # Core 自己那条 on_fullmatch("帮助")，群里打「帮助」就看不到插件一览了。
 HELP_KEYWORDS = ("娱乐菜单", "菜单", "娱乐帮助", "FunUID帮助", "funuid帮助")
 
-sv_help: SV = SV("FunUID 菜单", pm=6, priority=1)
+sv_help: SV = FunSV("FunUID 菜单", pm=6, priority=1)
 
 
 async def get_help_data() -> Dict[str, PluginHelp]:
@@ -44,7 +45,7 @@ async def get_help_data() -> Dict[str, PluginHelp]:
         return json.loads(await file.read())
 
 
-async def help_image(pm: int = 6) -> bytes:
+async def help_image(pm: int = 6) -> Union[str, bytes]:
     """按用户权限渲染 core 帮助图（``pm`` 越小权限越高）。"""
     icon = Image.open(ICON_PATH) if ICON_PATH.exists() else Image.new("RGB", (128, 128))
     return await get_new_help(

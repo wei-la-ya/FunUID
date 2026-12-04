@@ -19,15 +19,16 @@ from gsuid_core.models import Event
 
 from ..utils.msg import btn, tip
 from ..utils.shop import (
-    buy_item,
     my_bag,
-    normalize_category,
-    shop_currency_of,
+    buy_item,
     shop_panel,
+    shop_currency_of,
+    normalize_category,
 )
+from ..utils.botfilter import FunSV
 from ..utils.event_fields import gid
 
-sv_shop: SV = SV("FunUID 商店", pm=6, priority=5)
+sv_shop: SV = FunSV("FunUID 商店", pm=6, priority=5)
 
 
 @sv_shop.on_command(("商店", "杂货铺"))

@@ -12,9 +12,9 @@
 """
 
 import random
-from functools import lru_cache
+from typing import Tuple, Optional
 from pathlib import Path
-from typing import Optional, Tuple
+from functools import lru_cache
 
 from PIL import Image, ImageEnhance
 

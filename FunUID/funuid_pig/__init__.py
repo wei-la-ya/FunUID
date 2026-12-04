@@ -13,7 +13,7 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event, Message
 
-from ..utils.msg import btn, panel, text_msg, tip
+from ..utils.msg import btn, tip, panel, text_msg
 from ..utils.pig import (
     PigDelivery,
     pigsty,
@@ -26,11 +26,15 @@ from ..utils.pig import (
     random_panel,
     yesterday_pig,
 )
-from ..utils.event_fields import short_uid, group_name, gid
 from ..funuid_config import cfg_bool
+from ..utils.botfilter import FunSV
+from ..utils.event_fields import gid, short_uid, group_name
 from ..utils.pig_resource import sync, catalog, ensure_ready
 
-sv_pig: SV = SV("FunUID 今日小猪", pm=6, priority=5)
+sv_pig: SV = FunSV("FunUID 今日小猪", pm=6, priority=5)
+# 资源同步是主人操作：独立 pm=0 SV（handler 内再留一道 user_pm 校验，
+# 防止 WebConsole 把 SV 权限改宽后越权）
+sv_pig_admin: SV = FunSV("FunUID 小猪管理", pm=0, priority=5)
 
 SYNCING_HINT = "小猪资源首次同步中，稍等十几秒再发一次。"
 
@@ -64,11 +68,21 @@ async def _send(bot: Bot, delivery: PigDelivery) -> None:
 async def _ready(bot: Bot) -> bool:
     """资源没齐时给一句提示并触发后台同步，避免命令静默失败。"""
     if not cfg_bool("pig_enable"):
-        await bot.send(tip("小猪功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                "小猪功能未开启。",
+                [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]],
+            )
+        )
         return False
     if await ensure_ready():
         return True
-    await bot.send(tip(SYNCING_HINT, [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]]))
+    await bot.send(
+        tip(
+            SYNCING_HINT,
+            [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]],
+        )
+    )
     return False
 
 
@@ -80,7 +94,12 @@ async def pig_today(bot: Bot, ev: Event) -> None:
 
     result = await today_pig(str(ev.user_id), str(ev.bot_id), gid(ev))
     if result is None:
-        await bot.send(tip("小猪图鉴暂时不可用，等会儿再来。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                "小猪图鉴暂时不可用，等会儿再来。",
+                [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]],
+            )
+        )
         return
     await _send(
         bot,
@@ -98,7 +117,12 @@ async def pig_random(bot: Bot, ev: Event) -> None:
 
     delivery = await random_panel()
     if delivery is None:
-        await bot.send(tip("小猪图鉴暂时不可用，等会儿再来。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                "小猪图鉴暂时不可用，等会儿再来。",
+                [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]],
+            )
+        )
         return
     await _send(bot, delivery)
 
@@ -162,7 +186,12 @@ async def pig_yesterday(bot: Bot, ev: Event) -> None:
 async def pig_rank(bot: Bot, ev: Event) -> None:
     """本群今日：抽猪人数 + 被烤榜。"""
     if not cfg_bool("pig_enable"):
-        await bot.send(tip("小猪功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                "小猪功能未开启。",
+                [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]],
+            )
+        )
         return
     await _send(
         bot,
@@ -177,16 +206,26 @@ async def pig_lookup(bot: Bot, ev: Event) -> None:
     """按名字或 ID 查一只猪。"""
     keyword = ev.text.strip()
     if not keyword:
-        await bot.send(tip("用法：小猪图鉴详情 <名字>", [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                "用法：小猪图鉴详情 <名字>",
+                [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]],
+            )
+        )
         return
     await _send(bot, await lookup_panel(keyword))
 
 
-@sv_pig.on_fullmatch(("同步小猪资源", "刷新小猪资源"), block=True)
+@sv_pig_admin.on_fullmatch(("同步小猪资源", "刷新小猪资源"), block=True)
 async def pig_sync(bot: Bot, ev: Event) -> None:
     """手动同步资源（仅主人）。原版是 SUPERUSER 才能跑。"""
     if ev.user_pm != 0:
-        await bot.send(tip("只有主人可以同步小猪资源。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                "只有主人可以同步小猪资源。",
+                [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]],
+            )
+        )
         return
 
     result = await sync()
@@ -216,14 +255,24 @@ async def pig_sync(bot: Bot, ev: Event) -> None:
     )
 
 
-@sv_pig.on_fullmatch(("强制同步小猪资源",), block=True)
+@sv_pig_admin.on_fullmatch(("强制同步小猪资源",), block=True)
 async def pig_sync_force(bot: Bot, ev: Event) -> None:
     """忽略本地文件全量重下（仅主人）。"""
     if ev.user_pm != 0:
-        await bot.send(tip("只有主人可以同步小猪资源。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                "只有主人可以同步小猪资源。",
+                [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]],
+            )
+        )
         return
 
-    await bot.send(tip("开始全量重下小猪资源，请稍等……", [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]]))
+    await bot.send(
+        tip(
+            "开始全量重下小猪资源，请稍等……",
+            [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]],
+        )
+    )
     result = await sync(force=True)
     await bot.send(
         panel(

@@ -11,7 +11,7 @@
 """
 
 import asyncio
-from typing import List, Optional, Sequence, Tuple
+from typing import List, Tuple, Optional, Sequence
 
 from PIL import Image, ImageDraw
 
@@ -21,7 +21,7 @@ from gsuid_core.utils.image.convert import convert_img
 
 from ..utils.data import Fish, rarity_of
 from ..utils.sprites import icon as sprite_icon
-from ..utils.rank_card import CARD_BG, CARD_EDGE, INK, MUTED, _band, _paper_bg, _plain
+from ..utils.rank_card import INK, MUTED, CARD_BG, CARD_EDGE, _band, _plain, _paper_bg
 
 W = 940
 PAD = 26

@@ -35,6 +35,7 @@ import httpx
 from gsuid_core.logger import logger
 
 from ..funuid_config import cfg_str, cfg_bool
+from ..utils.lifecycle import track_tasks
 from ..utils.resource.RESOURCE_PATH import MAIN_PATH, PLUGIN_ROOT
 
 MANIFEST_DEFAULT = "https://pig.felislab.cc/resources/rollpig/manifest.json"
@@ -100,6 +101,7 @@ _VARIANTS_SOURCE = ""
 _IMAGE_INDEX: Dict[str, str] = {}
 _INDEX_SOURCE = ""
 _SYNC_TASK: Optional[asyncio.Task] = None
+track_tasks("pig_sync", lambda: [_SYNC_TASK] if _SYNC_TASK is not None else [])
 
 
 # ---------------- 路径与清单 ----------------

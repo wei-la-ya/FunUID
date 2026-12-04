@@ -12,13 +12,14 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.schulte import rank_view, stop, click, start
-from ..utils.rank_card import send_rank
 from ..utils.msg import btn, panel, with_image
 from ..utils.adapter import BUTTON_ONLY_TIP, is_rich
-from ..utils.event_fields import is_private, sender_name, gid
+from ..utils.schulte import stop, click, start, rank_view
+from ..utils.botfilter import FunSV
+from ..utils.rank_card import send_rank
+from ..utils.event_fields import gid, is_private, sender_name
 
-sv_schulte: SV = SV("FunUID 舒尔特", pm=6, priority=5)
+sv_schulte: SV = FunSV("FunUID 舒尔特", pm=6, priority=5)
 
 # 按钮 data 形如 st|a1b2c3d4|7
 CLICK_PATTERN = r"^#?st\|([0-9a-f]+)\|([0-9a-f]+)\|(\d+)$"

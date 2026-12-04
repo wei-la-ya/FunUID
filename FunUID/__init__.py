@@ -27,10 +27,8 @@ Plugins(
     alias=["funuid"],
 )
 
-# 运行时适配：QQ Bot 发 markdown + 按钮，OneBot 等自动降级成纯文本，
-# 命令层不用区分适配器（见 utils/botfilter.py）。
-from .utils.botfilter import install as _install_adapter  # noqa: E402
-
-_install_adapter()
+# 运行时适配：QQ Bot 发 markdown + 按钮，OneBot 等自动降级成纯文本。
+# 各模块用 utils/botfilter.FunSV 注册命令（自动带冷却/范围/上下文守卫），
+# 消息降级在 utils/msg.py 构造出口完成——不修改任何框架类。
 
 __all__ = ["FunUID_version"]

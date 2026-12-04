@@ -18,20 +18,22 @@ from gsuid_core.config import core_config
 from gsuid_core.logger import logger
 from gsuid_core.models import Event, Message
 from gsuid_core.subscribe import gs_subscribe
-from gsuid_core.utils.database.models import Subscribe
 from gsuid_core.utils.message import send_msg_to_master
 from gsuid_core.message_models import Button
+from gsuid_core.utils.database.models import Subscribe
 
 from ..utils import superpower as sp
-from ..utils.msg import btn, panel, text_msg, tip, with_image
+from ..utils.msg import btn, tip, panel, text_msg as text_msg, with_image
 from ..funuid_config import cfg_str, cfg_bool
+from ..utils.adapter import is_rich, adapter_context
+from ..utils.botfilter import FunSV
 from ..utils.event_fields import sender_avatar
 from ..utils.database.models import FunSuperpowerComment
 
 # 所有人可用
-sv_superpower: SV = SV("FunUID 超能力", pm=6, priority=5)
+sv_superpower: SV = FunSV("FunUID 超能力", pm=6, priority=5)
 # 审核类命令：仅主人（pm=0）
-sv_superpower_review: SV = SV("FunUID 超能力审核", pm=0, priority=5)
+sv_superpower_review: SV = FunSV("FunUID 超能力审核", pm=0, priority=5)
 # 「#超能力联系主人」注册的推送地点（Subscribe 表里的一类任务）
 REVIEW_TARGET_TASK = "FunUID超能力审核地点"
 
@@ -70,12 +72,22 @@ async def superpower_show(bot: Bot, ev: Event) -> None:
 
     if "昨" in raw:
         # 昨日是只读视图，不给按钮（原版也只是回一段文字）
-        await bot.send(tip(await sp.yesterday_text(bot_id), [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                await sp.yesterday_text(bot_id),
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
 
     if refresh:
         await sp.refresh_day(bot_id, sp.day_key(1))
-    await bot.send(tip(await sp.tomorrow_text(bot_id), [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+    await bot.send(
+        tip(
+            await sp.tomorrow_text(bot_id),
+            [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+        )
+    )
 
 
 @sv_superpower.on_fullmatch(("按下", "不按"))
@@ -107,30 +119,60 @@ async def superpower_comment(bot: Bot, ev: Event) -> None:
     bot_id = str(ev.bot_id)
 
     if sp.is_blacklisted(user_id):
-        await bot.send(tip(sp.BLACKLISTED, [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                sp.BLACKLISTED,
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
 
     if sp.too_long(message):
-        await bot.send(tip(sp.TOO_LONG, [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                sp.TOO_LONG,
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
 
     result = sp.moderate(message)
     if not result["allowed"]:
-        await bot.send(tip(result["reply"], [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                result["reply"],
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
 
     seq = await sp.add_review(bot_id, user_id, message, sender_avatar(ev))
     if seq is None:
         logger.warning("[FunUID] 超能力评论落库失败")
-        await bot.send(tip(sp.COMMIT_FAILED, [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                sp.COMMIT_FAILED,
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
     logger.info(f"[FunUID] 超能力评论已落库 #{seq} user={user_id} 内容={message[:30]}")
 
     if not await _notify_master(seq, message, bot, ev):
-        await bot.send(tip(sp.NO_MASTER, [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                sp.NO_MASTER,
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
 
-    await bot.send(panel(sp.COMMIT_OK, [[btn("查看评论", "查看评论"), btn("今日超能力", "今日超能力")]]))
+    await bot.send(
+        panel(
+            sp.COMMIT_OK,
+            [[btn("查看评论", "查看评论"), btn("今日超能力", "今日超能力")]],
+        )
+    )
 
 
 @sv_superpower_review.on_fullmatch(("超能力联系主人", "超能力设置审核地点"), block=True)
@@ -204,7 +246,11 @@ async def _notify_master(
             f"[FunUID] 超能力待审 #{seq} 推送到注册地点 "
             f"{target.group_id or target.user_id}（{target.user_type}）"
         )
-        await target.send(panel(content, _review_rows([seq], owner)))
+        # 消息形态按**收件方**适配器构造：评论可能来自 OneBot 群，
+        # 主人的审核会话却是 QQ 私聊（跨适配器推送不能跟着提交方降级）
+        with adapter_context(str(target.bot_id or ""), str(target.user_type) == "direct"):
+            review_msg = panel(content, _review_rows([seq], owner))
+        await target.send(review_msg)
         return True
 
     # 2) 退回主人私聊
@@ -222,7 +268,15 @@ async def _notify_master(
         return False
 
     logger.info(f"[FunUID] 超能力待审 #{seq} 推送给主人（订阅 {len(subs)} 条）")
-    await send_msg_to_master(panel(content, _review_rows([seq])))
+    # 主人可能分布在多个适配器：只要有一个非富适配器就按纯文本构造，
+    # 保证所有主人都能读到命令提示（富适配器上纯文本也完全可用）
+    form_bot = next(
+        (str(s.bot_id) for s in subs if not is_rich(str(s.bot_id))),
+        str(subs[0].bot_id),
+    )
+    with adapter_context(form_bot, True):
+        master_msg = panel(content, _review_rows([seq]))
+    await send_msg_to_master(master_msg)
     return True
 
 
@@ -271,7 +325,12 @@ async def superpower_view(bot: Bot, ev: Event) -> None:
     logger.info(f"[FunUID] 查看评论 bot={bot_id} 已通过={len(approved)} 有图={image is not None}")
 
     if image is None:
-        await bot.send(panel(sp.NO_COMMENT, [[btn("今日超能力", "今日超能力")]]))
+        await bot.send(
+            panel(
+                sp.NO_COMMENT,
+                [[btn("今日超能力", "今日超能力")]],
+            )
+        )
         return
 
     # 图 + 点赞踩按钮同一条消息：每条评论一行
@@ -312,7 +371,12 @@ async def superpower_react(bot: Bot, ev: Event) -> None:
 
     raw = ev.text.strip()
     if not raw.isdigit():
-        await bot.send(tip("要{}哪一条呢?".format("点赞" if ev.command == "点赞评论" else "点踩"), [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                "要{}哪一条呢?".format("点赞" if ev.command == "点赞评论" else "点踩"),
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
 
     kind = "like" if ev.command == "点赞评论" else "dislike"
@@ -320,12 +384,27 @@ async def superpower_react(bot: Bot, ev: Event) -> None:
     ok, total = await sp.add_like(str(ev.bot_id), int(raw), str(ev.user_id), kind)
 
     if total is None:
-        await bot.send(tip(sp.NOT_FOUND, [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                sp.NOT_FOUND,
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
     if not ok:
-        await bot.send(tip(f"已经对这条评论{op}过了~", [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                f"已经对这条评论{op}过了~",
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
-    await bot.send(panel(f"{op}成功~", [[btn("查看评论", "查看评论"), btn("今日超能力", "今日超能力")]]))
+    await bot.send(
+        panel(
+            f"{op}成功~",
+            [[btn("查看评论", "查看评论"), btn("今日超能力", "今日超能力")]],
+        )
+    )
 
 
 @sv_superpower_review.on_command(("通过评论", "拒绝评论"), block=True)
@@ -333,7 +412,12 @@ async def superpower_review(bot: Bot, ev: Event) -> None:
     """通过评论 <id> / 拒绝评论 <id>（主人）。"""
     raw = ev.text.strip()
     if not raw.isdigit():
-        await bot.send(tip(f"{sp.NEED_ID}，例：{ev.command} 3", [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                f"{sp.NEED_ID}，例：{ev.command} 3",
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
 
     status = "approved" if ev.command == "通过评论" else "rejected"
@@ -343,19 +427,39 @@ async def superpower_review(bot: Bot, ev: Event) -> None:
         f"{'None' if row is None else row.status}"
     )
     if row is None:
-        await bot.send(tip(sp.NOT_FOUND, [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                sp.NOT_FOUND,
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
     if row.status != status:
-        await bot.send(tip(f"该评论已审核，结果：{row.status}", [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                f"该评论已审核，结果：{row.status}",
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
-    await bot.send(tip(f"已{'通过' if status == 'approved' else '拒绝'} #{raw}", [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+    await bot.send(
+        tip(
+            f"已{'通过' if status == 'approved' else '拒绝'} #{raw}",
+            [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+        )
+    )
 
 
 @sv_superpower_review.on_fullmatch("一键通过评论")
 async def superpower_pass_all(bot: Bot, ev: Event) -> None:
     """一键通过评论（主人）。"""
     count = await sp.pass_all(str(ev.bot_id))
-    await bot.send(tip(f"已通过 {count} 条评论~", [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+    await bot.send(
+        tip(
+            f"已通过 {count} 条评论~",
+            [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+        )
+    )
 
 
 @sv_superpower_review.on_fullmatch("待审核评论")
@@ -383,18 +487,38 @@ async def superpower_review_pm(bot: Bot, ev: Event) -> None:
     """通过审核 <id> / 拒绝审核 <id>（原版私聊命令）。"""
     raw = ev.text.strip()
     if not raw.isdigit():
-        await bot.send(tip("请带上评论 id，例：#通过审核 3", [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                "请带上评论 id，例：#通过审核 3",
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
 
     status = "approved" if ev.command == "通过审核" else "rejected"
     row = await sp.review_comment(str(ev.bot_id), int(raw), status)
     if row is None:
-        await bot.send(tip(sp.NOT_FOUND, [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                sp.NOT_FOUND,
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
     if row.status != status:
-        await bot.send(tip(f"该评论已审核，结果：{row.status}", [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+        await bot.send(
+            tip(
+                f"该评论已审核，结果：{row.status}",
+                [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+            )
+        )
         return
-    await bot.send(tip(f"已{'通过' if status == 'approved' else '拒绝'} #{raw}", [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]]))
+    await bot.send(
+        tip(
+            f"已{'通过' if status == 'approved' else '拒绝'} #{raw}",
+            [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
+        )
+    )
 
 
 @sv_superpower_review.on_fullmatch("查看待审核")
@@ -402,7 +526,12 @@ async def superpower_pending_pm(bot: Bot, ev: Event) -> None:
     """查看待审核（原版私聊命令）。"""
     rows: List[FunSuperpowerComment] = await sp.list_pending(str(ev.bot_id))
     if not rows:
-        await bot.send(panel("没有待审核评论~", [[btn("今日超能力", "今日超能力")]]))
+        await bot.send(
+            panel(
+                "没有待审核评论~",
+                [[btn("今日超能力", "今日超能力")]],
+            )
+        )
         return
     await bot.send(
         panel(

@@ -17,7 +17,7 @@ import aiohttp
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import tip, btn, panel, text_msg
+from ..utils.msg import btn, tip, panel
 
 API = "http://sjz-mrmm.api.xt-url.com/"
 CACHE_TTL = 6 * 60 * 60

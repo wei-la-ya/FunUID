@@ -9,7 +9,7 @@
 - 正文只留一句用法，菜单本身不写功能说明，避免刷屏。
 """
 
-from typing import List, Sequence, Tuple
+from typing import List, Tuple, Sequence
 
 from gsuid_core.models import Message
 

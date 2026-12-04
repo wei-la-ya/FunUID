@@ -25,34 +25,32 @@
 该配置项默认空数组，默认行为与原版完全一致。
 """
 
+import os
 import re
 import json
 import time
-import asyncio
 import random
+import asyncio
 from typing import Dict, List, Tuple, Optional, TypedDict
 from datetime import datetime, timezone, timedelta
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 from gsuid_core.logger import logger
 from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
+from .richtext import clip_rich, draw_rich, wrap_rich
 from .rank_card import _band, fetch_avatar_small
-from .richtext import clip_rich, draw_rich, rich_width, wrap_rich
-from ..utils.textutil import strip_emoji
-
 from ..funuid_config import cfg_int, cfg_str, cfg_bool, cfg_list
 from ..utils.database.models import (
     FunSuperpower,
+    FunUserProfile,
     FunSuperpowerVote,
     FunSuperpowerComment,
-    FunUserProfile,
     like_count,
     dislike_count,
 )
-from ..utils.event_fields import short_uid
 from ..utils.resource.RESOURCE_PATH import SEED_PATH, SUPERPOWER_PATH
 
 # +8 时区，与原版 getTime() 完全一致
@@ -128,7 +126,11 @@ def _load_bank() -> Tuple[List[Question], List[Question]]:
     这样即使运行期文件被清空，也不会永久废掉超能力功能。
     """
     if SUPERPOWER_PATH.exists():
-        unused, used = _parse_bank(SUPERPOWER_PATH.read_text(encoding="utf-8"))
+        try:
+            bank_text = SUPERPOWER_PATH.read_text(encoding="utf-8")
+        except OSError:
+            bank_text = ""
+        unused, used = _parse_bank(bank_text)
         if unused or used:
             return unused, used
 
@@ -146,8 +148,16 @@ def _load_bank() -> Tuple[List[Question], List[Question]]:
 
 
 def _parse_bank(raw_text: str) -> Tuple[List[Question], List[Question]]:
-    """把题库 JSON 文本解析成 (unused, used)，坏数据直接过滤掉。"""
-    raw = json.loads(raw_text)
+    """把题库 JSON 文本解析成 (unused, used)，坏数据直接过滤掉。
+
+    语法级损坏（写盘中途断电等）返回空，让 ``_load_bank`` 走 seed 重灌，
+    而不是把异常抛进命令层永久废掉超能力。
+    """
+    try:
+        raw = json.loads(raw_text)
+    except ValueError:
+        logger.warning("[FunUID] 超能力题库 JSON 损坏，回落 seed 重建")
+        return [], []
     if not isinstance(raw, dict):
         return [], []
 
@@ -163,9 +173,12 @@ def _parse_bank(raw_text: str) -> Tuple[List[Question], List[Question]]:
 
 
 def _save_bank(unused: List[Question], used: List[Question]) -> None:
-    SUPERPOWER_PATH.write_text(
+    # 临时文件 + 原子替换：写盘中途被杀不会留下半截 JSON（与 pig_resource 同款）
+    tmp = SUPERPOWER_PATH.with_name(f".{SUPERPOWER_PATH.name}.tmp")
+    tmp.write_text(
         json.dumps({"unused": unused, "used": used}, ensure_ascii=False), encoding="utf-8"
     )
+    os.replace(tmp, SUPERPOWER_PATH)
 
 
 # 抽牌是「读文件 → 改 → 写回」，跨 await 并发会互相覆盖，用进程内锁串行化

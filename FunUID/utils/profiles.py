@@ -15,8 +15,8 @@ from typing import Dict, Tuple
 
 from gsuid_core.models import Event
 
-from ..utils.database.models import FunUserProfile
 from ..utils.event_fields import gid, sender_name, sender_avatar
+from ..utils.database.models import FunUserProfile
 
 # f"{bot_id}:{user_id}" -> 上次落库的 (avatar_url, nickname)
 _SEEN: Dict[str, Tuple[str, str]] = {}

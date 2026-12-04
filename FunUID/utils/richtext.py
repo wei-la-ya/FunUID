@@ -8,13 +8,19 @@
 """
 
 import re
-from typing import List, Optional, Tuple
+from typing import List, Tuple, Optional
 
 from PIL import ImageDraw, ImageFont
 
-from gsuid_core.utils.fonts.fonts import core_font
-
-_EMOJI_PATH = "C:/Windows/Fonts/seguiemj.ttf"
+# 按平台给候选路径：逐个尝试，全找不到就回落「删掉 emoji」。
+# Linux 精简镜像 / macOS bitmap 字体字号受限时仍可能加载失败，降级逻辑不变。
+_EMOJI_PATHS = (
+    "C:/Windows/Fonts/seguiemj.ttf",
+    "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
+    "/usr/share/fonts/noto/NotoColorEmoji.ttf",
+    "/usr/share/fonts/google-noto-emoji/NotoColorEmoji.ttf",
+    "/System/Library/Fonts/Apple Color Emoji.ttc",
+)
 
 # 单个 emoji 字符（与 textutil 的删除范围相反：这里是要"画出来"的）
 _EMOJI_CHAR = re.compile(
@@ -42,9 +48,14 @@ def emoji_font(size: int) -> Optional[ImageFont.FreeTypeFont]:
     cached = _FONT_CACHE.get(size)
     if cached is not None:
         return cached
-    try:
-        font = ImageFont.truetype(_EMOJI_PATH, size)
-    except Exception:  # noqa: BLE001 - 字体缺失是正常情况，回退即可
+    font: Optional[ImageFont.FreeTypeFont] = None
+    for path in _EMOJI_PATHS:
+        try:
+            font = ImageFont.truetype(path, size)
+            break
+        except Exception:  # noqa: BLE001 - 字体缺失是正常情况，试下一个候选
+            continue
+    if font is None:
         _AVAILABLE = False
         return None
     _AVAILABLE = True

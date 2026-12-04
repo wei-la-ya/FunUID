@@ -12,13 +12,14 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.shore import click, rank_view, start, stats
-from ..utils.rank_card import send_rank
-from ..utils.msg import btn, panel, with_image
+from ..utils.msg import btn as btn, panel as panel, with_image
+from ..utils.shore import click, start, stats, rank_view
 from ..utils.adapter import BUTTON_ONLY_TIP, is_rich
-from ..utils.event_fields import is_private, sender_name, gid
+from ..utils.botfilter import FunSV
+from ..utils.rank_card import send_rank
+from ..utils.event_fields import gid, is_private, sender_name
 
-sv_shore: SV = SV("FunUID 找守岸人", pm=6, priority=5)
+sv_shore: SV = FunSV("FunUID 找守岸人", pm=6, priority=5)
 
 
 @sv_shore.on_fullmatch(("找守岸人", "#找守岸人", "守岸人"), block=True)

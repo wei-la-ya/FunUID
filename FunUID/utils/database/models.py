@@ -32,7 +32,7 @@ from gsuid_core.utils.database.base_models import (
     with_read_session,
 )
 
-
+from ..lifecycle import track_tasks
 
 # 「没有有效用时」用一个足够大的值排在最后
 BIG_MS = 10**9
@@ -1087,7 +1087,7 @@ class FunKeybox(BaseModel, table=True):
         pieces: int = 0,
         keys: int = 0,
         points: int = 0,
-    ) -> tuple["FunKeybox", Optional["FunMerit"], Optional["FunFishStat"], bool]:
+    ) -> tuple["FunKeybox", Optional["FunMeritWallet"], Optional["FunFishStat"], bool]:
         """（历史接口）原子消费钥匙并发放宝箱奖励。
 
         生产路径走 ``hub.open_box``：那时钥匙已经按等级存在 ``FunItem``，
@@ -1831,7 +1831,7 @@ class FunPigCollection(BaseModel, table=True):
             select(cls)
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
-            .order_by(desc(cls.copies), asc(cls.pig_id))
+            .order_by(desc(col(cls.copies)), asc(col(cls.pig_id)))
         )
         result = await session.execute(stmt)
         return list(result.scalars().all())
@@ -2145,7 +2145,7 @@ class FunSchulteRecord(BaseModel, table=True):
             .where(cls.user_id == user_id)
             .where(cls.bot_id == bot_id)
             .where(cls.duration_ms > 0)
-            .order_by(asc(cls.duration_ms))
+            .order_by(asc(col(cls.duration_ms)))
             .limit(1)
         )
         result = await session.execute(stmt)
@@ -2775,14 +2775,6 @@ class FunShoreScore(BaseModel, table=True):
 
     @classmethod
     @with_read_session
-    async def success_rank_of(
-        cls, session: AsyncSession, bot_id: str, user_id: str
-    ) -> int:
-        """某人的成功次数名次（未上榜返回 0）。直接复用 rank_of 的 SQL 实现。"""
-        return await cls.rank_of(session, user_id, bot_id)
-
-    @classmethod
-    @with_read_session
     async def get_score(
         cls, session: AsyncSession, user_id: str, bot_id: str
     ) -> Optional["FunShoreScore"]:
@@ -2989,7 +2981,8 @@ class FunSignIn(BaseModel, table=True):
             )
         )
         row = (await session.execute(select(cls).where(*where))).scalars().first()
-        if result.rowcount:
+        # rowcount>0 只说明 UPDATE 命中过；SELECT 前若被并发删行，row 可能是 None
+        if result.rowcount and row is not None:
             return row, True, row.streak
         if row is not None:
             return row, False, row.streak
@@ -3297,6 +3290,7 @@ _PRE_INDEX_DEDUP = [
 async def _cleanup_shore_best_ms() -> None:
     """清掉计时缺陷留下的不可能成绩（<100ms 经网络回调物理上达不到）。"""
     from sqlalchemy import update
+
     from gsuid_core.utils.database import base_models as _base_models
 
     async with _base_models.async_maker() as session:
@@ -3330,6 +3324,7 @@ async def _seed_wallets() -> None:
     现在改成「去重 → 建唯一索引 → INSERT OR IGNORE ... SELECT」，天然幂等。
     """
     from sqlalchemy import text as _text
+
     from gsuid_core.utils.database import base_models as _base_models
 
     statements = [
@@ -3402,6 +3397,7 @@ _FAKE_GROUP_TABLES = (
 async def _cleanup_fake_groups() -> None:
     """删除 ``group_id`` 为 ``'None'`` / ``''`` 的假群行（余额已在钱包里）。"""
     from sqlalchemy import delete
+
     from gsuid_core.utils.database import base_models as _base_models
 
     async with _base_models.async_maker() as session:
@@ -3430,6 +3426,7 @@ async def _seed_membership() -> None:
     ``FunUserProfile.group_id`` 记着每个人最近活跃的群，正好拿来补。
     """
     from sqlalchemy import text as _text
+
     from gsuid_core.utils.database import base_models as _base_models
 
     statements = [
@@ -3482,6 +3479,7 @@ async def _apply_schema_patch(statement: str) -> Optional[str]:
 
 _SCHEMA_CHECK_DONE = False
 _SCHEMA_TASK: Optional[asyncio.Task] = None
+track_tasks("schema", lambda: [_SCHEMA_TASK] if _SCHEMA_TASK is not None else [])
 
 
 async def _ensure_funuid_schema() -> None:
