@@ -111,6 +111,7 @@ _CSHARP_KW = (
     "Console", "WriteLine", "Write", "List", "Dictionary", "IEnumerable", "async", "await", "Task",
     "Math", "Length", "Count", "Add", "ToArray", "ToList", "Select", "Where", "OrderBy",
 )
+_LATEX_KW: Tuple[str, ...] = ()  # LaTeX 命令走 _spans 的 cmd 组（\xxx），不用关键字表
 _SQL_KW = (
     "SELECT", "FROM", "WHERE", "GROUP", "BY", "ORDER", "HAVING", "LIMIT", "OFFSET", "JOIN", "LEFT",
     "RIGHT", "INNER", "OUTER", "ON", "AS", "AND", "OR", "NOT", "NULL", "IS", "IN", "BETWEEN", "LIKE",
@@ -125,11 +126,12 @@ _SQL_KW = (
 _LANG_KW = {
     "js": _JS_KW, "python": _PY_KW, "rust": _RUST_KW, "go": _GO_KW, "java": _JAVA_KW,
     "php": _PHP_KW, "c": _C_KW, "cpp": _CPP_KW, "csharp": _CSHARP_KW, "sql": _SQL_KW,
+    "latex": _LATEX_KW,
 }
 # 卡片徽章 / 页脚显示名（语言 + 学科）
 LANG_LABEL = {
     "js": "JavaScript", "python": "Python", "rust": "Rust", "go": "Go", "java": "Java",
-    "php": "PHP", "c": "C", "cpp": "C++", "csharp": "C#", "sql": "SQL",
+    "php": "PHP", "c": "C", "cpp": "C++", "csharp": "C#", "sql": "SQL", "latex": "LaTeX",
     "chinese": "语文", "math": "数学", "advmath": "高等数学", "english": "英语",
     "history": "历史", "biology": "生物", "chemistry": "化学", "physics": "物理",
 }
@@ -163,16 +165,19 @@ def _spans(line: str, lang: str) -> List[Tuple[str, Tuple[int, int, int]]]:
         comment = r"#.*$"
     elif lang == "sql":
         comment = r"--.*$"
+    elif lang == "latex":
+        comment = r"%.*$"
     else:
         comment = r"//.*$"
     pattern = re.compile(
         rf"(?P<cm>{comment})"
         r"|(?P<str>\"\"\"[\s\S]*?\"\"\"|'''[\s\S]*?'''|\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)"
+        r"|(?P<cmd>\\[a-zA-Z]+)"
         r"|(?P<num>\b\d+(?:\.\d+)?\b)"
         rf"|(?P<kw>\b(?:{_kw_pattern(lang)})\b)"
         r"|(?P<fn>[A-Za-z_$][A-Za-z0-9_$]*(?=\s*\())"
     )
-    colors = {"cm": C_CM, "str": C_STR, "num": C_NUM, "kw": C_KW, "fn": C_FN}
+    colors = {"cm": C_CM, "str": C_STR, "cmd": C_KW, "num": C_NUM, "kw": C_KW, "fn": C_FN}
     out: List[Tuple[str, Tuple[int, int, int]]] = []
     pos = 0
     for m in pattern.finditer(line):
