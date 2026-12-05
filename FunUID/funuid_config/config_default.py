@@ -448,7 +448,9 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     "chiral_timeout": GsIntConfig(title="作答限时（秒）", desc="超时本局作废并公布答案", data=120, max_value=600),
     "chiral_attempts": GsIntConfig(title="最大作答次数", desc="次数用完公布答案结算失败", data=3, max_value=10),
     "chiral_hard": GsBoolConfig(title="困难模式", desc="开启后需答出全部手性碳区域（默认答对任一即过）", data=False),
-    "chiral_hint": GsBoolConfig(title="显示提示", desc="提示区域数量并在图上标 * 辅助识别", data=True),
+    "chiral_hint": GsBoolConfig(
+        title="显示数量提示", desc="提示本图手性碳区域数量；图上不标 *（不作弊辅助）", data=True
+    ),
     "chiral_reward": GsIntConfig(title="答对积分", desc="答对一局给的积分", data=5, max_value=100),
     "misc_divider": GsDivider(title="其它", desc=""),
     "feature_scope": GsStrConfig(

@@ -83,7 +83,7 @@ async def fetch_question() -> Optional[Tuple[bytes, List[str]]]:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(
                 f"{url}{API_PATH}",
-                json={"answer": True, "hint": cfg_bool("chiral_hint")},
+                json={"answer": True, "hint": False},
             )
         if resp.status_code != 200:
             logger.warning(f"[FunUID] 手性碳 API HTTP {resp.status_code}")
@@ -138,7 +138,7 @@ def _prompt(region_count: int) -> str:
         "> 发 `#手性碳答 区域代号` 作答，多个用逗号隔开（如 `#手性碳答 B3,D3`）。",
     ]
     if cfg_bool("chiral_hint"):
-        lines.append(f"> 提示：本图共有 **{region_count}** 块手性碳区域（图上 * 标记辅助识别）。")
+        lines.append(f"> 提示：本图共有 **{region_count}** 块手性碳区域。")
     return "\n".join(lines)
 
 
@@ -157,15 +157,19 @@ async def start(bot: Bot, bot_id: str, group_id: str, user_id: str) -> List[Mess
     if len(ROUNDS) > _ROUNDS_MAX:
         for old_key in [k for k, r in ROUNDS.items() if r.done]:
             ROUNDS.pop(old_key, None)
-    ROUNDS[key] = Round(regions=set(answer), image=image, bot=bot, started_at=time.monotonic())
-    _schedule(_expire(key))
+    old = ROUNDS.get(key)
+    if old is not None:
+        old.done = True  # 旧局作废，其定时器到点识别身份后自动 no-op
+    round_ = Round(regions=set(answer), image=image, bot=bot, started_at=time.monotonic())
+    ROUNDS[key] = round_
+    _schedule(_expire(key, round_))
     return with_image(image, panel(_prompt(len(answer)), [[btn("娱乐菜单", "娱乐菜单")]]))
 
 
-async def _expire(key: Tuple[str, str, str]) -> None:
+async def _expire(key: Tuple[str, str, str], round_: Round) -> None:
     await asyncio.sleep(_timeout_seconds())
-    round_ = ROUNDS.get(key)
-    if round_ is None or round_.done:
+    # 只杀自己这一局：重叠开局后 key 指向新局，旧定时器必须 no-op
+    if ROUNDS.get(key) is not round_ or round_.done:
         return
     round_.done = True
     ROUNDS.pop(key, None)
