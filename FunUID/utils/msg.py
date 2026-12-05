@@ -316,5 +316,12 @@ def hr() -> str:
 
 
 def inline(label: str, command: str) -> str:
-    """QQ 可交互文本：点了等于发送 command（%69 是 i 的转义，inlinecmd）。"""
-    return f"[{label}](mqqapi://aio/%69nlinecmd?reply=true&command={command})"
+    """QQ 官方 bot 可交互文本：点了等于发送 command。
+
+    官方 API markdown 只认 ``<qqbot-cmd-input>`` 标签（text/show 需 URL 编码）；
+    mqqapi://aio/inlinecmd 是客户端/fork 语法，放进官方 markdown 会被
+    40011021 拒收整条消息。
+    """
+    from urllib.parse import quote
+
+    return f'<qqbot-cmd-input text="{quote(command)}" show="{quote(label)}" reference="false" />'
