@@ -1,18 +1,288 @@
 [
-  {"title": "选什么？", "mode": "preset", "stem": "牛顿第一定律又称？", "answer": "惯性定律", "wrongs": ["加速度定律", "作用反作用定律", "万有引力定律"], "explanation": "第一定律描述惯性。"},
-  {"title": "选什么？", "mode": "preset", "stem": "光在真空中的速度约为？", "answer": "3×10⁸ m/s", "wrongs": ["3×10⁶ m/s", "340 m/s", "3×10⁵ m/s"], "explanation": "c≈3×10⁸ m/s；340 为声速。"},
-  {"title": "选什么？", "mode": "preset", "stem": "力的国际单位是？", "answer": "牛顿", "wrongs": ["焦耳", "瓦特", "帕斯卡"], "explanation": "力单位 N；焦耳为功/能。"},
-  {"title": "选什么？", "mode": "preset", "stem": "物体自由下落（忽略阻力）加速度约为？", "answer": "9.8 m/s²", "wrongs": ["9.8 m/s", "1 m/s²", "10 m/s"], "explanation": "重力加速度 g≈9.8 m/s²。"},
-  {"title": "选什么？", "mode": "preset", "stem": "声音在下列哪种介质中传播最快？", "answer": "钢铁", "wrongs": ["空气", "水", "真空"], "explanation": "固体>液体>气体；真空不能传声。"},
-  {"title": "选什么？", "mode": "preset", "stem": "欧姆定律表达式是？", "answer": "I = U/R", "wrongs": ["I = U*R", "U = I/R", "R = U*I"], "explanation": "电流=电压/电阻。"},
-  {"title": "选什么？", "mode": "preset", "stem": "凸透镜对光线起什么作用？", "answer": "会聚", "wrongs": ["发散", "反射", "偏振"], "explanation": "凸透镜会聚，凹透镜发散。"},
-  {"title": "选什么？", "mode": "preset", "stem": "功的计算公式是？", "answer": "W = F·s", "wrongs": ["W = F/s", "W = m·g", "W = P/t"], "explanation": "功=力×位移（同向）。"},
-  {"title": "选什么？", "mode": "preset", "stem": "家庭电路电压（中国）约为？", "answer": "220 V", "wrongs": ["110 V", "380 V", "36 V"], "explanation": "中国民用 220V；380 为工业线电压。"},
-  {"title": "选什么？", "mode": "preset", "stem": "下列属于可再生能源的是？", "answer": "太阳能", "wrongs": ["煤炭", "石油", "天然气"], "explanation": "太阳能可再生；化石能源不可再生。"},
-  {"title": "选什么？", "mode": "preset", "stem": "摩擦起电的实质是？", "answer": "电子的转移", "wrongs": ["创造电荷", "质子转移", "中子转移"], "explanation": "电荷守恒，摩擦使电子转移。"},
-  {"title": "选什么？", "mode": "preset", "stem": "杠杆平衡条件是？", "answer": "F₁L₁ = F₂L₂", "wrongs": ["F₁+L₁ = F₂+L₂", "F₁/L₁ = F₂/L₂", "F₁F₂ = L₁L₂"], "explanation": "动力×动力臂=阻力×阻力臂。"},
-  {"title": "选什么？", "mode": "preset", "stem": "冰浮在水面上是因为冰的密度比水？", "answer": "小", "wrongs": ["大", "相等", "无法比较"], "explanation": "冰密度约 0.9 g/cm³ 小于水。"},
-  {"title": "选什么？", "mode": "preset", "stem": "串联电路中电流处处？", "answer": "相等", "wrongs": ["相加", "递减", "为零"], "explanation": "串联电流处处相等。"},
-  {"title": "选什么？", "mode": "preset", "stem": "彩虹的形成主要由于光的？", "answer": "折射与反射（色散）", "wrongs": ["直线传播", "衍射", "干涉"], "explanation": "水滴内折射+反射导致色散。"},
-  {"title": "选什么？", "mode": "preset", "stem": "功率的国际单位是？", "answer": "瓦特", "wrongs": ["牛顿", "焦耳", "安培"], "explanation": "功率单位 W=J/s。"}
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "牛顿第一定律又称？",
+  "answer": "惯性定律",
+  "wrongs": [
+   "加速度定律",
+   "作用反作用定律",
+   "万有引力定律"
+  ],
+  "explanation": "第一定律描述惯性。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "光在真空中的速度约为？",
+  "answer": "3×10⁸ m/s",
+  "wrongs": [
+   "3×10⁶ m/s",
+   "340 m/s",
+   "3×10⁵ m/s"
+  ],
+  "explanation": "c≈3×10⁸ m/s；340 为声速。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "力的国际单位是？",
+  "answer": "牛顿",
+  "wrongs": [
+   "焦耳",
+   "瓦特",
+   "帕斯卡"
+  ],
+  "explanation": "力单位 N；焦耳为功/能。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "物体自由下落（忽略阻力）加速度约为？",
+  "answer": "9.8 m/s²",
+  "wrongs": [
+   "9.8 m/s",
+   "1 m/s²",
+   "10 m/s"
+  ],
+  "explanation": "重力加速度 g≈9.8 m/s²。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "声音在下列哪种介质中传播最快？",
+  "answer": "钢铁",
+  "wrongs": [
+   "空气",
+   "水",
+   "真空"
+  ],
+  "explanation": "固体>液体>气体；真空不能传声。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "欧姆定律表达式是？",
+  "answer": "I = U/R",
+  "wrongs": [
+   "I = U*R",
+   "U = I/R",
+   "R = U*I"
+  ],
+  "explanation": "电流=电压/电阻。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "凸透镜对光线起什么作用？",
+  "answer": "会聚",
+  "wrongs": [
+   "发散",
+   "反射",
+   "偏振"
+  ],
+  "explanation": "凸透镜会聚，凹透镜发散。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "功的计算公式是？",
+  "answer": "W = F·s",
+  "wrongs": [
+   "W = F/s",
+   "W = m·g",
+   "W = P/t"
+  ],
+  "explanation": "功=力×位移（同向）。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "家庭电路电压（中国）约为？",
+  "answer": "220 V",
+  "wrongs": [
+   "110 V",
+   "380 V",
+   "36 V"
+  ],
+  "explanation": "中国民用 220V；380 为工业线电压。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "下列属于可再生能源的是？",
+  "answer": "太阳能",
+  "wrongs": [
+   "煤炭",
+   "石油",
+   "天然气"
+  ],
+  "explanation": "太阳能可再生；化石能源不可再生。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "摩擦起电的实质是？",
+  "answer": "电子的转移",
+  "wrongs": [
+   "创造电荷",
+   "质子转移",
+   "中子转移"
+  ],
+  "explanation": "电荷守恒，摩擦使电子转移。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "杠杆平衡条件是？",
+  "answer": "F₁L₁ = F₂L₂",
+  "wrongs": [
+   "F₁+L₁ = F₂+L₂",
+   "F₁/L₁ = F₂/L₂",
+   "F₁F₂ = L₁L₂"
+  ],
+  "explanation": "动力×动力臂=阻力×阻力臂。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "冰浮在水面上是因为冰的密度比水？",
+  "answer": "小",
+  "wrongs": [
+   "大",
+   "相等",
+   "无法比较"
+  ],
+  "explanation": "冰密度约 0.9 g/cm³ 小于水。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "串联电路中电流处处？",
+  "answer": "相等",
+  "wrongs": [
+   "相加",
+   "递减",
+   "为零"
+  ],
+  "explanation": "串联电流处处相等。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "彩虹的形成主要由于光的？",
+  "answer": "折射与反射（色散）",
+  "wrongs": [
+   "直线传播",
+   "衍射",
+   "干涉"
+  ],
+  "explanation": "水滴内折射+反射导致色散。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "功率的国际单位是？",
+  "answer": "瓦特",
+  "wrongs": [
+   "牛顿",
+   "焦耳",
+   "安培"
+  ],
+  "explanation": "功率单位 W=J/s。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "2kg 物体受 10N 合力，加速度为？",
+  "answer": "5 m/s²",
+  "wrongs": [
+   "20 m/s²",
+   "0.2 m/s²",
+   "10 m/s²"
+  ],
+  "explanation": "a=F/m=10/2=5。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "自由落体 2s 下落高度（g=10）为？",
+  "answer": "20m",
+  "wrongs": [
+   "10m",
+   "40m",
+   "5m"
+  ],
+  "explanation": "h=½gt²=½*10*4=20。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "2Ω 与 3Ω 并联总电阻为？",
+  "answer": "1.2Ω",
+  "wrongs": [
+   "5Ω",
+   "2.5Ω",
+   "6Ω"
+  ],
+  "explanation": "R=2*3/(2+3)=1.2。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "杠杆动力臂为阻力臂 2 倍，动力 10N，阻力为？",
+  "answer": "20N",
+  "wrongs": [
+   "5N",
+   "10N",
+   "40N"
+  ],
+  "explanation": "F1L1=F2L2 → 10*2L=F2*L → 20。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "光从空气斜射入水，折射角比入射角？",
+  "answer": "小",
+  "wrongs": [
+   "大",
+   "相等",
+   "无法比较"
+  ],
+  "explanation": "光密介质折射角变小。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "2Ω 与 3Ω 串联接 10V，电流为？",
+  "answer": "2A",
+  "wrongs": [
+   "5A",
+   "1A",
+   "10A"
+  ],
+  "explanation": "I=U/(R1+R2)=10/5=2。"
+ }
 ]

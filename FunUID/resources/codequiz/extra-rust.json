@@ -1,16 +1,184 @@
 [
-  {"title": "输出什么？", "mode": "preset", "code": "let x = 5;\nlet y = x;\nprintln!(\"{}\", x + y);", "answer": "10", "wrongs": ["error: use of moved value", "5", "0"], "explanation": "i32 实现 Copy，let y = x 是复制而非移动，x 仍可用，x+y=10。"},
-  {"title": "输出什么？", "mode": "preset", "code": "let mut v = vec![1, 2, 3];\nv.push(4);\nprintln!(\"{}\", v.len());", "answer": "4", "wrongs": ["3", "1", "error: cannot borrow"], "explanation": "push 追加一个元素，长度 3→4。"},
-  {"title": "输出什么？", "mode": "preset", "code": "let s = String::from(\"hi\");\nlet t = s;\nprintln!(\"{}\", t);", "answer": "hi", "wrongs": ["error: use of moved value", "s", ""], "explanation": "String 移动所有权给 t，之后只用 t 是合法的，输出 hi。"},
-  {"title": "输出什么？", "mode": "preset", "code": "println!(\"{}\", 7 / 2);", "answer": "3", "wrongs": ["3.5", "4", "3.0"], "explanation": "整数字面量相除是整数除法， trunc 向零，7/2=3。"},
-  {"title": "输出什么？", "mode": "preset", "code": "println!(\"{}\", 7 % 3);", "answer": "1", "wrongs": ["2", "0", "2.333"], "explanation": "取余 7%3=1。"},
-  {"title": "输出什么？", "mode": "preset", "code": "let a = [1, 2, 3];\nprintln!(\"{}\", a[1]);", "answer": "2", "wrongs": ["1", "3", "error: index out of bounds"], "explanation": "数组下标从 0 起，a[1]=2。"},
-  {"title": "输出什么？", "mode": "preset", "code": "println!(\"{}\", (1..4).sum::<i32>());", "answer": "6", "wrongs": ["10", "4", "3"], "explanation": "1..4 是左闭右开 [1,2,3]，和为 6。"},
-  {"title": "输出什么？", "mode": "preset", "code": "let x = Some(3);\nprintln!(\"{}\", x.unwrap_or(0));", "answer": "3", "wrongs": ["0", "Some(3)", "None"], "explanation": "Some 时 unwrap_or 返回内部值 3。"},
-  {"title": "输出什么？", "mode": "preset", "code": "println!(\"{}\", None::<i32>.unwrap_or(0));", "answer": "0", "wrongs": ["3", "None", "error"], "explanation": "None 时 unwrap_or 返回兜底值 0。"},
-  {"title": "输出什么？", "mode": "preset", "code": "let mut s = String::from(\"a\");\ns.push('b');\nprintln!(\"{}\", s);", "answer": "ab", "wrongs": ["a", "b", "['a','b']"], "explanation": "push 追加字符 b，得 ab。"},
-  {"title": "输出什么？", "mode": "preset", "code": "println!(\"{}\", \"abc\".len());", "answer": "3", "wrongs": ["2", "4", "1"], "explanation": "len 返回字节数，ascii abc 为 3。"},
-  {"title": "输出什么？", "mode": "preset", "code": "let t = (1, \"a\");\nprintln!(\"{}\", t.0);", "answer": "1", "wrongs": ["a", "(1, \"a\")", "0"], "explanation": "元组用 .0/.1 访问，t.0=1。"},
-  {"title": "输出什么？", "mode": "preset", "code": "println!(\"{}\", vec![1, 2, 3].iter().filter(|&&x| x > 1).count());", "answer": "2", "wrongs": ["3", "1", "6"], "explanation": "大于 1 的元素是 2、3，共 2 个。"},
-  {"title": "输出什么？", "mode": "preset", "code": "let x = 3;\nmatch x {\n    1 => println!(\"one\"),\n    _ => println!(\"other\"),\n}", "answer": "other", "wrongs": ["one", "3", "error: non-exhaustive"], "explanation": "x=3 不匹配 1，落到通配 _ 分支输出 other。"}
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "println!(\"{}\", 7 / 2);",
+  "answer": "3",
+  "wrongs": [
+   "3.5",
+   "4",
+   "3.0"
+  ],
+  "explanation": "整数字面量相除为整数除法，向零截断得 3。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "println!(\"{}\", -7 / 2);",
+  "answer": "-3",
+  "wrongs": [
+   "-4",
+   "-3.5",
+   "3"
+  ],
+  "explanation": "Rust 整数除法向零截断，-7/2=-3（不是向下取整 -4）。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "let a = [1, 2, 3];\nprintln!(\"{}\", a[1]);",
+  "answer": "2",
+  "wrongs": [
+   "1",
+   "3",
+   "panic"
+  ],
+  "explanation": "下标从 0 起，a[1]=2。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "let t = (1, \"a\");\nprintln!(\"{}\", t.0);",
+  "answer": "1",
+  "wrongs": [
+   "a",
+   "0",
+   "(1, \"a\")"
+  ],
+  "explanation": "元组字段用 .0/.1 访问。"
+ },
+ {
+  "title": "编译/运行结果？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "let s = String::from(\"hi\");\nlet t = s;\nprintln!(\"{}\", s);",
+  "answer": "编译错误: borrow of moved value",
+  "wrongs": [
+   "hi",
+   "t",
+   "运行时 panic"
+  ],
+  "explanation": "String 移动后 s 失效，再用 s 编译期报 borrow of moved value。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "let mut v = vec![1, 2, 3];\nlet r = &v[0];\nv.push(4);\nprintln!(\"{}\", r);",
+  "answer": "编译错误: cannot borrow as mutable",
+  "wrongs": [
+   "1",
+   "4",
+   "运行时 panic"
+  ],
+  "explanation": "持有不可变借用 r 时 push 需要可变借用，编译期冲突。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "let x = 5;\nlet x = x + 1;\nlet x = x * 2;\nprintln!(\"{}\", x);",
+  "answer": "12",
+  "wrongs": [
+   "10",
+   "11",
+   "6"
+  ],
+  "explanation": "shadowing 逐层重绑定：5→6→12。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "println!(\"{}\", (1..=4).filter(|x| x % 2 == 0).sum::<i32>());",
+  "answer": "6",
+  "wrongs": [
+   "10",
+   "4",
+   "2"
+  ],
+  "explanation": "1..=4 闭区间 [1,2,3,4]，偶数 2+4=6。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "let v = vec![1, 2, 3];\nlet it = v.iter().map(|x| x * 10);\nprintln!(\"{}\", v.len());",
+  "answer": "3",
+  "wrongs": [
+   "0",
+   "30",
+   "编译错误"
+  ],
+  "explanation": "iter/map 是惰性借用不消费 v，v 仍长 3。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "println!(\"{}\", \"hello\".chars().count());",
+  "answer": "5",
+  "wrongs": [
+   "4",
+   "6",
+   "10"
+  ],
+  "explanation": "chars 按 Unicode 标量计数，hello 为 5。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "let x: i32 = 3;\nmatch x {\n    n if n < 0 => println!(\"neg\"),\n    0 => println!(\"zero\"),\n    _ => println!(\"pos\"),\n}",
+  "answer": "pos",
+  "wrongs": [
+   "neg",
+   "zero",
+   "编译错误"
+  ],
+  "explanation": "守卫 n<0 不成立、0 不匹配，落通配 pos。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "println!(\"{}\", Some(3).and_then(|x| Some(x * 2)).unwrap_or(0));",
+  "answer": "6",
+  "wrongs": [
+   "3",
+   "0",
+   "Some(6)"
+  ],
+  "explanation": "and_then 链式映射 3→6，unwrap_or 取 6。"
+ },
+ {
+  "title": "运行结果？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "let mut v = vec![1, 2, 3];\nfor x in &v {\n    v.push(*x);\n}\nprintln!(\"{}\", v.len());",
+  "answer": "编译错误: cannot borrow as mutable",
+  "wrongs": [
+   "6",
+   "3",
+   "运行时 panic"
+  ],
+  "explanation": "for 借用 v 期间 push 需可变借用，编译期报错。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "println!(\"{}\", vec![1, 2, 3].windows(2).count());",
+  "answer": "2",
+  "wrongs": [
+   "3",
+   "1",
+   "6"
+  ],
+  "explanation": "windows(2) 滑动窗口 [1,2],[2,3] 共 2 个。"
+ }
 ]

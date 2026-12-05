@@ -249,11 +249,13 @@ def _code_card(draw: ImageDraw.ImageDraw, y: int, code: str, lang: str) -> int:
     draw.rectangle((cx, cy + 6, cx + 3, cy + body_h - 6), fill=ACCENT_BAR)
     ty = cy + 14
     for ln in lines:
+        # 代码里出现中文（如 len("你好")）时该行改 core_font，等宽无 CJK 会方格
+        lf = core_font(size) if _has_cjk(ln) else font
         x = cx + 18
         for text, color in _spans(ln, lang):
             if text:
-                draw.text((x, ty), text, font=font, fill=color)
-                x += draw.textlength(text, font=font)
+                draw.text((x, ty), text, font=lf, fill=color)
+                x += draw.textlength(text, font=lf)
         ty += line_h
     return y + h + GAP
 

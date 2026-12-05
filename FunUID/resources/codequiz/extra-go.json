@@ -1,15 +1,184 @@
 [
-  {"title": "输出什么？", "mode": "preset", "code": "x := 5\ny := x\nfmt.Println(x + y)", "answer": "10", "wrongs": ["5", "0", "error: x declared but not used"], "explanation": "Go 赋值是值复制，x 仍可用，x+y=10。"},
-  {"title": "输出什么？", "mode": "preset", "code": "a := []int{1, 2, 3}\na = append(a, 4)\nfmt.Println(len(a))", "answer": "4", "wrongs": ["3", "1", "error"], "explanation": "append 追加一个元素，长度 4。"},
-  {"title": "输出什么？", "mode": "preset", "code": "fmt.Println(7 / 2)", "answer": "3", "wrongs": ["3.5", "4", "3.0"], "explanation": "整数相除截断，7/2=3。"},
-  {"title": "输出什么？", "mode": "preset", "code": "fmt.Println(7 % 3)", "answer": "1", "wrongs": ["2", "0", "2.33"], "explanation": "取余 7%3=1。"},
-  {"title": "输出什么？", "mode": "preset", "code": "s := \"hi\"\nt := s\nfmt.Println(t)", "answer": "hi", "wrongs": ["s", "", "error"], "explanation": "string 赋值复制，t 为 hi。"},
-  {"title": "输出什么？", "mode": "preset", "code": "m := map[string]int{\"a\": 1}\nfmt.Println(m[\"a\"])", "answer": "1", "wrongs": ["0", "nil", "error"], "explanation": "键 a 对应值 1。"},
-  {"title": "输出什么？", "mode": "preset", "code": "m := map[string]int{}\nfmt.Println(m[\"x\"])", "answer": "0", "wrongs": ["nil", "panic", "1"], "explanation": "map 缺键返回零值，int 零值为 0。"},
-  {"title": "输出什么？", "mode": "preset", "code": "fmt.Println(len(\"abc\"))", "answer": "3", "wrongs": ["2", "4", "1"], "explanation": "len 字符串返回字节数 3。"},
-  {"title": "输出什么？", "mode": "preset", "code": "a := [3]int{1, 2, 3}\nfmt.Println(a[1])", "answer": "2", "wrongs": ["1", "3", "panic"], "explanation": "数组下标从 0 起，a[1]=2。"},
-  {"title": "输出什么？", "mode": "preset", "code": "sum := 0\nfor i := 1; i < 4; i++ {\n    sum += i\n}\nfmt.Println(sum)", "answer": "6", "wrongs": ["10", "4", "3"], "explanation": "i 取 1,2,3，和 6。"},
-  {"title": "输出什么？", "mode": "preset", "code": "fmt.Println(1 == 1)", "answer": "true", "wrongs": ["1", "True", "false"], "explanation": "Go 布尔打印为小写 true。"},
-  {"title": "输出什么？", "mode": "preset", "code": "s := []int{1, 2, 3}\nfmt.Println(s[1:])", "answer": "[2 3]", "wrongs": ["[2,3]", "[1 2 3]", "[3]"], "explanation": "切片 s[1:] 为 [2 3]，fmt 打印切片用空格分隔无逗号。"},
-  {"title": "输出什么？", "mode": "preset", "code": "x := 3\nif x > 2 {\n    fmt.Println(\"big\")\n} else {\n    fmt.Println(\"small\")\n}", "answer": "big", "wrongs": ["small", "3", "true"], "explanation": "3>2 成立走 big 分支。"}
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "fmt.Println(7 / 2)",
+  "answer": "3",
+  "wrongs": [
+   "3.5",
+   "4",
+   "3.0"
+  ],
+  "explanation": "整数相除截断得 3。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "fmt.Println(1 == 1)",
+  "answer": "true",
+  "wrongs": [
+   "1",
+   "True",
+   "false"
+  ],
+  "explanation": "Go 布尔打印小写 true。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "m := map[string]int{}\nfmt.Println(m[\"x\"])",
+  "answer": "0",
+  "wrongs": [
+   "nil",
+   "panic",
+   "1"
+  ],
+  "explanation": "map 缺键返回零值 0。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "s := []int{1, 2, 3}\nfmt.Println(s[1:])",
+  "answer": "[2 3]",
+  "wrongs": [
+   "[2,3]",
+   "[1 2 3]",
+   "[3]"
+  ],
+  "explanation": "切片打印用空格分隔无逗号。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "a := []int{1, 2, 3}\nb := a[:2]\nb = append(b, 9)\nfmt.Println(a[2])",
+  "answer": "9",
+  "wrongs": [
+   "3",
+   "panic",
+   "0"
+  ],
+  "explanation": "b 与 a 共享底层数组且 cap 足够，append 覆写 a[2] 为 9。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "func f() (r int) {\n    defer func() { r++ }()\n    return 1\n}\nfunc main() { fmt.Println(f()) }",
+  "answer": "2",
+  "wrongs": [
+   "1",
+   "0",
+   "编译错误"
+  ],
+  "explanation": "命名返回值 r 先被 return 赋 1，defer 再 ++ 得 2。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "for i := 0; i < 3; i++ {\n    defer fmt.Print(i)\n}",
+  "answer": "210",
+  "wrongs": [
+   "012",
+   "0 1 2",
+   "2 1 0"
+  ],
+  "explanation": "defer LIFO 且参数立即求值，输出 210。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "fmt.Println(len(\"你好\"))",
+  "answer": "6",
+  "wrongs": [
+   "2",
+   "4",
+   "3"
+  ],
+  "explanation": "len 字符串按字节，UTF-8 中文每字 3 字节共 6。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "s := make([]int, 0, 4)\ns = append(s, 1)\nfmt.Println(len(s), cap(s))",
+  "answer": "1 4",
+  "wrongs": [
+   "1 1",
+   "1 2",
+   "4 4"
+  ],
+  "explanation": "make 指定 cap4，append 不扩容，len1 cap4。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "x := 1\nif x := 2; x > 1 {\n    fmt.Print(x)\n}\nfmt.Print(x)",
+  "answer": "21",
+  "wrongs": [
+   "22",
+   "11",
+   "12"
+  ],
+  "explanation": "if 内 := 声明新 x 遮蔽外层，块内 2 块外 1。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "var p *int\nfmt.Println(p == nil)",
+  "answer": "true",
+  "wrongs": [
+   "false",
+   "panic",
+   "0"
+  ],
+  "explanation": "指针零值为 nil。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "a := [3]int{1, 2, 3}\nb := a\nb[0] = 9\nfmt.Println(a[0])",
+  "answer": "1",
+  "wrongs": [
+   "9",
+   "0",
+   "panic"
+  ],
+  "explanation": "数组是值类型，b:=a 整体复制，改 b 不影响 a。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "switch 2 {\ncase 1:\n    fmt.Print(\"a\")\ncase 2:\n    fmt.Print(\"b\")\n    fallthrough\ncase 3:\n    fmt.Print(\"c\")\n}",
+  "answer": "bc",
+  "wrongs": [
+   "b",
+   "c",
+   "abc"
+  ],
+  "explanation": "匹配 case2 打印 b，fallthrough 强制进入 case3 打印 c。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "fmt.Println([]byte(\"ab\")[0])",
+  "answer": "97",
+  "wrongs": [
+   "a",
+   "98",
+   "编译错误"
+  ],
+  "explanation": "byte 为 uint8，'a' 的码值 97。"
+ }
 ]

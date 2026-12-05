@@ -1,8 +1,10 @@
-"""每日一题（代码输出选择题）——移植自 Yunzai example/daily-question.js。
+"""每日一题（代码输出 / 学科知识选择题）——移植自 Yunzai example/daily-question.js 并扩容。
 
-玩法：JS/Python 模板 + 随机变量池渲染代码 → 沙箱执行得正确输出 →
-与干扰项打乱成 A-D 四选项 → 玩家发 #答A~#答D 作答，限时（默认 120s）。
-渲染改 PIL 深色卡片 + 等宽字体（见 codequiz_card），不再依赖 puppeteer。
+玩法：从 10 语言 + 8 学科题库随机抽一题 → 预置正确答案与干扰项打乱成 A-D →
+玩家发 #答A~#答D 作答，限时（默认 120s）。
+**运行时零执行**：所有题目（含 js/python）均为离线烘焙的 preset 答案，
+出题路径不编译、不运行任何外部代码；_exec_js/_exec_py 仅作离线核对工具。
+渲染 PIL 卡片 + 等宽字体（见 codequiz_card），不依赖 puppeteer。
 """
 
 import sys
@@ -85,9 +87,9 @@ class Question:
     stem: str = ""
 
 
-# 运行时**只**沙箱执行 JS(node vm) 与 Python(-I)；其余语言与学科一律预置答案，
-# 不在 bot 进程里编译/运行任何外部代码（安全边界，见 generate）
-EXEC_LANGS = ("js", "python")
+# 运行时**零执行**：所有语言/学科均为预置答案（离线烘焙核对）。
+# _exec_js/_exec_py 仅作为离线 authored/核对工具保留，不在出题路径调用。
+EXEC_LANGS: Tuple[str, ...] = ()
 LANGS = (
     "js", "python", "rust", "go", "java", "php", "c", "cpp", "csharp", "sql",
     "chinese", "math", "advmath", "english", "history", "biology", "chemistry", "physics",
@@ -225,27 +227,21 @@ def _shuffle(correct: str, wrongs: List[str]) -> Tuple[List[Option], str]:
 
 
 async def generate(lang: str) -> Optional[Question]:
+    """出一题。**全部预置答案**：运行时不执行/编译任何代码（含 js/python）。
+
+    题库在离线 authored 时已用真实解释器/编译器逐题核对并烘焙成 preset；
+    缺预置答案的模板视为坏模板直接丢弃，绝不降级去运行。
+    """
     tpls = load_templates().get(lang) or []
     if not tpls:
         return None
     tpl = random.choice(tpls)
+    if tpl.get("answer") is None:
+        return None
     vars_ = _gen_vars(tpl.get("vars") or {})
     code = render_template(tpl.get("code", ""), vars_)
     stem = render_template(tpl.get("stem", ""), vars_)
-    if tpl.get("mode") == "preset" or lang not in EXEC_LANGS:
-        # 预置答案：编译型语言/数据库/学科题不在运行时执行任何代码。
-        # 非沙箱语言若模板没给预置答案，直接视为坏模板丢弃，绝不降级去执行。
-        if lang not in EXEC_LANGS and tpl.get("answer") is None:
-            return None
-        result = str(tpl.get("answer", ""))
-    else:
-        result = await (_exec_js(code) if lang == "js" else _exec_py(code))
-        for _ in range(3):
-            if result != "Error":
-                break
-            # 裸 "Error" 是超时/缺 node 的哨兵（不是代码真实输出）：重跑，
-            # 避免把哨兵当正确答案发出去（玩家重答时对不上）
-            result = await (_exec_js(code) if lang == "js" else _exec_py(code))
+    result = str(tpl["answer"])
     wrongs = [render_template(w, vars_) for w in (tpl.get("wrongs") or [])]
     options, answer = _shuffle(result, wrongs)
     return Question(
@@ -255,7 +251,7 @@ async def generate(lang: str) -> Optional[Question]:
         options=options,
         answer=answer,
         explanation=render_template(tpl.get("explanation", ""), vars_),
-        mode="preset" if (tpl.get("mode") == "preset" or lang not in EXEC_LANGS) else "exec",
+        mode="preset",
         started_at=time.monotonic(),
         stem=stem,
     )
@@ -271,8 +267,6 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
         return None, tip("每日一题未开启。", [[btn("娱乐菜单", "娱乐菜单")]])
     bank = load_templates()
     langs = [lg for lg in LANGS if bank.get(lg)]
-    if not shutil.which("node"):
-        langs = [lg for lg in langs if lg != "js"]
     if not langs:
         return None, tip("题库加载失败，稍后再试。", [[btn("娱乐菜单", "娱乐菜单")]])
     q = await generate(random.choice(langs))

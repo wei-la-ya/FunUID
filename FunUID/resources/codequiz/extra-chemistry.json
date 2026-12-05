@@ -1,18 +1,288 @@
 [
-  {"title": "选什么？", "mode": "preset", "stem": "水的化学式是？", "answer": "H₂O", "wrongs": ["H₂O₂", "CO₂", "NaCl"], "explanation": "水为 H₂O；H₂O₂ 为双氧水。"},
-  {"title": "选什么？", "mode": "preset", "stem": "地壳中含量最多的元素是？", "answer": "氧", "wrongs": ["硅", "铝", "铁"], "explanation": "地壳含量氧>硅>铝>铁。"},
-  {"title": "选什么？", "mode": "preset", "stem": "空气中体积占比最大的气体是？", "answer": "氮气", "wrongs": ["氧气", "二氧化碳", "氩气"], "explanation": "氮气约 78%，氧气约 21%。"},
-  {"title": "选什么？", "mode": "preset", "stem": "pH=7 的溶液呈？", "answer": "中性", "wrongs": ["酸性", "碱性", "无法判断"], "explanation": "常温 pH7 中性。"},
-  {"title": "选什么？", "mode": "preset", "stem": "铁在潮湿空气中生锈主要生成？", "answer": "氧化铁水合物", "wrongs": ["四氧化三铁", "氧化亚铁", "氯化铁"], "explanation": "铁锈主要成分 Fe₂O₃·xH₂O。"},
-  {"title": "选什么？", "mode": "preset", "stem": "1 mol 任何气体在标准状况下体积约为？", "answer": "22.4 L", "wrongs": ["22.4 mL", "1 L", "44.8 L"], "explanation": "标况气体摩尔体积 22.4 L/mol。"},
-  {"title": "选什么？", "mode": "preset", "stem": "下列属于稀有气体的是？", "answer": "氦", "wrongs": ["氯", "氮", "氢"], "explanation": "氦为稀有气体（0 族）。"},
-  {"title": "选什么？", "mode": "preset", "stem": "NaCl 中的化学键类型是？", "answer": "离子键", "wrongs": ["共价键", "金属键", "氢键"], "explanation": "活泼金属与活泼非金属形成离子键。"},
-  {"title": "选什么？", "mode": "preset", "stem": "催化剂在反应前后不变的是？", "answer": "质量和化学性质", "wrongs": ["物理状态", "体积", "颜色"], "explanation": "催化剂改速率但自身质量与化学性质不变。"},
-  {"title": "选什么？", "mode": "preset", "stem": "金刚石和石墨互为？", "answer": "同素异形体", "wrongs": ["同位素", "同分异构体", "同系物"], "explanation": "同种元素不同单质为同素异形体。"},
-  {"title": "选什么？", "mode": "preset", "stem": "使紫色石蕊试液变红的是？", "answer": "稀盐酸", "wrongs": ["氢氧化钠溶液", "食盐水", "石灰水"], "explanation": "酸使石蕊变红。"},
-  {"title": "选什么？", "mode": "preset", "stem": "阿伏伽德罗常数约为？", "answer": "6.02×10²³", "wrongs": ["6.02×10²²", "3.01×10²³", "6.02×10²⁴"], "explanation": "1 mol 粒子数约 6.02×10²³。"},
-  {"title": "选什么？", "mode": "preset", "stem": "下列变化属于化学变化的是？", "answer": "铁生锈", "wrongs": ["冰融化", "玻璃破碎", "酒精挥发"], "explanation": "生锈生成新物质为化学变化。"},
-  {"title": "选什么？", "mode": "preset", "stem": "元素周期表中同一周期从左到右金属性？", "answer": "逐渐减弱", "wrongs": ["逐渐增强", "不变", "先增后减"], "explanation": "同周期左→右金属性减弱、非金属性增强。"},
-  {"title": "选什么？", "mode": "preset", "stem": "CO₂ 通入澄清石灰水现象是？", "answer": "变浑浊", "wrongs": ["变红", "冒气泡不变", "褪色"], "explanation": "生成 CaCO₃ 沉淀使石灰水变浑浊。"},
-  {"title": "选什么？", "mode": "preset", "stem": "最轻的气体是？", "answer": "氢气", "wrongs": ["氦气", "氮气", "氧气"], "explanation": "H₂ 摩尔质量最小，最轻。"}
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "水的化学式是？",
+  "answer": "H₂O",
+  "wrongs": [
+   "H₂O₂",
+   "CO₂",
+   "NaCl"
+  ],
+  "explanation": "水为 H₂O；H₂O₂ 为双氧水。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "地壳中含量最多的元素是？",
+  "answer": "氧",
+  "wrongs": [
+   "硅",
+   "铝",
+   "铁"
+  ],
+  "explanation": "地壳含量氧>硅>铝>铁。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "空气中体积占比最大的气体是？",
+  "answer": "氮气",
+  "wrongs": [
+   "氧气",
+   "二氧化碳",
+   "氩气"
+  ],
+  "explanation": "氮气约 78%，氧气约 21%。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "pH=7 的溶液呈？",
+  "answer": "中性",
+  "wrongs": [
+   "酸性",
+   "碱性",
+   "无法判断"
+  ],
+  "explanation": "常温 pH7 中性。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "铁在潮湿空气中生锈主要生成？",
+  "answer": "氧化铁水合物",
+  "wrongs": [
+   "四氧化三铁",
+   "氧化亚铁",
+   "氯化铁"
+  ],
+  "explanation": "铁锈主要成分 Fe₂O₃·xH₂O。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "1 mol 任何气体在标准状况下体积约为？",
+  "answer": "22.4 L",
+  "wrongs": [
+   "22.4 mL",
+   "1 L",
+   "44.8 L"
+  ],
+  "explanation": "标况气体摩尔体积 22.4 L/mol。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "下列属于稀有气体的是？",
+  "answer": "氦",
+  "wrongs": [
+   "氯",
+   "氮",
+   "氢"
+  ],
+  "explanation": "氦为稀有气体（0 族）。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "NaCl 中的化学键类型是？",
+  "answer": "离子键",
+  "wrongs": [
+   "共价键",
+   "金属键",
+   "氢键"
+  ],
+  "explanation": "活泼金属与活泼非金属形成离子键。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "催化剂在反应前后不变的是？",
+  "answer": "质量和化学性质",
+  "wrongs": [
+   "物理状态",
+   "体积",
+   "颜色"
+  ],
+  "explanation": "催化剂改速率但自身质量与化学性质不变。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "金刚石和石墨互为？",
+  "answer": "同素异形体",
+  "wrongs": [
+   "同位素",
+   "同分异构体",
+   "同系物"
+  ],
+  "explanation": "同种元素不同单质为同素异形体。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "使紫色石蕊试液变红的是？",
+  "answer": "稀盐酸",
+  "wrongs": [
+   "氢氧化钠溶液",
+   "食盐水",
+   "石灰水"
+  ],
+  "explanation": "酸使石蕊变红。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "阿伏伽德罗常数约为？",
+  "answer": "6.02×10²³",
+  "wrongs": [
+   "6.02×10²²",
+   "3.01×10²³",
+   "6.02×10²⁴"
+  ],
+  "explanation": "1 mol 粒子数约 6.02×10²³。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "下列变化属于化学变化的是？",
+  "answer": "铁生锈",
+  "wrongs": [
+   "冰融化",
+   "玻璃破碎",
+   "酒精挥发"
+  ],
+  "explanation": "生锈生成新物质为化学变化。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "元素周期表中同一周期从左到右金属性？",
+  "answer": "逐渐减弱",
+  "wrongs": [
+   "逐渐增强",
+   "不变",
+   "先增后减"
+  ],
+  "explanation": "同周期左→右金属性减弱、非金属性增强。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "CO₂ 通入澄清石灰水现象是？",
+  "answer": "变浑浊",
+  "wrongs": [
+   "变红",
+   "冒气泡不变",
+   "褪色"
+  ],
+  "explanation": "生成 CaCO₃ 沉淀使石灰水变浑浊。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "最轻的气体是？",
+  "answer": "氢气",
+  "wrongs": [
+   "氦气",
+   "氮气",
+   "氧气"
+  ],
+  "explanation": "H₂ 摩尔质量最小，最轻。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "2H₂+O₂→2H₂O 中 4g H₂ 完全反应需 O₂ 质量为？",
+  "answer": "32g",
+  "wrongs": [
+   "16g",
+   "8g",
+   "64g"
+  ],
+  "explanation": "4g H₂=2mol，需 O₂ 1mol=32g。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "pH=3 与 pH=5 盐酸的 H⁺ 浓度之比为？",
+  "answer": "100:1",
+  "wrongs": [
+   "2:1",
+   "10:1",
+   "1:100"
+  ],
+  "explanation": "每差 1 pH 十倍，差 2 为百倍。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "配 0.1mol/L NaOH 500mL 需 NaOH 质量为？",
+  "answer": "2.0g",
+  "wrongs": [
+   "4.0g",
+   "0.5g",
+   "20g"
+  ],
+  "explanation": "0.05mol×40g/mol=2g。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "氧化还原反应中失电子的物质被？",
+  "answer": "氧化",
+  "wrongs": [
+   "还原",
+   "中和",
+   "沉淀"
+  ],
+  "explanation": "失电子化合价升高被氧化。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "同温同压同体积的气体一定相同的是？",
+  "answer": "分子数",
+  "wrongs": [
+   "质量",
+   "密度",
+   "原子数"
+  ],
+  "explanation": "阿伏伽德罗定律。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "Fe 与 CuSO₄ 溶液反应属于？",
+  "answer": "置换反应",
+  "wrongs": [
+   "化合反应",
+   "分解反应",
+   "复分解反应"
+  ],
+  "explanation": "单质+化合物→新单质+新化合物。"
+ }
 ]
