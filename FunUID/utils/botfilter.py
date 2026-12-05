@@ -227,6 +227,8 @@ class FunSV(SV):
 
     只覆盖本插件用到的注册入口；``on_message``（档案旁路）与 ``on_file``
     继承框架原样行为。其他插件的 SV 完全不受影响。
+    签名取新老 Core 的交集（到 aside 为止）：老 Core 的 SV 没有
+    timeout/background/background_grace，转发它们会 TypeError 炸掉整包加载。
     """
 
     def on_fullmatch(
@@ -239,9 +241,6 @@ class FunSV(SV):
         covers: Optional[List[str]] = None,
         aliases: Optional[List[str]] = None,
         aside: Optional[bool] = None,
-        timeout: Optional[float] = 60.0,
-        background: bool = False,
-        background_grace: float = 5.0,
     ) -> Callable:
         return self._guard(
             super().on_fullmatch(
@@ -253,9 +252,6 @@ class FunSV(SV):
                 covers=covers,
                 aliases=aliases,
                 aside=aside,
-                timeout=timeout,
-                background=background,
-                background_grace=background_grace,
             )
         )
 
@@ -269,9 +265,6 @@ class FunSV(SV):
         covers: Optional[List[str]] = None,
         aliases: Optional[List[str]] = None,
         aside: Optional[bool] = None,
-        timeout: Optional[float] = 60.0,
-        background: bool = False,
-        background_grace: float = 5.0,
     ) -> Callable:
         return self._guard(
             super().on_command(
@@ -283,9 +276,6 @@ class FunSV(SV):
                 covers=covers,
                 aliases=aliases,
                 aside=aside,
-                timeout=timeout,
-                background=background,
-                background_grace=background_grace,
             )
         )
 
@@ -299,9 +289,6 @@ class FunSV(SV):
         covers: Optional[List[str]] = None,
         aliases: Optional[List[str]] = None,
         aside: Optional[bool] = None,
-        timeout: Optional[float] = 60.0,
-        background: bool = False,
-        background_grace: float = 5.0,
     ) -> Callable:
         return self._guard(
             super().on_regex(
@@ -313,9 +300,6 @@ class FunSV(SV):
                 covers=covers,
                 aliases=aliases,
                 aside=aside,
-                timeout=timeout,
-                background=background,
-                background_grace=background_grace,
             )
         )
 
@@ -329,9 +313,6 @@ class FunSV(SV):
         covers: Optional[List[str]] = None,
         aliases: Optional[List[str]] = None,
         aside: Optional[bool] = None,
-        timeout: Optional[float] = 60.0,
-        background: bool = False,
-        background_grace: float = 5.0,
     ) -> Callable:
         return self._guard(
             super().on_prefix(
@@ -343,9 +324,6 @@ class FunSV(SV):
                 covers=covers,
                 aliases=aliases,
                 aside=aside,
-                timeout=timeout,
-                background=background,
-                background_grace=background_grace,
             )
         )
 
@@ -359,9 +337,6 @@ class FunSV(SV):
         covers: Optional[List[str]] = None,
         aliases: Optional[List[str]] = None,
         aside: Optional[bool] = None,
-        timeout: Optional[float] = 60.0,
-        background: bool = False,
-        background_grace: float = 5.0,
     ) -> Callable:
         return self._guard(
             super().on_suffix(
@@ -373,9 +348,6 @@ class FunSV(SV):
                 covers=covers,
                 aliases=aliases,
                 aside=aside,
-                timeout=timeout,
-                background=background,
-                background_grace=background_grace,
             )
         )
 
@@ -389,9 +361,6 @@ class FunSV(SV):
         covers: Optional[List[str]] = None,
         aliases: Optional[List[str]] = None,
         aside: Optional[bool] = None,
-        timeout: Optional[float] = 60.0,
-        background: bool = False,
-        background_grace: float = 5.0,
     ) -> Callable:
         return self._guard(
             super().on_keyword(
@@ -403,9 +372,6 @@ class FunSV(SV):
                 covers=covers,
                 aliases=aliases,
                 aside=aside,
-                timeout=timeout,
-                background=background,
-                background_grace=background_grace,
             )
         )
 
