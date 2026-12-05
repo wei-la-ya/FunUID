@@ -16,6 +16,7 @@ from pathlib import Path
 from dataclasses import dataclass
 
 from gsuid_core.logger import logger
+from gsuid_core.models import Message
 
 from ..funuid_config import cfg_int, cfg_bool
 
@@ -226,8 +227,9 @@ async def generate(lang: str) -> Optional[Question]:
 
 
 async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
-    """出一题；返回 (卡片图, 消息列表)。"""
+    """出一题；返回 (卡片图, 消息列表)。消息艾特出题人。"""
     from .msg import btn, tip, panel
+    from .adapter import is_rich
     from .codequiz_card import render_question
 
     if not cfg_bool("dailyquiz_enable"):
@@ -241,20 +243,25 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
             ROUNDS.pop(key, None)
     ROUNDS[(bot_id, user_id)] = q
     img = await asyncio.to_thread(render_question, q, _timeout_seconds())
+    # 选项按钮不加 owner：多题并发时桥接按钮权限会被后一条消息覆盖，
+    # 先出题的人反而点不了自己的按钮；作答按作答者会话路由，只能答自己的题
+    head = f"<@{user_id}> " if is_rich(bot_id) else ""
     msgs = panel(
-        f"发 `#答A` / `#答B` / `#答C` / `#答D` 选择答案（限时 {_timeout_seconds()} 秒）。",
+        f"{head}发 `#答A` / `#答B` / `#答C` / `#答D` 选择答案（限时 {_timeout_seconds()} 秒）。",
         [
-            [btn("A", "答A", owner=user_id), btn("B", "答B", owner=user_id),
-             btn("C", "答C", owner=user_id), btn("D", "答D", owner=user_id)],
+            [btn("A", "答A"), btn("B", "答B"), btn("C", "答C"), btn("D", "答D")],
             [btn("再来一题", "再来一题")],
         ],
     )
+    if not is_rich(bot_id):
+        msgs = [Message(type="at", data=user_id)] + msgs
     return img, msgs
 
 
 async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes], List]:
-    """判答；返回 (结果卡片图, 消息列表)。"""
+    """判答；返回 (结果卡片图, 消息列表)。消息艾特作答人。"""
     from .msg import btn, tip, panel
+    from .adapter import is_rich
     from .codequiz_card import render_result
 
     q = ROUNDS.get((bot_id, user_id))
@@ -270,5 +277,8 @@ async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes
     correct = letter.upper() == q.answer
     img = await asyncio.to_thread(render_result, q, letter.upper(), correct)
     head = "✅ 回答正确！" if correct else f"❌ 回答错误！正确答案是 **{q.answer}**"
-    msgs = panel(f"{head}\n\n📖 解析见卡片。", [[btn("再来一题", "再来一题")]])
+    at = f"<@{user_id}> " if is_rich(bot_id) else ""
+    msgs = panel(f"{at}{head}\n\n📖 解析见卡片。", [[btn("再来一题", "再来一题")]])
+    if not is_rich(bot_id):
+        msgs = [Message(type="at", data=user_id)] + msgs
     return img, msgs

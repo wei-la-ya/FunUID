@@ -158,6 +158,7 @@ def md_to_plain(text: str) -> str:
         lambda m: unquote(m.group(1)),
         joined,
     )
+    joined = re.sub(r"<@!?[0-9A-Za-z]+>", "", joined)
     joined = re.sub(r"\[([^\]]*)\]\(mqqapi://[^)]*\)", r"\1", joined)
     joined = re.sub(r"!\[(.*?)\]\((.*?)\)", r"\1 \2", joined)
     joined = re.sub(r"\[(.*?)\]\((.*?)\)", r"\1（\2）", joined)
