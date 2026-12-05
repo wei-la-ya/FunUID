@@ -8,7 +8,6 @@
 import re
 from io import BytesIO
 from typing import List, Tuple
-from pathlib import Path
 from functools import lru_cache
 
 from PIL import Image, ImageDraw
@@ -26,12 +25,13 @@ from .rank_card import (
     _plain,
     _paper_bg,
 )
+from .resource.RESOURCE_PATH import PLUGIN_ROOT
 
 W = 960
 PAD = 26
 GAP = 18
 RADIUS = 14
-MONO_PATH = Path(__file__).resolve().parents[1] / "resources" / "fonts" / "DejaVuSansMono.ttf"
+MONO_PATH = PLUGIN_ROOT / "resources" / "fonts" / "DejaVuSansMono.ttf"
 
 # 浅底语法配色（对比度足够）
 C_KW = (124, 58, 237)

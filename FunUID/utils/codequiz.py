@@ -14,14 +14,14 @@ import random
 import shutil
 import asyncio
 from typing import Dict, List, Tuple, Optional
-from pathlib import Path
 from dataclasses import dataclass
 
 from gsuid_core.logger import logger
 
 from ..funuid_config import cfg_int, cfg_bool
+from .resource.RESOURCE_PATH import PLUGIN_ROOT
 
-TPL_DIR = Path(__file__).resolve().parents[1] / "resources" / "codequiz"
+TPL_DIR = PLUGIN_ROOT / "resources" / "codequiz"
 
 # 符号池（模板 vars type="emoji"）：必须同时落在代码等宽字体与正文 MiSans 的
 # 字形覆盖内——真 emoji 两套字体都没有，会渲染成一堆方格（.notdef）
