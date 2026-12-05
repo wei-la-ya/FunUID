@@ -403,7 +403,7 @@ async def _download_one(client: httpx.AsyncClient, base: str, entry: FileEntry) 
         if not entry["sha256"]:
             return "skipped"
         try:
-            if _sha256(target.read_bytes()) == entry["sha256"]:
+            if _sha256(await asyncio.to_thread(target.read_bytes)) == entry["sha256"]:
                 return "skipped"
         except OSError:
             pass  # 读不了就当坏了，走重下
@@ -421,8 +421,8 @@ async def _download_one(client: httpx.AsyncClient, base: str, entry: FileEntry) 
     target.parent.mkdir(parents=True, exist_ok=True)
     # 先写临时文件再原子替换：中途断电/并发读不会读到半截文件
     tmp = target.with_name(f".{target.name}.tmp")
-    tmp.write_bytes(payload)
-    os.replace(tmp, target)
+    await asyncio.to_thread(tmp.write_bytes, payload)
+    await asyncio.to_thread(os.replace, tmp, target)
     return "downloaded"
 
 
@@ -478,10 +478,10 @@ async def _sync_locked(force: bool) -> SyncResult:
         RESOURCE_DIR.mkdir(parents=True, exist_ok=True)
         # 清单也走临时文件 + 原子替换，避免读到半截 JSON
         tmp = MANIFEST_PATH.with_name(".manifest.json.tmp")
-        tmp.write_text(
-            json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
+        await asyncio.to_thread(
+            tmp.write_text, json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
         )
-        os.replace(tmp, MANIFEST_PATH)
+        await asyncio.to_thread(os.replace, tmp, MANIFEST_PATH)
 
     result["downloaded"] = counts["downloaded"]
     result["skipped"] = counts["skipped"]

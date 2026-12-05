@@ -33,7 +33,6 @@ from ..funuid_config import cfg_int, cfg_bool
 from ..utils.cooldown import master_exempt
 from ..utils.lifecycle import track_tasks
 from ..utils.rank_card import (
-    RANK_LIMIT,
     RankRow,
     RankDelivery,
     rank_card,
@@ -441,11 +440,11 @@ async def rank_view(
 ) -> RankDelivery:
     """舒尔特排行（出图）：``group_id`` 为空 = 全服，否则本群。"""
     if group_id:
-        rows_db = await FunSchulteRecord.top_group(bot_id, group_id, RANK_LIMIT)
+        rows_db = await FunSchulteRecord.top_group(bot_id, group_id, _rank_limit())
         title = "🏆 本群舒尔特排行"
         subtitle = f"本群 Top {len(rows_db)}（按最快用时）"
     else:
-        rows_db = await FunSchulteRecord.top(bot_id, RANK_LIMIT)
+        rows_db = await FunSchulteRecord.top(bot_id, _rank_limit())
         title = "🏆 舒尔特全服排行"
         subtitle = f"全服 Top {len(rows_db)}（按最快用时）"
 

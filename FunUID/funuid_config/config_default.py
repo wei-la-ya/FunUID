@@ -240,7 +240,7 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     "superpower_pm_template": GsStrConfig(
         title="待审私聊模板",
         desc="支持 {id} {msg}（原版 review.pmTemplate）",
-        data="[今日超能力][新评论待审核]\nID: {id}\n内容: {msg}\n审核: 通过审核{id} / 拒绝审核{id}",
+        data="[今日超能力][新评论待审核]\nID: {id}\n内容: {msg}\n审核: #通过审核 {id} / #拒绝审核 {id}",
     ),
     "superpower_review_in_group": GsBoolConfig(
         title="没有主人订阅时在群里发待审",

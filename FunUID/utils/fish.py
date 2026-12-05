@@ -374,6 +374,8 @@ async def do_cast(
             user_id, bot_id, group_id, today, daily_bait
         )
         if not has_bait:
+            # 没扣到饵就不该占冷却：回滚占位，否则 2 秒内重试变「冷却中」而非「鱼饵用完」
+            _CAST_LAST.pop(cooldown_key, None)
             return ActionResult(
                 tip(
                     f"🎣 鱼饵用完了（每天送 {daily_bait} 个）。\n"
@@ -977,7 +979,6 @@ async def dex_of_water(
         (fish, owned_map.get(fish.id, 0) > 0, owned_map.get(fish.id, 0))
         for fish in pool
     ]
-    owned = sum(1 for _fish, unlocked, _count in entries if unlocked)
 
     if rarity_key in RARITY_ORDER:
         picked = [entry for entry in entries if entry[0].rarity == rarity_key]
@@ -985,12 +986,14 @@ async def dex_of_water(
         suffix = rarity_of(rarity_key).label
         title = f"{WATERS[water_key].name} · {suffix}"
     else:
+        picked = entries
         groups = group_by_rarity(entries)
         title = WATERS[water_key].name
 
-    image = await dex_card(title, f"收集 {owned} / {len(pool)}　按稀有度分段", groups)
+    shown_owned = sum(1 for _fish, unlocked, _count in picked if unlocked)
+    image = await dex_card(title, f"收集 {shown_owned} / {len(picked)}　按稀有度分段", groups)
     encoded = base64.b64encode(image).decode()
-    caption = f"> 收集 **{owned} / {len(pool)}**　黑色轮廓是还没钓到的"
+    caption = f"> 收集 **{shown_owned} / {len(picked)}**　黑色轮廓是还没钓到的"
 
     short = WATERS[water_key].name.split(" ")[-1]
     rarity_buttons = [
@@ -1015,7 +1018,9 @@ async def fish_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     if not cfg_bool("fish_enable"):
         return tip("钓鱼功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]])
 
-    stat = await FunFishStat.get_or_create(user_id, bot_id, group_id)
+    stat = await FunFishStat.ensure_daily_bait(
+        user_id, bot_id, group_id, today_key(), _daily_bait()
+    )
     merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
     dex = await FunFishRecord.get_dex(user_id, bot_id, group_id)
     inventory = await _inventory(user_id, bot_id, group_id)

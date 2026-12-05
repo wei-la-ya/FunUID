@@ -46,9 +46,10 @@ async def award_points(
     base: int,
     nickname: str = "",
 ) -> Tuple[int, int]:
-    """发积分，返回 ``(本次获得, 当前总量)``。``base <= 0`` 不记账。"""
+    """发积分，返回 ``(本次获得, 当前总量)``。``base <= 0`` 不记账但仍报真实余额。"""
     if base <= 0:
-        return 0, 0
+        row = await FunPoint.get_points(user_id, bot_id, group_id)
+        return 0, row.score if row is not None else 0
     row = await FunPoint.add_points(user_id, bot_id, group_id, base, nickname)
     return base, row.score
 
@@ -228,6 +229,6 @@ async def my_points(user_id: str, bot_id: str, group_id: str, nickname: str = ""
         ),
         [
             [btn("积分榜", "积分榜"), btn("商店", "商店")],
-            [btn("我的功德", "首页")],
+            [btn("回首页", "首页")],
         ],
     )

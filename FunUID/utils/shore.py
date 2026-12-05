@@ -257,6 +257,8 @@ async def _recall(round_: Round) -> None:
                 if row.role != "user"
                 and row.msg_id
                 and row.timestamp >= round_.sent_wall - 0.5
+                # 只撤本局文案：同会话窗口内的其它回复（签到等）不能误撤
+                and "守岸人" in (row.content or "")
             ]
         except Exception as exc:  # noqa: BLE001 - 历史缓存不可用时放弃兜底
             logger.debug(f"[FunUID] 守岸人撤回兜底查询失败: {exc}")
@@ -321,6 +323,11 @@ async def _reveal(bot: Bot, sid: str) -> None:
             panel("## 🔍 快速找出守岸人！", _grid_rows(target)),
             wait_recall=True,
         )
+    except Exception as exc:  # noqa: BLE001 - 发送失败也要放行超时协程，别永久挂起
+        logger.warning(f"[FunUID] 守岸人方格发送失败: {exc}")
+        target.reveal_event.set()
+        _drop(target)
+        return
     finally:
         target.sending = False
 
@@ -579,10 +586,10 @@ async def click(
         )
 
     if not round_.revealed and round_.sending:
-        # 方格可能已送达但 bot.send 还没返回：等锚点落定再判，
-        # 别把送达瞬间的极速点击误判成抢跑
+        # 方格可能已送达但 bot.send 还没返回（无回执时桥接干等 10s）：
+        # 宽限要盖过回执等待，等锚点落定再判，别把送达瞬间的极速点击误判成抢跑
         try:
-            await asyncio.wait_for(round_.reveal_event.wait(), timeout=5.0)
+            await asyncio.wait_for(round_.reveal_event.wait(), timeout=11.0)
         except asyncio.TimeoutError:
             pass
         round_ = ROUNDS.get(sid)
@@ -593,11 +600,17 @@ async def click(
             )
 
     if not round_.revealed:
+        if round_.sending:
+            # 发送仍未落定：不判抢跑也不吞局，让玩家稍后再点
+            return None, panel(
+                "方格还在路上，稍等一秒再点。",
+                [[btn("🏆 排行", "守岸人排行")]],
+            )
         _drop(round_)
         image, messages = await _settle(round_, win=False, elapsed=0, reason="early")
         return image, messages
 
-    elapsed = max(0, int((arrival - round_.appear_at) * 1000) - CALLBACK_COMP_MS)
+    elapsed = max(1, int((arrival - round_.appear_at) * 1000) - CALLBACK_COMP_MS)
     win = name == TARGET and elapsed <= round_.deadline_ms
     _drop(round_)
 
