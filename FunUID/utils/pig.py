@@ -354,7 +354,7 @@ async def today_panel(
             "\n\n".join(lines),
             [
                 [btn("烤猪", "烤猪"), btn("猪圈", "猪圈")],
-                [btn("昨日小猪", "昨日小猪"), btn("小猪排行", "小猪排行")],
+                [btn("昨日小猪", "昨日小猪"), btn("本群小猪排行", "小猪排行")],
             ],
         ),
     )
@@ -409,7 +409,10 @@ async def lookup_panel(keyword: str) -> PigDelivery:
 
     return PigDelivery(
         image=None,
-        messages=tip(f"图鉴里没有叫「{keyword}」的猪。", [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")]]),
+        messages=tip(
+            f"图鉴里没有叫「{keyword}」的猪。",
+            [[btn("今日小猪", "今日小猪"), btn("本群小猪排行", "小猪排行")]],
+        ),
     )
 
 
@@ -483,7 +486,7 @@ async def roast_self(user_id: str, bot_id: str, group_id: str) -> PigDelivery:
             None,
             tip(
                 "这只猪暂时不在图鉴里，换一只再来。",
-                [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]],
+                [[btn("今日小猪", "今日小猪"), btn("本群小猪排行", "小猪排行")], [btn("回首页", "首页")]],
             ),
         )
 
@@ -627,7 +630,7 @@ async def roast_other(
         panel(
             f"> {head}",
             [
-                [btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")],
+                [btn("今日小猪", "今日小猪"), btn("本群小猪排行", "小猪排行")],
                 [btn("加急生火", "加急生火"), btn("猪圈", "猪圈")],
             ],
         ),
@@ -682,7 +685,7 @@ async def yesterday_pig(user_id: str, bot_id: str, group_id: str) -> PigDelivery
             None,
             tip(
                 "昨天那只猪暂时不在图鉴里。",
-                [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]],
+                [[btn("今日小猪", "今日小猪"), btn("本群小猪排行", "小猪排行")], [btn("回首页", "首页")]],
             ),
         )
 
@@ -747,7 +750,7 @@ async def pigsty(user_id: str, bot_id: str) -> PigDelivery:
         image,
         panel(content, [
             [btn("今日小猪", "今日小猪"), btn("烤猪", "烤猪")],
-            [btn("图鉴详情", "小猪图鉴详情 ", enter=False), btn("小猪排行", "小猪排行")],
+            [btn("图鉴详情", "小猪图鉴详情 ", enter=False), btn("本群小猪排行", "小猪排行")],
         ]),
     )
 
@@ -755,9 +758,17 @@ async def pigsty(user_id: str, bot_id: str) -> PigDelivery:
 async def group_rank(
     bot_id: str, group_id: str, group_label: str = ""
 ) -> PigDelivery:
-    """本群今日：抽猪人数 + 被烤榜。"""
+    """本群今日：抽猪人数 + 被烤榜。私聊没有群维度，只提示回群看。"""
     if not cfg_bool("pig_enable"):
         return PigDelivery(None, tip("小猪功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
+    if not group_id:
+        return PigDelivery(
+            None,
+            tip(
+                "私聊没有本群小猪排行，回群里发 `#小猪排行` 看今日被烤榜。",
+                [[btn("今日小猪", "今日小猪"), btn("娱乐菜单", "娱乐菜单")]],
+            ),
+        )
 
     date = today_key()
     daily_rows = await FunPigDaily.list_group_date(bot_id, group_id, date)
