@@ -17,7 +17,7 @@ from ..utils.msg import btn, nav, panel, at_tag, inline
 from ..utils.logic import today_key
 from ..utils.points import award_points
 from ..funuid_config import cfg_int
-from ..utils.adapter import is_rich
+from ..utils.adapter import is_rich, is_private_context
 from ..utils.profiles import profile_map
 from ..utils.rank_card import (
     RANK_LIMIT,
@@ -68,19 +68,19 @@ async def sign_in(user_id: str, bot_id: str, group_id: str, nickname: str = "") 
     """签到一次；同一天重复签到只提示、不重复发积分。"""
     today = today_key()
     yesterday = today_key(-1)
-    name = nickname or short_uid(user_id, "施主")
 
     row, fresh, streak = await FunSignIn.check_in(user_id, bot_id, today, yesterday)
 
     rich = is_rich(bot_id)
-    at = at_tag(user_id) + " " if rich else ""
+    # 私聊不艾特：官方群聊艾特标签在单聊发不出去；有艾特就不再重复昵称
+    at = at_tag(user_id) + "\n" if rich and not is_private_context() else ""
     if not fresh:
         content = "\n".join(
             [
-                f"{at}## 📅 {name} 今天已经签过了",
+                f"{at}## 📅 今天已经签过了",
                 "",
-                f"> 连续签到：**{streak}** 天",
-                f"> 最长连续：**{row.best_streak}** 天　累计：**{row.total_days}** 天",
+                f"> 最长连续：**{row.best_streak}** 天",
+                f"> {inline('累计', '#签到排行')}：{row.total_days}天 | {inline('连续', '#连续签到排行')}：{streak}天",
                 "",
                 f"> 距下一个连签奖励还差 **{next_milestone(streak)}** 天。",
             ]
@@ -91,7 +91,7 @@ async def sign_in(user_id: str, bot_id: str, group_id: str, nickname: str = "") 
                 [btn("我的积分", "我的积分"), btn("娱乐菜单", "娱乐菜单")],
             ],
         )
-        return msgs if rich else [Message(type="at", data=user_id)] + msgs
+        return msgs if rich or is_private_context() else [Message(type="at", data=user_id)] + msgs
 
     base = _base_points()
     bonus = bonus_of(streak)
@@ -102,10 +102,11 @@ async def sign_in(user_id: str, bot_id: str, group_id: str, nickname: str = "") 
     current = point_row.score if point_row is not None else total
     seq = await FunSignIn.count_today(bot_id, today)
 
-    # 正文开头 at 用户 + 「成功签到！」（签到是可交互文本）；
-    # 下面整块是一个引用消息（连续 > 行，中间不空行），不带群名行。
+    # 开头单独一行 at 用户（私聊不 at），下一行「成功签到！」（签到是可交互文本）；
+    # 下面整块是一个引用消息（连续 > 行，中间不空行），不带昵称/群名行。
     lines = [
         f"{at}成功{inline('签到', '#签到')}！",
+        "",
         f"> 获得{gain}积分 目前{current}分",
         f"> 今日第 {seq} 个签到",
         f"> {inline('累计', '#签到排行')}：{row.total_days}天 | {inline('连续', '#连续签到排行')}：{streak}天",
@@ -120,7 +121,7 @@ async def sign_in(user_id: str, bot_id: str, group_id: str, nickname: str = "") 
             [btn("敲木鱼", "木鱼"), btn("娱乐菜单", "娱乐菜单")],
         ],
     )
-    return messages if rich else [Message(type="at", data=user_id)] + messages
+    return messages if rich or is_private_context() else [Message(type="at", data=user_id)] + messages
 
 
 async def rank_total_view(bot_id: str, user_id: str = "") -> RankDelivery:
