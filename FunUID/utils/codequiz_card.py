@@ -101,13 +101,29 @@ def _spans(line: str, lang: str) -> List[Tuple[str, Tuple[int, int, int]]]:
     return out or [("", INK)]
 
 
+def _wrap_mono(text: str, font, max_width: int) -> List[str]:
+    """等宽文本换行：续行与首行同 x（悬挂缩进），保列对齐。"""
+    probe = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+    out: List[str] = []
+    for raw in text.split("\n"):
+        cur = ""
+        for ch in raw:
+            if probe.textlength(cur + ch, font=font) > max_width and cur:
+                out.append(cur)
+                cur = ch
+            else:
+                cur += ch
+        out.append(cur)
+    return out
+
+
 def _code_size(lines: List[str], max_width: int) -> int:
-    for size in (16, 15, 14, 13, 12, 11):
+    for size in (20, 19, 18, 17, 16, 15, 14):
         font = _mono(size)
         probe = ImageDraw.Draw(Image.new("RGB", (8, 8)))
         if max(probe.textlength(ln, font=font) for ln in lines) <= max_width:
             return size
-    return 11
+    return 14
 
 
 def _card(draw: ImageDraw.ImageDraw, box: Tuple[int, int, int, int], fill=CARD_BG, edge=CARD_EDGE) -> None:
@@ -134,13 +150,13 @@ def _code_card(draw: ImageDraw.ImageDraw, y: int, code: str, lang: str) -> int:
     inner_w = W - 2 * PAD - 44
     size = _code_size(lines, inner_w - 24)
     font = _mono(size)
-    line_h = size + 8
+    line_h = size + 10
     body_h = len(lines) * line_h + 28
     h = 46 + body_h + 18
     _card(draw, (PAD, y, W - PAD, y + h))
-    draw.text((PAD + 22, y + 13), "代码", font=core_font(16), fill=INK)
+    draw.text((PAD + 22, y + 13), "代码", font=core_font(18), fill=INK)
     badge = "JavaScript" if lang == "js" else "Python"
-    bf = core_font(13)
+    bf = core_font(15)
     bw = draw.textlength(badge, font=bf)
     draw.rounded_rectangle((W - PAD - 22 - bw - 20, y + 12, W - PAD - 22, y + 38), radius=13, fill=ACCENT_BAR)
     draw.text((W - PAD - 22 - bw - 10, y + 17), badge, font=bf, fill=(255, 255, 255))
@@ -159,15 +175,15 @@ def _code_card(draw: ImageDraw.ImageDraw, y: int, code: str, lang: str) -> int:
 
 
 def _options_card(draw: ImageDraw.ImageDraw, y: int, q: Question, user_ans: str = "", correct: bool = False) -> int:
-    font = _mono(15)
-    line_h = 23
+    font = _mono(18)
+    line_h = 28
     rows: List[int] = []
     for opt in q.options:
-        n = max(1, len(opt.text.split("\n")))
-        rows.append(max(46, n * line_h + 20))
+        n = max(1, len(_wrap_mono(opt.text, font, W - 2 * PAD - 124)))
+        rows.append(max(52, n * line_h + 22))
     h = 46 + sum(rows) + 12 * (len(rows) - 1) + 18
     _card(draw, (PAD, y, W - PAD, y + h))
-    draw.text((PAD + 22, y + 13), "选项", font=core_font(16), fill=INK)
+    draw.text((PAD + 22, y + 13), "选项", font=core_font(18), fill=INK)
     oy = y + 46
     for opt, rh in zip(q.options, rows):
         fill, edge, tag_fill = CARD_BG, CARD_EDGE, ACCENT_BAR
@@ -181,11 +197,12 @@ def _options_card(draw: ImageDraw.ImageDraw, y: int, q: Question, user_ans: str 
             (PAD + 34, oy + (rh - 32) // 2, PAD + 66, oy + (rh - 32) // 2 + 32),
             radius=9, fill=tag_fill,
         )
-        tf = core_font(16)
+        tf = core_font(18)
         tw = draw.textlength(opt.tag, font=tf)
         draw.text((PAD + 50 - tw / 2, oy + (rh - 32) // 2 + 6), opt.tag, font=tf, fill=(255, 255, 255))
-        ty = oy + (rh - len(opt.text.split("\n")) * line_h) // 2
-        for ln in opt.text.split("\n"):
+        wrapped = _wrap_mono(opt.text, font, W - 2 * PAD - 124)
+        ty = oy + (rh - len(wrapped) * line_h) // 2
+        for ln in wrapped:
             draw.text((PAD + 80, ty), ln, font=font, fill=INK)
             ty += line_h
         oy += rh + 12
@@ -208,22 +225,22 @@ def _wrap(text: str, font, max_width: int) -> List[str]:
 
 
 def _explain_card(draw: ImageDraw.ImageDraw, y: int, text: str) -> int:
-    font = core_font(15)
+    font = core_font(18)
     lines = _wrap(_plain(text), font, W - 2 * PAD - 44)
-    h = 46 + len(lines) * 26 + 18
+    h = 50 + len(lines) * 30 + 18
     _card(draw, (PAD, y, W - PAD, y + h))
-    draw.text((PAD + 22, y + 13), "解析", font=core_font(16), fill=INK)
-    ty = y + 46
+    draw.text((PAD + 22, y + 14), "解析", font=core_font(18), fill=INK)
+    ty = y + 50
     for ln in lines:
         draw.text((PAD + 22, ty), ln, font=font, fill=INK)
-        ty += 26
+        ty += 30
     return y + h + GAP
 
 
 def _footer(draw: ImageDraw.ImageDraw, y: int, lang: str) -> int:
     name = "JavaScript每日一题" if lang == "js" else "Python每日一题"
     text = f"每日一题 · {name}"
-    font = core_font(13)
+    font = core_font(14)
     tw = draw.textlength(text, font=font)
     draw.text(((W - tw) / 2, y), text, font=font, fill=MUTED)
     return y + 30
@@ -237,9 +254,9 @@ def _to_bytes(canvas: Image.Image) -> bytes:
 
 def render_question(q: Question, timeout_s: int) -> bytes:
     hint = f"发 #答A / #答B / #答C / #答D 选择答案（限时 {timeout_s} 秒）"
-    hf = core_font(15)
+    hf = core_font(17)
     hint_lines = _wrap(hint, hf, W - 2 * PAD - 44)
-    hint_h = 20 + len(hint_lines) * 24 + 16
+    hint_h = 22 + len(hint_lines) * 28 + 16
     total = PAD + 74 + GAP + 400 + 400 + hint_h + GAP + 30 + PAD  # 上限画布，最后裁
     canvas = _paper_bg((W, total))
     draw = ImageDraw.Draw(canvas)
@@ -252,7 +269,7 @@ def render_question(q: Question, timeout_s: int) -> bytes:
     for ln in hint_lines:
         tw = draw.textlength(ln, font=hf)
         draw.text(((W - tw) / 2, ty), ln, font=hf, fill=HINT_INK)
-        ty += 24
+        ty += 28
     y += hint_h + GAP
     y = _footer(draw, y, q.lang)
     return _to_bytes(canvas.crop((0, 0, W, y + PAD)))
@@ -273,25 +290,25 @@ def render_result(q: Question, user_ans: str, correct: bool) -> bytes:
     else:
         draw.line([(cx - 10, cy - 10), (cx + 10, cy + 10)], fill=(255, 255, 255), width=5)
         draw.line([(cx - 10, cy + 10), (cx + 10, cy - 10)], fill=(255, 255, 255), width=5)
-    draw.text((PAD + 92, y + 20), "回答正确" if correct else "回答错误", font=core_font(24), fill=ink)
+    draw.text((PAD + 92, y + 18), "回答正确" if correct else "回答错误", font=core_font(28), fill=ink)
     name = "JavaScript每日一题" if q.lang == "js" else "Python每日一题"
-    draw.text((PAD + 92, y + 54), f"每日一题 · {name}", font=core_font(13), fill=MUTED)
+    draw.text((PAD + 92, y + 56), f"每日一题 · {name}", font=core_font(15), fill=MUTED)
     y += head_h + GAP
     y = _code_card(draw, y, q.code, q.lang)
     y = _options_card(draw, y, q, user_ans=user_ans, correct=correct)
     # 答案对比
     box_h = 108
     _card(draw, (PAD, y, W - PAD, y + box_h + 46))
-    draw.text((PAD + 22, y + 13), "答案对比", font=core_font(16), fill=INK)
+    draw.text((PAD + 22, y + 13), "答案对比", font=core_font(18), fill=INK)
     bw = (W - 2 * PAD - 44 - 16) // 2
     for i, (label, value, good) in enumerate((("你的答案", user_ans, correct), ("正确答案", q.answer, True))):
         bx = PAD + 22 + i * (bw + 16)
         f, e, ic = (OK_FILL, OK_EDGE, OK_INK) if good else (BAD_FILL, BAD_EDGE, BAD_INK)
         _card(draw, (bx, y + 46, bx + bw, y + 46 + box_h), fill=f, edge=e)
-        lf = core_font(13)
+        lf = core_font(15)
         lw = draw.textlength(label, font=lf)
         draw.text((bx + (bw - lw) / 2, y + 58), label, font=lf, fill=MUTED)
-        vf = core_font(34)
+        vf = core_font(40)
         vw = draw.textlength(value, font=vf)
         draw.text((bx + (bw - vw) / 2, y + 82), value, font=vf, fill=ic)
     y += box_h + 46 + GAP
