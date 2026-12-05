@@ -438,6 +438,18 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         data=50,
         max_value=1000,
     ),
+    "chiral_divider": GsDivider(
+        title="手性碳猜谜", desc="玩法移植自 koishi-plugin-chiral-carbon-verifier（MIT），只抄答题"
+    ),
+    "chiral_enable": GsBoolConfig(title="启用手性碳", desc="关闭后手性碳命令不响应", data=True),
+    "chiral_api_url": GsStrConfig(
+        title="手性碳题库 API", desc="留空用默认 https://carbon.crystelf.top；第三方接口，挂了会提示稍后再试", data="",
+    ),
+    "chiral_timeout": GsIntConfig(title="作答限时（秒）", desc="超时本局作废并公布答案", data=120, max_value=600),
+    "chiral_attempts": GsIntConfig(title="最大作答次数", desc="次数用完公布答案结算失败", data=3, max_value=10),
+    "chiral_hard": GsBoolConfig(title="困难模式", desc="开启后需答出全部手性碳区域（默认答对任一即过）", data=False),
+    "chiral_hint": GsBoolConfig(title="显示提示", desc="提示区域数量并在图上标 * 辅助识别", data=True),
+    "chiral_reward": GsIntConfig(title="答对积分", desc="答对一局给的积分", data=5, max_value=100),
     "misc_divider": GsDivider(title="其它", desc=""),
     "feature_scope": GsStrConfig(
         title="功能会话范围",

@@ -290,6 +290,21 @@ boost = 世界事件 × 鱼竿 × 鱼饵 × 抛竿券 × 渔汛符     # 全乘�
 `今日超能力` 的题库已并入 [special-ability](https://github.com/xiaotian2333/special-ability)
 的 71 条超能力（与随机副作用配对），题库总量 998 条。
 
+### 🧪 手性碳猜谜
+
+玩法移植自 [koishi-plugin-chiral-carbon-verifier](https://gitee.com/vincent-zyu/koishi-plugin-chiral-carbon-verifier)（MIT），
+**只抄答题玩法**，不做入群验证 / 踢人 / 绕过 / 群管理。
+
+| 命令 | 说明 |
+| --- | --- |
+| `手性碳` | 出一题：铺在 A1–E3 网格上的分子结构图，找含手性碳的格子 |
+| `手性碳答 <代号>` | 作答（`#手性碳答 B3,D3`）；简单模式答对任一即过，困难模式需答全 |
+
+- 手性碳 = 连四个不同基团的碳；`chiral_hint` 开启时提示区域数量并在图上标 `*`
+- 限次（`chiral_attempts` 默认 3）+ 限时（`chiral_timeout` 默认 120s），用完/超时公布答案
+- 答对给积分（`chiral_reward` 默认 5）；题库走第三方 API（`chiral_api_url` 可换），挂了友好提示不崩
+- OneBot 天然可玩：图 + 文字题面 + 文字作答，不依赖按钮
+
 ### 📅 每日签到
 
 | 命令 | 说明 |
