@@ -136,12 +136,11 @@ def _prompt(region_count: int) -> str:
     ]
     if cfg_bool("chiral_hint"):
         lines.append(f"提示：本图共有 **{region_count}** 块手性碳区域。")
-    return "
-".join(lines)
+    return "\n".join(lines)
 
 
 async def start(bot: Bot, bot_id: str, group_id: str, user_id: str) -> List[Message]:
-    """出一题；已有对局直接覆盖（与原作一致）。"""
+    """出一题；群聊同群一局、私聊按人一局，进行中拒新开局。"""
     if not cfg_bool("chiral_enable"):
         return tip("手性碳猜谜未开启。", [[btn("娱乐菜单", "娱乐菜单")]])
     question = await fetch_question()
