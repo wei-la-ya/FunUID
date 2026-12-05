@@ -303,9 +303,7 @@ boost = 世界事件 × 鱼竿 × 鱼饵 × 抛竿券 × 渔汛符     # 全乘�
 - 手性碳 = 连四个不同基团的碳；`chiral_hint` 开启时提示区域数量并在图上标 `*`
 - 限次（`chiral_attempts` 默认 3）+ 限时（`chiral_timeout` 默认 120s），用完/超时公布答案
 - 答对给积分（`chiral_reward` 默认 5）；题库走第三方 API（`chiral_api_url` 可换），挂了友好提示不崩
-- **本地题库**：拉到的题按图哈希去重落 `data/FunUID/chiral_bank/`，出题本地优先（离线可玩）；
-  主人 `#同步手性碳题 [数量]` 直连 API 补库（默认 100，上限 2000）。
-  上游 API 为单随机端点（开源实现从 24058 个 PubChem 分子随机抽），无法枚举全部；
+- 上游 API 为单随机端点（开源实现从 24058 个 PubChem 分子随机抽），无法枚举全部；
   要全量自控可自托管 [leafLeaf9/chiral-carbon-captcha](https://github.com/leafLeaf9/chiral-carbon-captcha) 后把 `chiral_api_url` 指过去
 - OneBot 天然可玩：图 + 文字题面 + 文字作答，不依赖按钮
 

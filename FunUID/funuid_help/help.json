@@ -659,13 +659,6 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": true
-      },
-      {
-        "name": "同步手性碳题",
-        "eg": "#同步手性碳题 200",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": true
       }
     ]
   },
