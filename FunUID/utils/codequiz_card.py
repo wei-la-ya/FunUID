@@ -64,6 +64,83 @@ _PY_KW = (
     "list", "dict", "set", "tuple", "str", "int", "float", "bool", "map", "filter", "zip",
     "enumerate", "isinstance", "sum", "max", "min", "sorted",
 )
+_RUST_KW = (
+    "fn", "let", "mut", "const", "static", "struct", "enum", "impl", "trait", "pub", "use", "mod",
+    "match", "if", "else", "for", "while", "loop", "return", "break", "continue", "in", "as",
+    "true", "false", "self", "Self", "super", "crate", "where", "move", "ref", "dyn", "unsafe",
+    "println", "print", "vec", "Some", "None", "Ok", "Err", "String", "i32", "i64", "u32", "usize", "f64",
+    "bool", "str",
+)
+_GO_KW = (
+    "package", "import", "func", "return", "if", "else", "for", "range", "switch", "case", "default",
+    "break", "continue", "go", "defer", "chan", "select", "map", "struct", "interface", "type",
+    "var", "const", "true", "false", "nil", "make", "new", "len", "cap", "append", "fmt", "Println", "Printf",
+    "int", "int64", "float64", "string", "bool", "byte", "rune", "error",
+)
+_JAVA_KW = (
+    "public", "private", "protected", "class", "interface", "extends", "implements", "static", "final",
+    "void", "int", "long", "double", "float", "boolean", "char", "String", "new", "return", "if", "else",
+    "for", "while", "do", "switch", "case", "break", "continue", "try", "catch", "finally", "throw",
+    "throws", "import", "package", "this", "super", "null", "true", "false", "System", "out", "println",
+    "print", "printf", "List", "Map", "ArrayList", "HashMap", "Integer", "Math", "abstract", "synchronized",
+)
+_PHP_KW = (
+    "echo", "print", "function", "return", "if", "else", "elseif", "for", "foreach", "while", "do",
+    "switch", "case", "break", "continue", "class", "public", "private", "protected", "static", "new",
+    "null", "true", "false", "array", "list", "isset", "unset", "empty", "count", "strlen", "strpos",
+    "substr", "implode", "explode", "in_array", "array_map", "array_filter", "usort", "sort", "define",
+    "const", "use", "namespace", "require", "include", "try", "catch", "throw", "fn", "match",
+)
+_C_KW = (
+    "int", "long", "short", "char", "float", "double", "void", "unsigned", "signed", "const", "static",
+    "struct", "union", "enum", "typedef", "sizeof", "return", "if", "else", "for", "while", "do",
+    "switch", "case", "break", "continue", "default", "goto", "extern", "register", "volatile",
+    "printf", "scanf", "puts", "strlen", "strcpy", "malloc", "free", "NULL", "include", "define",
+)
+_CPP_KW = _C_KW + (
+    "class", "public", "private", "protected", "virtual", "override", "final", "new", "delete",
+    "template", "typename", "namespace", "using", "std", "cout", "cin", "endl", "vector", "string",
+    "map", "set", "auto", "nullptr", "true", "false", "try", "catch", "throw", "constexpr", "inline",
+    "push_back", "size", "begin", "end", "sort", "move", "forward",
+)
+_CSHARP_KW = (
+    "using", "namespace", "class", "struct", "interface", "enum", "public", "private", "protected",
+    "internal", "static", "readonly", "const", "void", "int", "long", "double", "float", "bool",
+    "char", "string", "var", "new", "return", "if", "else", "for", "foreach", "while", "do", "switch",
+    "case", "break", "continue", "try", "catch", "finally", "throw", "null", "true", "false",
+    "Console", "WriteLine", "Write", "List", "Dictionary", "IEnumerable", "async", "await", "Task",
+    "Math", "Length", "Count", "Add", "ToArray", "ToList", "Select", "Where", "OrderBy",
+)
+_SQL_KW = (
+    "SELECT", "FROM", "WHERE", "GROUP", "BY", "ORDER", "HAVING", "LIMIT", "OFFSET", "JOIN", "LEFT",
+    "RIGHT", "INNER", "OUTER", "ON", "AS", "AND", "OR", "NOT", "NULL", "IS", "IN", "BETWEEN", "LIKE",
+    "INSERT", "INTO", "VALUES", "UPDATE", "SET", "DELETE", "CREATE", "TABLE", "DROP", "ALTER", "ADD",
+    "DISTINCT", "COUNT", "SUM", "AVG", "MIN", "MAX", "CASE", "WHEN", "THEN", "ELSE", "END", "UNION",
+    "ALL", "EXISTS", "ASC", "DESC", "PRIMARY", "KEY", "FOREIGN", "REFERENCES", "INDEX", "VIEW",
+    "select", "from", "where", "group", "by", "order", "having", "limit", "join", "on", "as", "and",
+    "or", "not", "null", "is", "in", "between", "like", "count", "sum", "avg", "min", "max", "case",
+    "when", "then", "else", "end", "union", "all", "exists", "asc", "desc", "distinct", "insert",
+    "into", "values", "update", "set", "delete", "create", "table",
+)
+_LANG_KW = {
+    "js": _JS_KW, "python": _PY_KW, "rust": _RUST_KW, "go": _GO_KW, "java": _JAVA_KW,
+    "php": _PHP_KW, "c": _C_KW, "cpp": _CPP_KW, "csharp": _CSHARP_KW, "sql": _SQL_KW,
+}
+# 卡片徽章 / 页脚显示名（语言 + 学科）
+LANG_LABEL = {
+    "js": "JavaScript", "python": "Python", "rust": "Rust", "go": "Go", "java": "Java",
+    "php": "PHP", "c": "C", "cpp": "C++", "csharp": "C#", "sql": "SQL",
+    "chinese": "语文", "math": "数学", "advmath": "高等数学", "english": "英语",
+    "history": "历史", "biology": "生物", "chemistry": "化学", "physics": "物理",
+}
+
+
+def _label(lang: str) -> str:
+    return LANG_LABEL.get(lang, lang)
+
+
+def _has_cjk(text: str) -> bool:
+    return any("一" <= ch <= "鿿" for ch in text)
 
 
 @lru_cache(maxsize=16)
@@ -74,13 +151,20 @@ def _mono(size: int):
 
 
 def _kw_pattern(lang: str) -> str:
-    kws = _JS_KW if lang == "js" else _PY_KW
+    kws = _LANG_KW.get(lang, ())
+    if not kws:
+        return "(?!)"  # 无关键字表：恒不匹配的零宽断言
     return "|".join(sorted((re.escape(k) for k in kws), key=len, reverse=True))
 
 
 def _spans(line: str, lang: str) -> List[Tuple[str, Tuple[int, int, int]]]:
     """单遍切词：注释/字符串/数字/关键字/函数名，其余默认色。不二次处理。"""
-    comment = r"//.*$" if lang == "js" else r"#.*$"
+    if lang == "python":
+        comment = r"#.*$"
+    elif lang == "sql":
+        comment = r"--.*$"
+    else:
+        comment = r"//.*$"
     pattern = re.compile(
         rf"(?P<cm>{comment})"
         r"|(?P<str>\"\"\"[\s\S]*?\"\"\"|'''[\s\S]*?'''|\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)"
@@ -155,7 +239,7 @@ def _code_card(draw: ImageDraw.ImageDraw, y: int, code: str, lang: str) -> int:
     h = 46 + body_h + 18
     _card(draw, (PAD, y, W - PAD, y + h))
     draw.text((PAD + 22, y + 13), "代码", font=core_font(18), fill=INK)
-    badge = "JavaScript" if lang == "js" else "Python"
+    badge = _label(lang)
     bf = core_font(15)
     bw = draw.textlength(badge, font=bf)
     draw.rounded_rectangle((W - PAD - 22 - bw - 20, y + 12, W - PAD - 22, y + 38), radius=13, fill=ACCENT_BAR)
@@ -174,18 +258,43 @@ def _code_card(draw: ImageDraw.ImageDraw, y: int, code: str, lang: str) -> int:
     return y + h + GAP
 
 
+def _stem_card(draw: ImageDraw.ImageDraw, y: int, stem: str, lang: str) -> int:
+    """学科题题干： prose 卡片（CJK 用 core_font），不画代码区。"""
+    font = core_font(19)
+    lines = _wrap(_plain(stem), font, W - 2 * PAD - 44)
+    body_h = len(lines) * 30 + 24
+    h = 46 + body_h + 18
+    _card(draw, (PAD, y, W - PAD, y + h))
+    draw.text((PAD + 22, y + 13), "题目", font=core_font(18), fill=INK)
+    badge = _label(lang)
+    bf = core_font(15)
+    bw = draw.textlength(badge, font=bf)
+    draw.rounded_rectangle((W - PAD - 22 - bw - 20, y + 12, W - PAD - 22, y + 38), radius=13, fill=ACCENT_BAR)
+    draw.text((W - PAD - 22 - bw - 10, y + 17), badge, font=bf, fill=(255, 255, 255))
+    ty = y + 46 + 12
+    for ln in lines:
+        draw.text((PAD + 22, ty), ln, font=font, fill=INK)
+        ty += 30
+    return y + h + GAP
+
+
 def _options_card(draw: ImageDraw.ImageDraw, y: int, q: Question, user_ans: str = "", correct: bool = False) -> int:
-    font = _mono(18)
-    line_h = 28
-    rows: List[int] = []
+    # 选项含中文时用 core_font（等宽字体无 CJK 字形会画方格），纯代码用等宽
+    specs = []
     for opt in q.options:
-        n = max(1, len(_wrap_mono(opt.text, font, W - 2 * PAD - 124)))
-        rows.append(max(52, n * line_h + 22))
+        if _has_cjk(opt.text):
+            f, lh = core_font(18), 30
+            wrapped = _wrap(opt.text, f, W - 2 * PAD - 124)
+        else:
+            f, lh = _mono(18), 28
+            wrapped = _wrap_mono(opt.text, f, W - 2 * PAD - 124)
+        specs.append((f, lh, wrapped))
+    rows: List[int] = [max(52, len(w) * lh + 22) for (_f, lh, w) in specs]
     h = 46 + sum(rows) + 12 * (len(rows) - 1) + 18
     _card(draw, (PAD, y, W - PAD, y + h))
     draw.text((PAD + 22, y + 13), "选项", font=core_font(18), fill=INK)
     oy = y + 46
-    for opt, rh in zip(q.options, rows):
+    for opt, rh, (font, line_h, wrapped) in zip(q.options, rows, specs):
         fill, edge, tag_fill = CARD_BG, CARD_EDGE, ACCENT_BAR
         if user_ans:
             if opt.tag == q.answer:
@@ -200,7 +309,6 @@ def _options_card(draw: ImageDraw.ImageDraw, y: int, q: Question, user_ans: str 
         tf = core_font(18)
         tw = draw.textlength(opt.tag, font=tf)
         draw.text((PAD + 50 - tw / 2, oy + (rh - 32) // 2 + 6), opt.tag, font=tf, fill=(255, 255, 255))
-        wrapped = _wrap_mono(opt.text, font, W - 2 * PAD - 124)
         ty = oy + (rh - len(wrapped) * line_h) // 2
         for ln in wrapped:
             draw.text((PAD + 80, ty), ln, font=font, fill=INK)
@@ -238,8 +346,7 @@ def _explain_card(draw: ImageDraw.ImageDraw, y: int, text: str) -> int:
 
 
 def _footer(draw: ImageDraw.ImageDraw, y: int, lang: str) -> int:
-    name = "JavaScript每日一题" if lang == "js" else "Python每日一题"
-    text = f"每日一题 · {name}"
+    text = f"每日一题 · {_label(lang)}每日一题"
     font = core_font(14)
     tw = draw.textlength(text, font=font)
     draw.text(((W - tw) / 2, y), text, font=font, fill=MUTED)
@@ -257,12 +364,12 @@ def render_question(q: Question, timeout_s: int) -> bytes:
     hf = core_font(17)
     hint_lines = _wrap(hint, hf, W - 2 * PAD - 44)
     hint_h = 22 + len(hint_lines) * 28 + 16
-    total = PAD + 74 + GAP + 400 + 400 + hint_h + GAP + 30 + PAD  # 上限画布，最后裁
+    total = PAD + 74 + GAP + 520 + 520 + hint_h + GAP + 30 + PAD  # 上限画布，最后裁
     canvas = _paper_bg((W, total))
     draw = ImageDraw.Draw(canvas)
     y = PAD
-    y = _header(canvas, draw, y, q.title, "JavaScript" if q.lang == "js" else "Python")
-    y = _code_card(draw, y, q.code, q.lang)
+    y = _header(canvas, draw, y, q.title, _label(q.lang))
+    y = _code_card(draw, y, q.code, q.lang) if q.code.strip() else _stem_card(draw, y, q.stem, q.lang)
     y = _options_card(draw, y, q)
     _card(draw, (PAD, y, W - PAD, y + hint_h), fill=HINT_FILL, edge=HINT_EDGE)
     ty = y + 16
@@ -291,10 +398,9 @@ def render_result(q: Question, user_ans: str, correct: bool) -> bytes:
         draw.line([(cx - 10, cy - 10), (cx + 10, cy + 10)], fill=(255, 255, 255), width=5)
         draw.line([(cx - 10, cy + 10), (cx + 10, cy - 10)], fill=(255, 255, 255), width=5)
     draw.text((PAD + 92, y + 18), "回答正确" if correct else "回答错误", font=core_font(28), fill=ink)
-    name = "JavaScript每日一题" if q.lang == "js" else "Python每日一题"
-    draw.text((PAD + 92, y + 56), f"每日一题 · {name}", font=core_font(15), fill=MUTED)
+    draw.text((PAD + 92, y + 56), f"每日一题 · {_label(q.lang)}每日一题", font=core_font(15), fill=MUTED)
     y += head_h + GAP
-    y = _code_card(draw, y, q.code, q.lang)
+    y = _code_card(draw, y, q.code, q.lang) if q.code.strip() else _stem_card(draw, y, q.stem, q.lang)
     y = _options_card(draw, y, q, user_ans=user_ans, correct=correct)
     # 答案对比
     box_h = 108
