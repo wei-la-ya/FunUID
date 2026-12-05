@@ -285,6 +285,64 @@ def _stem_card(draw: ImageDraw.ImageDraw, y: int, stem: str, lang: str) -> int:
     return y + h + GAP
 
 
+def _fit_image(png: bytes, max_w: int) -> Image.Image:
+    im = Image.open(BytesIO(png)).convert("RGBA")
+    if im.width > max_w:
+        ratio = max_w / im.width
+        im = im.resize((max_w, max(1, int(im.height * ratio))), Image.LANCZOS)
+    return im
+
+
+def _image_card(draw: ImageDraw.ImageDraw, canvas: Image.Image, y: int, png: bytes, lang: str) -> int:
+    """题面公式图卡片（LaTeX 看图选源码）。"""
+    inner_w = W - 2 * PAD - 44
+    im = _fit_image(png, inner_w - 24)
+    body_h = im.height + 24
+    h = 46 + body_h + 18
+    _card(draw, (PAD, y, W - PAD, y + h))
+    draw.text((PAD + 22, y + 13), "公式", font=core_font(18), fill=INK)
+    badge = _label(lang)
+    bf = core_font(15)
+    bw = draw.textlength(badge, font=bf)
+    draw.rounded_rectangle((W - PAD - 22 - bw - 20, y + 12, W - PAD - 22, y + 38), radius=13, fill=ACCENT_BAR)
+    draw.text((W - PAD - 22 - bw - 10, y + 17), badge, font=bf, fill=(255, 255, 255))
+    cx = PAD + 22 + (inner_w - im.width) // 2
+    canvas.paste(im, (cx, y + 46 + 12), im)
+    return y + h + GAP
+
+
+def _options_image_card(
+    draw: ImageDraw.ImageDraw, canvas: Image.Image, y: int, q: Question,
+    user_ans: str = "", correct: bool = False,
+) -> int:
+    """选项为渲染图：2×2 网格（LaTeX 看源码选图）。"""
+    inner_w = W - 2 * PAD - 44
+    cell_w = (inner_w - 16) // 2
+    imgs = [_fit_image(o.image, cell_w - 28) if o.image else None for o in q.options]
+    cell_h = max((im.height for im in imgs if im), default=40) + 46
+    h = 46 + 2 * cell_h + 12 + 18
+    _card(draw, (PAD, y, W - PAD, y + h))
+    draw.text((PAD + 22, y + 13), "选项", font=core_font(18), fill=INK)
+    for idx, (opt, im) in enumerate(zip(q.options, imgs)):
+        row, col = divmod(idx, 2)
+        bx = PAD + 22 + col * (cell_w + 16)
+        by = y + 46 + row * (cell_h + 12)
+        fill, edge, tag_fill = CARD_BG, CARD_EDGE, ACCENT_BAR
+        if user_ans:
+            if opt.tag == q.answer:
+                fill, edge, tag_fill = OK_FILL, OK_EDGE, OK_INK
+            elif opt.tag == user_ans and not correct:
+                fill, edge, tag_fill = BAD_FILL, BAD_EDGE, BAD_INK
+        _card(draw, (bx, by, bx + cell_w, by + cell_h), fill=fill, edge=edge)
+        draw.rounded_rectangle((bx + 10, by + 8, bx + 42, by + 40), radius=9, fill=tag_fill)
+        tf = core_font(18)
+        tw = draw.textlength(opt.tag, font=tf)
+        draw.text((bx + 26 - tw / 2, by + 14), opt.tag, font=tf, fill=(255, 255, 255))
+        if im:
+            canvas.paste(im, (bx + (cell_w - im.width) // 2, by + 40 + (cell_h - 46 - im.height) // 2), im)
+    return y + h + GAP
+
+
 def _options_card(draw: ImageDraw.ImageDraw, y: int, q: Question, user_ans: str = "", correct: bool = False) -> int:
     # 选项含中文时用 core_font（等宽字体无 CJK 字形会画方格），纯代码用等宽
     specs = []
@@ -371,13 +429,18 @@ def render_question(q: Question, timeout_s: int) -> bytes:
     hf = core_font(17)
     hint_lines = _wrap(hint, hf, W - 2 * PAD - 44)
     hint_h = 22 + len(hint_lines) * 28 + 16
-    total = PAD + 74 + GAP + 520 + 520 + hint_h + GAP + 30 + PAD  # 上限画布，最后裁
+    total = PAD + 74 + GAP + 700 + 700 + hint_h + GAP + 30 + PAD  # 上限画布，最后裁
     canvas = _paper_bg((W, total))
     draw = ImageDraw.Draw(canvas)
     y = PAD
     y = _header(canvas, draw, y, q.title, _label(q.lang))
-    y = _code_card(draw, y, q.code, q.lang) if q.code.strip() else _stem_card(draw, y, q.stem, q.lang)
-    y = _options_card(draw, y, q)
+    if q.stem_image:
+        y = _image_card(draw, canvas, y, q.stem_image, q.lang)
+    elif q.code.strip():
+        y = _code_card(draw, y, q.code, q.lang)
+    else:
+        y = _stem_card(draw, y, q.stem, q.lang)
+    y = _options_image_card(draw, canvas, y, q) if any(o.image for o in q.options) else _options_card(draw, y, q)
     _card(draw, (PAD, y, W - PAD, y + hint_h), fill=HINT_FILL, edge=HINT_EDGE)
     ty = y + 16
     for ln in hint_lines:
@@ -407,8 +470,16 @@ def render_result(q: Question, user_ans: str, correct: bool) -> bytes:
     draw.text((PAD + 92, y + 18), "回答正确" if correct else "回答错误", font=core_font(28), fill=ink)
     draw.text((PAD + 92, y + 56), f"每日一题 · {_label(q.lang)}每日一题", font=core_font(15), fill=MUTED)
     y += head_h + GAP
-    y = _code_card(draw, y, q.code, q.lang) if q.code.strip() else _stem_card(draw, y, q.stem, q.lang)
-    y = _options_card(draw, y, q, user_ans=user_ans, correct=correct)
+    if q.stem_image:
+        y = _image_card(draw, canvas, y, q.stem_image, q.lang)
+    elif q.code.strip():
+        y = _code_card(draw, y, q.code, q.lang)
+    else:
+        y = _stem_card(draw, y, q.stem, q.lang)
+    if any(o.image for o in q.options):
+        y = _options_image_card(draw, canvas, y, q, user_ans=user_ans, correct=correct)
+    else:
+        y = _options_card(draw, y, q, user_ans=user_ans, correct=correct)
     # 答案对比
     box_h = 108
     _card(draw, (PAD, y, W - PAD, y + box_h + 46))

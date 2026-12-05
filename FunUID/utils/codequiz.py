@@ -72,6 +72,7 @@ process.stdin.on('end', () => {
 class Option:
     tag: str
     text: str
+    image: Optional[bytes] = None
 
 
 @dataclass
@@ -85,6 +86,7 @@ class Question:
     mode: str = "exec"
     started_at: float = 0.0
     stem: str = ""
+    stem_image: Optional[bytes] = None
 
 
 # 运行时**零执行**：所有语言/学科均为预置答案（离线烘焙核对）。
@@ -226,6 +228,83 @@ def _shuffle(correct: str, wrongs: List[str]) -> Tuple[List[Option], str]:
     return options, answer
 
 
+_LATEX_MANIFEST: Optional[Dict[str, str]] = None
+_LATEX_IMG_CACHE: Dict[str, bytes] = {}
+
+
+def latex_manifest() -> Dict[str, str]:
+    """id → LaTeX 源码（离线渲染时写入的清单）。"""
+    global _LATEX_MANIFEST
+    if _LATEX_MANIFEST is None:
+        path = TPL_DIR / "latex_img" / "manifest.json"
+        try:
+            _LATEX_MANIFEST = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            _LATEX_MANIFEST = {}
+    return _LATEX_MANIFEST
+
+
+def latex_image(img_id: str) -> Optional[bytes]:
+    """读离线渲染好的公式 PNG（bundling，运行时不渲染）。"""
+    if img_id in _LATEX_IMG_CACHE:
+        return _LATEX_IMG_CACHE[img_id]
+    path = TPL_DIR / "latex_img" / f"{img_id}.png"
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    _LATEX_IMG_CACHE[img_id] = data
+    return data
+
+
+def _generate_latex(tpl: Dict) -> Optional[Question]:
+    """LaTeX 三种考法：看图选源码 / 看源码选图 / 命令知识。"""
+    kind = tpl.get("kind", "know")
+    man = latex_manifest()
+    if kind in ("r2s", "s2r"):
+        img_id = tpl.get("img", "")
+        tex = man.get(img_id)
+        png = latex_image(img_id)
+        wrong_ids = [w for w in (tpl.get("wrong_imgs") or []) if w in man and w != img_id]
+        if tex is None or png is None or len(wrong_ids) < 3:
+            return None
+        if kind == "r2s":
+            # 题面=渲染图，选项=源码文本
+            pairs = [(tex, None, True)] + [(man[w], None, False) for w in wrong_ids[:3]]
+            random.shuffle(pairs)
+            options = [Option(t, txt, im) for t, (txt, im, _ok) in zip("ABCD", pairs)]
+            answer = next(t for t, (_txt, _im, ok) in zip("ABCD", pairs) if ok)
+            return Question(
+                lang="latex", title="哪段源码排出这张图？", code="", options=options,
+                answer=answer, explanation=tpl.get("explanation", ""), mode="preset",
+                started_at=time.monotonic(), stem_image=png,
+            )
+        # s2r：题面=源码，选项=渲染图
+        pairs = [(img_id, True)] + [(w, False) for w in wrong_ids[:3]]
+        random.shuffle(pairs)
+        options = []
+        for tag, (wid, _ok) in zip("ABCD", pairs):
+            im = latex_image(wid)
+            if im is None:
+                return None
+            options.append(Option(tag, man[wid], im))
+        answer = next(t for t, (_w, ok) in zip("ABCD", pairs) if ok)
+        return Question(
+            lang="latex", title="这段源码渲染成？", code=tex, options=options,
+            answer=answer, explanation=tpl.get("explanation", ""), mode="preset",
+            started_at=time.monotonic(),
+        )
+    # know：文字题干 + 命令选项
+    if tpl.get("answer") is None:
+        return None
+    options, answer = _shuffle(str(tpl["answer"]), [str(w) for w in (tpl.get("wrongs") or [])])
+    return Question(
+        lang="latex", title=tpl.get("title") or "选什么？", code="", options=options,
+        answer=answer, explanation=tpl.get("explanation", ""), mode="preset",
+        started_at=time.monotonic(), stem=tpl.get("stem", ""),
+    )
+
+
 async def generate(lang: str) -> Optional[Question]:
     """出一题。**全部预置答案**：运行时不执行/编译任何代码（含 js/python）。
 
@@ -236,6 +315,8 @@ async def generate(lang: str) -> Optional[Question]:
     if not tpls:
         return None
     tpl = random.choice(tpls)
+    if lang == "latex":
+        return _generate_latex(tpl)
     if tpl.get("answer") is None:
         return None
     vars_ = _gen_vars(tpl.get("vars") or {})

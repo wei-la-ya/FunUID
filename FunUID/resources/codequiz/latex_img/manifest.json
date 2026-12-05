@@ -1,0 +1,18 @@
+{
+ "l0": "\\textbf{bold}",
+ "l1": "\\frac{1}{2}",
+ "l2": "x^2",
+ "l3": "\\alpha",
+ "l4": "E=mc^2",
+ "l5": "\\sum_{i=1}^{n} i",
+ "l6": "\\sqrt[3]{8}",
+ "l7": "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}",
+ "l8": "\\left( \\frac{a}{b} \\right)",
+ "l9": "\\mathbb{R}",
+ "l10": "\\binom{n}{k}",
+ "l11": "\\dfrac{1}{2}",
+ "l12": "\\begin{cases} x & x>0 \\\\ -x & x<0 \\end{cases}",
+ "l13": "\\underbrace{a+b}_{S}",
+ "l14": "\\operatorname{sgn}(x)",
+ "l15": "\\begin{aligned} x &= 1 \\\\ y &= 2 \\end{aligned}"
+}
