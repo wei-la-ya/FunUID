@@ -318,10 +318,17 @@ def hr() -> str:
 def inline(label: str, command: str) -> str:
     """QQ 官方 bot 可交互文本：点了等于发送 command。
 
-    官方 API markdown 只认 ``<qqbot-cmd-input>`` 标签（text/show 需 URL 编码）；
-    mqqapi://aio/inlinecmd 是客户端/fork 语法，放进官方 markdown 会被
-    40011021 拒收整条消息。
+    官方文本交互语法 ``<qqbot-cmd-input text show reference>``（text/show 需 urlencode）。
+    mqqapi://aio/inlinecmd 是客户端/fork 语法，官方 API 会 40011021 拒收整条。
     """
     from urllib.parse import quote
 
     return f'<qqbot-cmd-input text="{quote(command)}" show="{quote(label)}" reference="false" />'
+
+
+def at_tag(user_id: str) -> str:
+    """QQ 官方 bot 艾特标签：``<qqbot-at-user id=openid />``。
+
+    旧 ``<@openid>`` / ``<@!openid>`` 已弃用（会被客户端吞掉），见官方文本交互文档。
+    """
+    return f'<qqbot-at-user id="{user_id}" />'

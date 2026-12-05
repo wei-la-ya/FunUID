@@ -13,10 +13,11 @@ from typing import List, Tuple
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, nav, panel, inline
+from ..utils.msg import btn, nav, panel, at_tag, inline
 from ..utils.logic import today_key
 from ..utils.points import award_points
 from ..funuid_config import cfg_int
+from ..utils.adapter import is_rich
 from ..utils.profiles import profile_map
 from ..utils.rank_card import (
     RANK_LIMIT,
@@ -75,10 +76,12 @@ async def sign_in(
         user_id, bot_id, today, yesterday
     )
 
+    rich = is_rich(bot_id)
+    at = at_tag(user_id) + " " if rich else ""
     if not fresh:
         content = "\n".join(
             [
-                f"## 📅 {name} 今天已经签过了",
+                f"{at}## 📅 {name} 今天已经签过了",
                 "",
                 f"> 连续签到：**{streak}** 天",
                 f"> 最长连续：**{row.best_streak}** 天　累计：**{row.total_days}** 天",
@@ -86,9 +89,10 @@ async def sign_in(
                 f"> 距下一个连签奖励还差 **{next_milestone(streak)}** 天。",
             ]
         )
-        return panel(content, [
+        msgs = panel(content, [
             [btn("我的积分", "我的积分"), btn("娱乐菜单", "娱乐菜单")],
         ])
+        return msgs if rich else [Message(type="at", data=user_id)] + msgs
 
     base = _base_points()
     bonus = bonus_of(streak)
@@ -104,7 +108,7 @@ async def sign_in(
     # 开头 at 用户 + 「成功签到！」（签到是可交互文本）；
     # 下面整块是一个引用消息（连续 > 行，中间不空行），不带群名行。
     lines = [
-        f"成功{inline('签到', '#签到')}！",
+        f"{at}成功{inline('签到', '#签到')}！",
         f"> 获得{gain}积分 目前{current}分",
         f"> 今日第 {seq} 个签到",
         f"> {inline('累计', '#签到排行')}：{row.total_days}天 | {inline('连续', '#连续签到排行')}：{streak}天",
@@ -116,7 +120,7 @@ async def sign_in(
         [btn("我的积分", "我的积分"), btn("积分榜", "积分榜")],
         [btn("敲木鱼", "木鱼"), btn("娱乐菜单", "娱乐菜单")],
     ])
-    return [Message(type="at", data=user_id)] + messages
+    return messages if rich else [Message(type="at", data=user_id)] + messages
 
 
 async def rank_total_view(bot_id: str, user_id: str = "") -> RankDelivery:
