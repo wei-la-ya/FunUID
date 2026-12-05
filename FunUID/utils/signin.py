@@ -13,7 +13,7 @@ from typing import List, Tuple
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, nav, panel
+from ..utils.msg import btn, nav, panel, inline
 from ..utils.logic import today_key
 from ..utils.points import award_points
 from ..funuid_config import cfg_int
@@ -30,14 +30,6 @@ from ..utils.database.models import FunPoint, FunSignIn
 
 # 里程碑：(天数, 额外积分)
 MILESTONES: Tuple[int, ...] = (10, 20, 30)
-
-# QQ 可交互文本：点了等于发送 command（%69 是 i 的转义，inlinecmd）。
-INLINE_CMD = "mqqapi://aio/%69nlinecmd?reply=true&command={cmd}"
-
-
-def _inline(label: str, command: str) -> str:
-    """markdown 可交互文本：[展示文本](mqqapi://aio/inlinecmd?...)。"""
-    return f"[{label}]({INLINE_CMD.format(cmd=command)})"
 
 
 def _base_points() -> int:
@@ -112,10 +104,10 @@ async def sign_in(
     # 开头 at 用户 + 「成功签到！」（签到是可交互文本）；
     # 下面整块是一个引用消息（连续 > 行，中间不空行），不带群名行。
     lines = [
-        f"成功{_inline('签到', '#签到')}！",
+        f"成功{inline('签到', '#签到')}！",
         f"> 获得{gain}积分 目前{current}分",
         f"> 今日第 {seq} 个签到",
-        f"> {_inline('累计', '#签到排行')}：{row.total_days}天 | {_inline('连续', '#连续签到排行')}：{streak}天",
+        f"> {inline('累计', '#签到排行')}：{row.total_days}天 | {inline('连续', '#连续签到排行')}：{streak}天",
     ]
     if bonus:
         lines.append(f"> 🎁 连签 **{streak}** 天奖励：额外 **+{bonus}** 积分")

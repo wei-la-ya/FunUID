@@ -150,8 +150,14 @@ def md_to_plain(text: str) -> str:
         index += 1
 
     joined = "\n".join(out)
-    # QQ 可交互文本（mqqapi inlinecmd）在 OneBot 上只留展示文本，
-    # 别把 mqqapi:// 长链接露给用户；命令入口由帮助图承担。
+    # QQ 官方可交互文本标签 / 客户端 mqqapi 链接：降级只留展示文本
+    from urllib.parse import unquote
+
+    joined = re.sub(
+        r'<qqbot-cmd-input[^>]*?show="([^"]*)"[^>]*?/>',
+        lambda m: unquote(m.group(1)),
+        joined,
+    )
     joined = re.sub(r"\[([^\]]*)\]\(mqqapi://[^)]*\)", r"\1", joined)
     joined = re.sub(r"!\[(.*?)\]\((.*?)\)", r"\1 \2", joined)
     joined = re.sub(r"\[(.*?)\]\((.*?)\)", r"\1（\2）", joined)
