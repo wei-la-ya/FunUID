@@ -21,7 +21,9 @@ from ..funuid_config import cfg_int, cfg_bool
 
 TPL_DIR = Path(__file__).resolve().parents[1] / "resources" / "codequiz"
 
-EMOJIS = ["👻", "🎃", "🕸", "💀", "👽", "🤖", "👾", "🦄", "🐉", "🦕", "🐙", "🦑", "🔥", "⚡", "💎", "🌟", "🍎", "🍌"]
+# 符号池（模板 vars type="emoji"）：必须同时落在代码等宽字体与正文 MiSans 的
+# 字形覆盖内——真 emoji 两套字体都没有，会渲染成一堆方格（.notdef）
+EMOJIS = ["★", "☆", "◆", "◇", "○", "●", "△", "▲", "▽", "▼", "←", "→", "↑", "↓", "∞", "≈", "±", "Ω"]
 NAMES = ["Lydia", "Alice", "Bob", "Charlie", "Diana", "Eve", "Frank", "Grace", "Henry", "Ivy", "Jack", "Kate", "Leo"]
 ANIMALS = ["cat", "dog", "bird", "fish", "fox", "wolf", "bear", "lion", "duck", "frog", "ant", "bee"]
 VAR_CHARS = "abcdefghjkmnpqrstuvwxyz"
