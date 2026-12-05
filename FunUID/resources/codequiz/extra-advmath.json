@@ -1,0 +1,18 @@
+[
+  {"title": "选什么？", "mode": "preset", "stem": "极限 lim(x→0) sin x / x 等于？", "answer": "1", "wrongs": ["0", "∞", "不存在"], "explanation": "重要极限，值为 1。"},
+  {"title": "选什么？", "mode": "preset", "stem": "d/dx (x³) 等于？", "answer": "3x²", "wrongs": ["x²", "3x", "x³/3"], "explanation": "幂函数求导 nx^(n-1)。"},
+  {"title": "选什么？", "mode": "preset", "stem": "∫0→1 x dx 等于？", "answer": "1/2", "wrongs": ["1", "0", "2"], "explanation": "原函数 x²/2，代入得 1/2。"},
+  {"title": "选什么？", "mode": "preset", "stem": "d/dx (e^x) 等于？", "answer": "e^x", "wrongs": ["x e^(x-1)", "e", "ln x"], "explanation": "指数函数导数为自身。"},
+  {"title": "选什么？", "mode": "preset", "stem": "d/dx (ln x) 等于？", "answer": "1/x", "wrongs": ["ln x", "x", "e^x"], "explanation": "对数导数 1/x。"},
+  {"title": "选什么？", "mode": "preset", "stem": "极限 lim(x→∞) (1+1/x)^x 等于？", "answer": "e", "wrongs": ["1", "∞", "0"], "explanation": "自然常数 e 的定义极限。"},
+  {"title": "选什么？", "mode": "preset", "stem": "∫ cos x dx 等于？", "answer": "sin x + C", "wrongs": ["-sin x + C", "cos x + C", "-cos x + C"], "explanation": "cos 的原函数为 sin。"},
+  {"title": "选什么？", "mode": "preset", "stem": "级数 Σ(n=1→∞) 1/2^n 的和为？", "answer": "1", "wrongs": ["2", "∞", "1/2"], "explanation": "等比级数首项 1/2 公比 1/2，和=1。"},
+  {"title": "选什么？", "mode": "preset", "stem": "函数 f(x)=x² 在 x=0 处是？", "answer": "极小值点", "wrongs": ["极大值点", "拐点", "间断点"], "explanation": "f'=2x 由负变正，极小。"},
+  {"title": "选什么？", "mode": "preset", "stem": "d/dx (sin x) 等于？", "answer": "cos x", "wrongs": ["-cos x", "-sin x", "tan x"], "explanation": "sin 导数为 cos。"},
+  {"title": "选什么？", "mode": "preset", "stem": "极限 lim(x→0) (e^x - 1)/x 等于？", "answer": "1", "wrongs": ["0", "e", "∞"], "explanation": "等价无穷小 e^x-1 ~ x。"},
+  {"title": "选什么？", "mode": "preset", "stem": "∫0→π sin x dx 等于？", "answer": "2", "wrongs": ["0", "1", "π"], "explanation": "[-cos x]0→π = 1-(-1)=2。"},
+  {"title": "选什么？", "mode": "preset", "stem": "泰勒展开 e^x 在 x=0 的二次项系数为？", "answer": "1/2", "wrongs": ["1", "2", "1/6"], "explanation": "e^x=1+x+x²/2+…，二次项系数 1/2。"},
+  {"title": "选什么？", "mode": "preset", "stem": "调和级数 Σ 1/n 是？", "answer": "发散", "wrongs": ["收敛于 1", "收敛于 e", "收敛于 ln2"], "explanation": "调和级数发散。"},
+  {"title": "选什么？", "mode": "preset", "stem": "二阶导数 f''(x)>0 说明曲线在该区间？", "answer": "凹（下凸）", "wrongs": ["凸（上凸）", "单调增", "单调减"], "explanation": "二阶导正为凹（convex/下凸）。"},
+  {"title": "选什么？", "mode": "preset", "stem": "∫ 1/x dx (x>0) 等于？", "answer": "ln x + C", "wrongs": ["1/x² + C", "-1/x² + C", "x ln x + C"], "explanation": "1/x 原函数为 ln|x|。"}
+]

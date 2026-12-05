@@ -82,6 +82,16 @@ class Question:
     explanation: str
     mode: str = "exec"
     started_at: float = 0.0
+    stem: str = ""
+
+
+# 运行时**只**沙箱执行 JS(node vm) 与 Python(-I)；其余语言与学科一律预置答案，
+# 不在 bot 进程里编译/运行任何外部代码（安全边界，见 generate）
+EXEC_LANGS = ("js", "python")
+LANGS = (
+    "js", "python", "rust", "go", "java", "php", "c", "cpp", "csharp", "sql",
+    "chinese", "math", "advmath", "english", "history", "biology", "chemistry", "physics",
+)
 
 
 # (bot_id, user_id) -> 当前题；与原作同粒度（跨群按人）
@@ -98,10 +108,12 @@ def load_templates() -> Dict[str, List[Dict]]:
     if _TPL_CACHE is not None:
         return _TPL_CACHE
     cache: Dict[str, List[Dict]] = {}
-    for lang in ("js", "python"):
+    for lang in LANGS:
         merged: List[Dict] = []
         for name in (f"{lang}-templates.json", f"extra-{lang}.json"):
             path = TPL_DIR / name
+            if not path.exists():
+                continue  # 新增语言/学科只有 extra 文件，缺主文件属正常
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, ValueError) as exc:
@@ -219,25 +231,33 @@ async def generate(lang: str) -> Optional[Question]:
     tpl = random.choice(tpls)
     vars_ = _gen_vars(tpl.get("vars") or {})
     code = render_template(tpl.get("code", ""), vars_)
-    if tpl.get("mode") == "preset":
+    stem = render_template(tpl.get("stem", ""), vars_)
+    if tpl.get("mode") == "preset" or lang not in EXEC_LANGS:
+        # 预置答案：编译型语言/数据库/学科题不在运行时执行任何代码。
+        # 非沙箱语言若模板没给预置答案，直接视为坏模板丢弃，绝不降级去执行。
+        if lang not in EXEC_LANGS and tpl.get("answer") is None:
+            return None
         result = str(tpl.get("answer", ""))
     else:
         result = await (_exec_js(code) if lang == "js" else _exec_py(code))
-        if result == "Error":
-            # 裸 "Error" 是超时/缺 node 的哨兵（不是代码真实输出）：重跑一次，
+        for _ in range(3):
+            if result != "Error":
+                break
+            # 裸 "Error" 是超时/缺 node 的哨兵（不是代码真实输出）：重跑，
             # 避免把哨兵当正确答案发出去（玩家重答时对不上）
             result = await (_exec_js(code) if lang == "js" else _exec_py(code))
     wrongs = [render_template(w, vars_) for w in (tpl.get("wrongs") or [])]
     options, answer = _shuffle(result, wrongs)
     return Question(
         lang=lang,
-        title=tpl.get("title") or "输出什么？",
+        title=tpl.get("title") or ("输出什么？" if code else "选什么？"),
         code=code,
         options=options,
         answer=answer,
         explanation=render_template(tpl.get("explanation", ""), vars_),
-        mode=str(tpl.get("mode") or "exec"),
+        mode="preset" if (tpl.get("mode") == "preset" or lang not in EXEC_LANGS) else "exec",
         started_at=time.monotonic(),
+        stem=stem,
     )
 
 
@@ -249,7 +269,12 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
 
     if not cfg_bool("dailyquiz_enable"):
         return None, tip("每日一题未开启。", [[btn("娱乐菜单", "娱乐菜单")]])
-    langs = ["js", "python"] if shutil.which("node") else ["python"]
+    bank = load_templates()
+    langs = [lg for lg in LANGS if bank.get(lg)]
+    if not shutil.which("node"):
+        langs = [lg for lg in langs if lg != "js"]
+    if not langs:
+        return None, tip("题库加载失败，稍后再试。", [[btn("娱乐菜单", "娱乐菜单")]])
     q = await generate(random.choice(langs))
     if q is None:
         return None, tip("题库加载失败，稍后再试。", [[btn("娱乐菜单", "娱乐菜单")]])

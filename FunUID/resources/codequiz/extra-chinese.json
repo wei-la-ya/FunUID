@@ -1,0 +1,18 @@
+[
+  {"title": "选什么？", "mode": "preset", "stem": "「床前明月光，疑是地上霜」的作者是谁？", "answer": "李白", "wrongs": ["杜甫", "白居易", "王维"], "explanation": "出自李白《静夜思》。"},
+  {"title": "选什么？", "mode": "preset", "stem": "成语「画蛇添足」比喻什么？", "answer": "多此一举，反而坏事", "wrongs": ["锦上添花", "事半功倍", "亡羊补牢"], "explanation": "画蛇时添上脚，比喻做多余的事反而不恰当。"},
+  {"title": "选什么？", "mode": "preset", "stem": "《红楼梦》的作者是谁？", "answer": "曹雪芹", "wrongs": ["罗贯中", "施耐庵", "吴承恩"], "explanation": "前八十回为曹雪芹所著。"},
+  {"title": "选什么？", "mode": "preset", "stem": "「唐宋八大家」中唐代两位是韩愈和谁？", "answer": "柳宗元", "wrongs": ["欧阳修", "苏轼", "王安石"], "explanation": "唐代为韩愈、柳宗元，其余六家为宋人。"},
+  {"title": "选什么？", "mode": "preset", "stem": "「先天下之忧而忧，后天下之乐而乐」出自哪篇文章？", "answer": "《岳阳楼记》", "wrongs": ["《醉翁亭记》", "《出师表》", "《桃花源记》"], "explanation": "范仲淹《岳阳楼记》名句。"},
+  {"title": "选什么？", "mode": "preset", "stem": "下列词语中没有错别字的一项是？", "answer": "再接再厉", "wrongs": ["再接再励", "迫不急待", "一如继往"], "explanation": "再接再厉正确；应为迫不及待、一如既往。"},
+  {"title": "选什么？", "mode": "preset", "stem": "「诗仙」指李白，「诗圣」指谁？", "answer": "杜甫", "wrongs": ["白居易", "李商隐", "杜牧"], "explanation": "杜甫被尊为诗圣。"},
+  {"title": "选什么？", "mode": "preset", "stem": "《西游记》中孙悟空的兵器叫什么？", "answer": "如意金箍棒", "wrongs": ["九齿钉耙", "降妖宝杖", "方天画戟"], "explanation": "金箍棒；钉耙为八戒、宝杖为沙僧。"},
+  {"title": "选什么？", "mode": "preset", "stem": "「岁寒三友」指松、竹和什么？", "answer": "梅", "wrongs": ["兰", "菊", "荷"], "explanation": "岁寒三友为松竹梅。"},
+  {"title": "选什么？", "mode": "preset", "stem": "下列句子中「之」字作代词用的是？", "answer": "学而时习之", "wrongs": ["送孟浩然之广陵", "久之", "大道之行也"], "explanation": "「习之」的之代指所学内容；其余为动词/助词。"},
+  {"title": "选什么？", "mode": "preset", "stem": "「四书」包括《大学》《中庸》《论语》和哪一部？", "answer": "《孟子》", "wrongs": ["《诗经》", "《尚书》", "《春秋》"], "explanation": "四书为大学中庸论语孟子。"},
+  {"title": "选什么？", "mode": "preset", "stem": "「桃花潭水深千尺，不及汪伦送我情」用了什么修辞？", "answer": "夸张", "wrongs": ["拟人", "对偶", "借代"], "explanation": "以千尺潭水夸张衬托情谊之深。"},
+  {"title": "选什么？", "mode": "preset", "stem": "鲁迅的第一篇白话小说是？", "answer": "《狂人日记》", "wrongs": ["《阿Q正传》", "《呐喊》", "《彷徨》"], "explanation": "1918 年《狂人日记》为首篇现代白话小说。"},
+  {"title": "选什么？", "mode": "preset", "stem": "「弱冠」指男子多少岁？", "answer": "二十岁", "wrongs": ["十五岁", "三十岁", "十六岁"], "explanation": "男子二十行冠礼称弱冠。"},
+  {"title": "选什么？", "mode": "preset", "stem": "下列属于边塞诗人的是？", "answer": "岑参", "wrongs": ["李清照", "柳永", "陶渊明"], "explanation": "岑参与高适并称高岑，为边塞诗派。"},
+  {"title": "选什么？", "mode": "preset", "stem": "「己所不欲，勿施于人」出自哪部经典？", "answer": "《论语》", "wrongs": ["《孟子》", "《道德经》", "《庄子》"], "explanation": "《论语·颜渊/卫灵公》孔子语。"}
+]
