@@ -198,15 +198,15 @@ def buttons_message(rows: Sequence[Sequence[Button]]) -> Message:
     """
     message = Message(
         type="buttons",
-        data=[[_button_payload(button) for button in row] for row in rows if row],
+        data=[[_button_payload(button) for button in row] for row in nav(rows) if row],
     )
     finished = _finish([message])
     return finished[0] if finished else Message(type="text", data="")
 
 
 def panel(content: str, rows: Sequence[Sequence[Button]]) -> List[Message]:
-    """Markdown 面板 + 按钮行。"""
-    payload_rows = [[_button_payload(button) for button in row] for row in rows if row]
+    """Markdown 面板 + 按钮行（私聊自动去掉「本群…」群-only 入口）。"""
+    payload_rows = [[_button_payload(button) for button in row] for row in nav(rows) if row]
     messages: List[Message] = [Message(type="markdown", data={"content": _with_no_btn(content)})]
     if payload_rows:
         messages.append(Message(type="buttons", data=payload_rows))

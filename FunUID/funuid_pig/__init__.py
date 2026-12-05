@@ -80,7 +80,7 @@ async def _ready(bot: Bot) -> bool:
     await bot.send(
         tip(
             SYNCING_HINT,
-            [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]],
+            [[btn("今日小猪", "今日小猪"), btn("本群小猪排行", "小猪排行")], [btn("回首页", "首页")]],
         )
     )
     return False
@@ -209,7 +209,7 @@ async def pig_lookup(bot: Bot, ev: Event) -> None:
         await bot.send(
             tip(
                 "用法：小猪图鉴详情 <名字>",
-                [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]],
+                [[btn("今日小猪", "今日小猪"), btn("本群小猪排行", "小猪排行")], [btn("回首页", "首页")]],
             )
         )
         return
@@ -248,7 +248,7 @@ async def pig_sync(bot: Bot, ev: Event) -> None:
         panel(
             content,
             [
-                [btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")],
+                [btn("今日小猪", "今日小猪"), btn("本群小猪排行", "小猪排行")],
                 [btn("回首页", "首页")],
             ],
         )
@@ -270,7 +270,7 @@ async def pig_sync_force(bot: Bot, ev: Event) -> None:
     await bot.send(
         tip(
             "开始全量重下小猪资源，请稍等……",
-            [[btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")], [btn("回首页", "首页")]],
+            [[btn("今日小猪", "今日小猪"), btn("本群小猪排行", "小猪排行")], [btn("回首页", "首页")]],
         )
     )
     result = await sync(force=True)
@@ -280,7 +280,7 @@ async def pig_sync_force(bot: Bot, ev: Event) -> None:
             f"> 下载 {result['downloaded']} / 跳过 {result['skipped']} / "
             f"失败 {result['failed']}，图鉴 {len(catalog())} 只。",
             [
-                [btn("今日小猪", "今日小猪"), btn("小猪排行", "小猪排行")],
+                [btn("今日小猪", "今日小猪"), btn("本群小猪排行", "小猪排行")],
                 [btn("回首页", "首页")],
             ],
         )
