@@ -164,7 +164,11 @@ def _remember_adapter(func: Callable) -> Callable:
                     await _warn_scope(bot, f"「{feature}」仅限私聊使用，请私聊机器人。")
                     return None
 
-            command = str(ev.command or "")
+            # 冷却键用玩家实际敲的命令词：on_regex 的 ev.command 是捕获组拼接
+            # （如「答A」得 "A"、超能力刷新得 ""），配「今日超能力=10」永远配不上
+            raw = str(ev.raw_text or ev.text or "")
+            tokens = raw.lstrip("#/").split()
+            command = tokens[0] if tokens else str(ev.command or "")
             left = 0.0 if cooldown.master_exempt() else cooldown.remaining(
                 str(ev.user_id), str(ev.bot_id), command
             )

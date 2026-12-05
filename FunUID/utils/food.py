@@ -124,7 +124,10 @@ async def _dish_detail(entry: Dict) -> Dict:
     if not path.exists():
         return {}
     raw = await asyncio.to_thread(path.read_text, encoding="utf-8")
-    return json.loads(raw)
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return {}
 
 
 def _ingredients_text(detail: Dict, limit: int = 8) -> str:

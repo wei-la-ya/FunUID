@@ -371,7 +371,7 @@ def detect_url(text: str, short_links: List[str], extra_words: List[str]) -> boo
     """
     if re.search(HTTP_PATTERN, text, re.IGNORECASE):
         return True
-    if re.search(TLD_PATTERN, text, re.IGNORECASE):
+    if re.search(TLD_PATTERN, text, re.IGNORECASE | re.ASCII):
         return True
 
     lowered = text.lower()
@@ -466,14 +466,30 @@ async def add_like(
     return ok, like_count(row) if kind == "like" else dislike_count(row)
 
 
+def safe_comment(text: str) -> str:
+    """评论原文消毒：剥官方交互/艾特标签，行首 markdown 记号加零宽空格防破排版。
+
+    评论会拼进 markdown 面板与主人**私聊**推送：带 ``<qqbot-at-user …/>`` 会让
+    C2C 发送失败、待审通知丢失；行首 ``##``/``>`` 会破坏面板结构。
+    """
+    cleaned = re.sub(r"<qqbot-[^>]*>", "", str(text or ""))
+    cleaned = re.sub(r"<@!?[0-9A-Za-z]+>", "", cleaned)
+    out = []
+    for line in cleaned.splitlines():
+        if re.match(r"^\s*(#|>|\||```)", line):
+            line = "​" + line
+        out.append(line)
+    return "\n".join(out)
+
+
 def pending_text(rows: List[FunSuperpowerComment]) -> str:
     """待审列表文案（对应 ``list.map(r => `#${r.id}  ${r.message}`).join()``）。"""
-    return "\n".join(f"#{row.seq}  {row.message}" for row in rows)
+    return "\n".join(f"#{row.seq}  {safe_comment(row.message)}" for row in rows)
 
 
 def fallback_text(rows: List[FunSuperpowerComment]) -> str:
     """出图失败时退化成文本列表（对应原版 catch 分支 ``#id: message``）。"""
-    return "\n".join(f"#{row.seq}: {row.message}" for row in rows)
+    return "\n".join(f"#{row.seq}: {safe_comment(row.message)}" for row in rows)
 
 
 # ---------------- 评论出图（对应 getReviewImg） ----------------

@@ -47,7 +47,7 @@ ANSWER_PATTERN = r"^抢答\s+(.+)$"
 
 # 「猜」别名同样要求空格分隔：on_command 是 startswith 匹配，
 # 「猜你喜欢」也会进处理函数，所以函数内再用这条正则把无空格的挡掉。
-GUESS_PATTERN = re.compile(r"^#?猜\s+(.+)$")
+GUESS_PATTERN = re.compile(r"^[#/]?猜\s+(.+)$")
 
 
 async def _send_all(bot: Bot, deliveries: list[Delivery]) -> None:

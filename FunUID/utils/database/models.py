@@ -725,11 +725,11 @@ class FunFishStat(BaseModel, table=True):
         today_key: str,
         daily: int,
     ) -> "FunFishStat":
-        """每天补满鱼饵：跨天时把鱼饵重置为当天配额（不累积）。"""
+        """每天补满鱼饵：跨天补到当天配额，**保留昨天花钱买的剩余**（不累积免费额度）。"""
         row = await cls.get_or_create(user_id, bot_id, group_id)
         if row.bait_date != today_key:
             row.bait_date = today_key
-            row.bait = max(0, daily)
+            row.bait = max(row.bait, max(0, daily))
         return row
 
     @classmethod
@@ -1934,6 +1934,108 @@ class FunPigRoast(BaseModel, table=True):
 
     @classmethod
     @with_session
+    async def claim_urgent_roast(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        target_id: str,
+        target_name: str,
+        date: str,
+        created_at: int,
+    ) -> bool:
+        """原子占住「今天加急一次」：查历史与写流水同一写事务，连点/并发只有一路成功。"""
+        exists = (
+            await session.execute(
+                select(cls.id)
+                .where(cls.user_id == user_id)
+                .where(cls.bot_id == bot_id)
+                .where(cls.date == date)
+                .where(cls.kind == "urgent")
+                .limit(1)
+            )
+        ).first()
+        if exists is not None:
+            return False
+        session.add(
+            cls(
+                user_id=user_id,
+                bot_id=bot_id,
+                group_id=group_id,
+                target_id=target_id,
+                target_name=target_name,
+                date=date,
+                result="success",
+                kind="urgent",
+                created_at=created_at,
+            )
+        )
+        return True
+
+    @classmethod
+    @with_session
+    async def add_roast_feed(
+        cls,
+        session: AsyncSession,
+        user_id: str,
+        bot_id: str,
+        group_id: str,
+        target_id: str,
+        target_name: str,
+        date: str,
+        result: str,
+        created_at: int,
+        feed_pig_id: str,
+    ) -> Tuple["FunPigRoast", Optional["FunPigCollection"]]:
+        """记一次烤群友流水；若这是**今日首次成功**，同事务给自家猪加餐 +1。
+
+        「是否首次」在写事务里对着已落库的流水判（排除本条），
+        并发两竿不会都判成首次而 double 加餐。返回 (流水, 加餐后的收藏或 None)。
+        """
+        row = cls(
+            user_id=user_id,
+            bot_id=bot_id,
+            group_id=group_id,
+            target_id=target_id,
+            target_name=target_name,
+            date=date,
+            result=result,
+            kind="other",
+            created_at=created_at,
+        )
+        session.add(row)
+        await session.flush()
+        if result != "success":
+            return row, None
+        prior = (
+            await session.execute(
+                select(cls.id)
+                .where(cls.user_id == user_id)
+                .where(cls.bot_id == bot_id)
+                .where(cls.date == date)
+                .where(cls.kind == "other")
+                .where(cls.result == "success")
+                .where(cls.id != row.id)
+                .limit(1)
+            )
+        ).first()
+        if prior is not None:
+            return row, None
+        collection = (
+            await session.execute(
+                select(FunPigCollection)
+                .where(FunPigCollection.user_id == user_id)
+                .where(FunPigCollection.bot_id == bot_id)
+                .where(FunPigCollection.pig_id == feed_pig_id)
+            )
+        ).scalars().first()
+        if collection is not None:
+            collection.growth_bonus += 1
+        return row, collection
+
+    @classmethod
+    @with_session
     async def claim_self_roast(
         cls,
         session: AsyncSession,
@@ -2505,7 +2607,19 @@ class FunPoint(BaseModel, table=True):
         row.score += amount
         row.spent = max(0, row.spent - amount)
         row.last_at = int(time.time())
-        await cls._bump_group(session, user_id, bot_id, group_id, amount)
+        # 群账本只冲减 spent、回补 score；不能走 _bump_group(+)，那会记进 earned 虚增群累计
+        if group_id:
+            grow = (
+                await session.execute(
+                    select(FunPoint)
+                    .where(FunPoint.user_id == user_id)
+                    .where(FunPoint.bot_id == bot_id)
+                    .where(FunPoint.group_id == group_id)
+                )
+            ).scalar_one_or_none()
+            if grow is not None:
+                grow.score += amount
+                grow.spent = max(0, grow.spent - amount)
 
     @classmethod
     @with_read_session
@@ -3263,7 +3377,8 @@ _MERGE_PLAN: List[Tuple[str, Tuple[str, ...], Tuple[str, ...]]] = [
     ("FunKeybox", (), ("pieces", "keys", "opens")),
     ("FunPigDaily", ("date",), ()),
     ("FunPigCollection", ("pig_id",), ("copies", "growth_bonus")),
-    ("FunPigRoast", ("target_id", "date"), ()),
+    # FunPigRoast 是流水表（同一天烤同一人多次合法），不能按人合并：
+    # 合并会删掉同日其余烤人记录，被烤榜变少、加急/加餐去重失效可重复领
     ("FunPigCharge", (), ("charges",)),
     ("FunUserProfile", (), ()),
 ]

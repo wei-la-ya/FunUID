@@ -221,6 +221,10 @@ async def generate(lang: str) -> Optional[Question]:
         result = str(tpl.get("answer", ""))
     else:
         result = await (_exec_js(code) if lang == "js" else _exec_py(code))
+        if result == "Error":
+            # 裸 "Error" 是超时/缺 node 的哨兵（不是代码真实输出）：重跑一次，
+            # 避免把哨兵当正确答案发出去（玩家重答时对不上）
+            result = await (_exec_js(code) if lang == "js" else _exec_py(code))
     wrongs = [render_template(w, vars_) for w in (tpl.get("wrongs") or [])]
     options, answer = _shuffle(result, wrongs)
     return Question(
@@ -251,7 +255,12 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
         for key in [k for k, v in ROUNDS.items() if time.monotonic() - v.started_at > _timeout_seconds()]:
             ROUNDS.pop(key, None)
     ROUNDS[(bot_id, user_id)] = q
-    img = await asyncio.to_thread(render_question, q, _timeout_seconds())
+    try:
+        img = await asyncio.to_thread(render_question, q, _timeout_seconds())
+    except Exception as exc:  # noqa: BLE001 - 渲染失败别留下「没看到题却能答」的局
+        ROUNDS.pop((bot_id, user_id), None)
+        logger.warning(f"[FunUID] 每日一题题卡渲染失败: {exc}")
+        return None, tip("题卡渲染失败，稍后再试。", [[btn("再来一题", "再来一题")]])
     # 选项按钮不加 owner：多题并发时桥接按钮权限会被后一条消息覆盖，
     # 先出题的人反而点不了自己的按钮；作答按作答者会话路由，只能答自己的题
     msgs = panel(

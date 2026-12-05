@@ -28,7 +28,7 @@ from ..funuid_config import cfg_int, cfg_str, cfg_bool
 DEFAULT_API = "https://carbon.crystelf.top"
 API_PATH = "/captcha/chiralCarbon/getChiralCarbonCaptcha"
 
-_SPLIT = re.compile(r"[,，\s]+")
+_SPLIT = re.compile(r"[,，、\s]+")
 
 
 @dataclass
@@ -117,8 +117,11 @@ async def fetch_question() -> Optional[Tuple[bytes, List[str]]]:
 
 
 def normalize(text: str) -> List[str]:
-    """区域代号归一：大写、中文逗号/空白都当分隔符。"""
-    return [part for part in _SPLIT.split(str(text or "").strip().upper()) if part]
+    """区域代号归一：全角转半角、大写，中文逗号/顿号/空白都当分隔符。"""
+    import unicodedata
+
+    plain = unicodedata.normalize("NFKC", str(text or ""))
+    return [part for part in _SPLIT.split(plain.strip().upper()) if part]
 
 
 def judge(user: List[str], correct: Set[str], hard: bool) -> bool:

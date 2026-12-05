@@ -37,9 +37,10 @@ from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, nav, tip, panel, text_msg, with_image, buttons_message
+from ..utils.msg import btn, nav, tip, panel, at_head, text_msg, with_image, buttons_message
 from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
+from ..utils.adapter import is_rich, is_private_context
 from ..utils.cooldown import master_exempt
 from ..utils.lifecycle import track_tasks
 from ..utils.rank_card import (
@@ -150,8 +151,8 @@ def _as_level(item: object) -> Optional[Level]:
     }
 
 
-def levels() -> List[Level]:
-    """读取题库（首次调用时加载，之后走内存）。"""
+async def levels() -> List[Level]:
+    """读取题库（首次调用时加载，之后走内存）；坏题库不炸出题。"""
     global _LEVELS, _LEVELS_LOADED
     if _LEVELS_LOADED:
         return _LEVELS
@@ -160,7 +161,11 @@ def levels() -> List[Level]:
     if not LEVELS_PATH.exists():
         return _LEVELS
 
-    raw = json.loads(LEVELS_PATH.read_text(encoding="utf-8"))
+    try:
+        raw = json.loads(await asyncio.to_thread(LEVELS_PATH.read_text, encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        logger.warning(f"[FunUID] 谐音梗题库加载失败: {exc}")
+        return _LEVELS
     if not isinstance(raw, list):
         return _LEVELS
     _LEVELS = [level for level in map(_as_level, raw) if level is not None]
@@ -263,8 +268,8 @@ async def _download(url: str, target: Path) -> bool:
     target.parent.mkdir(parents=True, exist_ok=True)
     # 临时文件 + 原子替换：中途断电不会把半截 PNG 永久留在缓存里
     tmp = target.with_name(f".{target.name}.tmp")
-    tmp.write_bytes(payload)
-    os.replace(tmp, target)
+    await asyncio.to_thread(tmp.write_bytes, payload)
+    await asyncio.to_thread(os.replace, tmp, target)
     return True
 
 
@@ -314,7 +319,7 @@ async def sync_images(limit: int = 0) -> tuple[int, int, int]:
     返回 ``(已缓存, 新下载, 失败)``。``limit > 0`` 时只处理前 N 道题。
     """
     urls = image_urls()
-    levels_ = levels()[: limit if limit > 0 else len(levels())]
+    levels_ = (await levels())[: limit if limit > 0 else len(await levels())]
     cached = downloaded = failed = 0
 
     for level in levels_:
@@ -580,7 +585,7 @@ async def _question_messages(
 
 async def _pick_level() -> Optional[Level]:
     """随机选题；有图片 URL 的题优先（Markdown 只能嵌 http 图片）。"""
-    pool = levels()
+    pool = await levels()
     if not pool:
         return None
 
@@ -645,12 +650,14 @@ async def _start_level(
         return Delivery(None, tip("题库为空，暂时出不了题。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
 
     now = time.monotonic()
+    # 先构造题面再登记：构造抛错（坏缓存图/OSError）不会留下锁群的幻影题
+    messages = await _question_messages(level, starter_id=starter_id)
     ROUNDS[key] = Round(level=level, started_at=now, bot=bot, starter_id=starter_id)
     COOLDOWN[key] = now
     if bot is not None:
         _schedule(_announce_timeout(bot, key, ROUNDS[key]))
 
-    return Delivery(None, await _question_messages(level, starter_id=starter_id))
+    return Delivery(None, messages)
 
 
 async def new_question(
@@ -831,8 +838,6 @@ async def guess(
             [
                 "🎉 **抢答成功！**",
                 "",
-                f"> @{name}",
-                "",
                 _answer_text(level),
                 "",
                 f"> 泰强啦，仅耗时 **{elapsed} 秒**，请收下我的夸夸！",
@@ -847,7 +852,8 @@ async def guess(
         ],
     )
     # 答对只结算本题，不自动开下一题（由玩家自己点「下一题」）
-    return [Delivery(card, result)]
+    head = [] if is_private_context() else at_head(user_id, is_rich(bot_id))
+    return [Delivery(card, head + result)]
 
 
 # ---------------- 查看答案 / 结束 ----------------

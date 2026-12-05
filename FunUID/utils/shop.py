@@ -12,6 +12,7 @@
 """
 
 import random
+import asyncio
 from typing import Dict, List, Tuple, Optional, Sequence
 from dataclasses import dataclass
 
@@ -39,6 +40,9 @@ from ..utils.database.models import (
     FunKeybox,
     FunFishStat,
 )
+
+# 同一玩家的购买串行化：复核限购/持有上限与发货之间不被并发插队（单进程 bot）
+_BUY_LOCKS: Dict[Tuple[str, str], asyncio.Lock] = {}
 
 # 商品分类（面板按这个顺序分组）
 CATEGORY_ORDER: Sequence[str] = ("材料", "鱼竿", "钥匙", "抛竿券", "道具", "纪念")
@@ -407,6 +411,29 @@ async def buy_item(
     count: int = 1,
     currency: str = "point",
 ) -> List[Message]:
+    """买一件商品：同进程内按人串行，复核限购/上限与发货之间不被并发插队。"""
+    async with _buy_lock(user_id, bot_id):
+        return await _buy_item_unlocked(user_id, bot_id, group_id, keyword, count, currency)
+
+
+def _buy_lock(user_id: str, bot_id: str) -> asyncio.Lock:
+    key = (user_id, bot_id)
+    lock = _BUY_LOCKS.get(key)
+    if lock is None:
+        if len(_BUY_LOCKS) > 2000:
+            _BUY_LOCKS.clear()
+        lock = _BUY_LOCKS[key] = asyncio.Lock()
+    return lock
+
+
+async def _buy_item_unlocked(
+    user_id: str,
+    bot_id: str,
+    group_id: str,
+    keyword: str,
+    count: int = 1,
+    currency: str = "point",
+) -> List[Message]:
     """买一件商品：预检限购/上限 → 原子扣款 → 复核限购/上限（超限退款）→ 发货。"""
     if not cfg_bool("shop_enable"):
         return tip("商店未开启。", [[btn("回首页", "首页")]])
@@ -572,7 +599,9 @@ async def my_bag(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     """行囊：**出图**展示（图标 + 名字 + 数量），图下面一行提示 + 按钮。"""
     inventory = await FunItem.list_of(user_id, bot_id, group_id)
     box = await FunKeybox.get_or_create(user_id, bot_id, group_id)
-    stat = await FunFishStat.get_or_create(user_id, bot_id, group_id)
+    stat = await FunFishStat.ensure_daily_bait(
+        user_id, bot_id, group_id, today_key(), max(0, cfg_int("fish_bait_daily"))
+    )
     need = max(1, cfg_int("keybox_fragments"))
     merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
     point_row = await FunPoint.get_points(user_id, bot_id, group_id)

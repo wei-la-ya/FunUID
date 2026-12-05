@@ -457,7 +457,7 @@ async def incense(
             "> 香炉是空的，灰都凉了。",
             "",
             "上香要**先买香**：拿到香之后，烧一炷就算一次。",
-            f"每天免费送 **{free}** 支线香" + ("（今天已领）" if not granted else "（今天还没领，发一次上香就补给你）"),
+            f"每天免费送 **{free}** 支线香" + ("（今天已领）" if granted else "（今天还没领，发一次上香就补给你）"),
             "",
             f"商店价：{_incense_price_line()}（积分/功德同价）",
         ]
@@ -609,7 +609,7 @@ async def rank_view(
         for item in rows_db
     ]
     title = f"🏆 {group_label}功德榜" if group_label else "🏆 功德榜"
-    image = await rank_card(title, f"本群 Top {len(rows)}", rows, bot_id)
+    image = await rank_card(title, f"本群 Top {len(rows)}", rows, bot_id, unit="功德")
 
     my_rank = await FunMerit.rank_of(user_id, bot_id, group_id)
     # 数值统一用全局余额：同一个人的功德在哪看都一样

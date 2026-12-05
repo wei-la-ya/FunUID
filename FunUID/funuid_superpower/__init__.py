@@ -225,7 +225,7 @@ async def _notify_master(
         return True
 
     template = cfg_str("superpower_pm_template")
-    content = template.replace("{id}", str(seq)).replace("{msg}", message)
+    content = template.replace("{id}", str(seq)).replace("{msg}", sp.safe_comment(message))
 
     masters = core_config.get_config("masters")
     if not masters:
@@ -333,9 +333,12 @@ async def superpower_view(bot: Bot, ev: Event) -> None:
         )
         return
 
-    # 图 + 点赞踩按钮同一条消息：每条评论一行
+    # 图 + 点赞踩按钮同一条消息：每条评论一行。
+    # 桥接只把前 5 行键盘挂进正文，第 6 行会拆成一条空白消息：
+    # >4 条时只排前 3 条赞踩 + 「还有N条」+ 底部行 = 5 行。
+    show = 3 if len(approved) > 4 else 4
     rows: List[List[Button]] = []
-    for row in approved[:4]:
+    for row in approved[:show]:
         rows.append(
             [
                 btn(f"👍 赞 #{row.seq}", f"点赞评论 {row.seq}"),
@@ -343,7 +346,9 @@ async def superpower_view(bot: Bot, ev: Event) -> None:
             ]
         )
     if len(approved) > 4:
-        rows.append([btn(f"…还有 {len(approved) - 4} 条（用 #点赞评论 编号）", "查看评论")])
+        rows.append(
+            [btn(f"…还有 {len(approved) - show} 条（点我填编号）", "点赞评论 ", action=2, enter=False)]
+        )
     rows.append(
         [
             btn("今日超能力", "今日超能力"),

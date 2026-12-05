@@ -223,6 +223,8 @@ async def today_pig(user_id: str, bot_id: str, group_id: str) -> Optional[TodayR
         # 并发下另一路已经占住今天：直接展示它的结果，不再发奖励
         return await _shown_result(user_id, bot_id, row)
 
+    old_col = await FunPigCollection.get_one(user_id, bot_id, pig["id"])
+    old_level = ex_level(old_col.copies, old_col.growth_bonus) if old_col else 0
     collection = await FunPigCollection.add_copy(user_id, bot_id, pig["id"], date)
     level = ex_level(collection.copies, collection.growth_bonus)
     is_new = collection.copies <= 1
@@ -245,7 +247,7 @@ async def today_pig(user_id: str, bot_id: str, group_id: str) -> Optional[TodayR
     if is_new:
         growth_text = random.choice(NEW_PIG_TEXTS).format(pig=pig["name"], count=owned, level=level)
     else:
-        growth_text = _level_up_text(pig["name"], max(0, level - 1), level)
+        growth_text = _level_up_text(pig["name"], old_level, level)
     # 这里刻意叫「经验值」而不是「积分」：积分是带排行榜的那套账，
     # 小猪卡片上写同一个词会让人以为是同一个数。
     point_text = f"✨ 经验值 +{point_gain}，当前 {point_total}" if point_gain > 0 else ""
@@ -558,14 +560,19 @@ async def roast_other(
         )
 
     name = target_name or short_uid(target_id, "群友")
-    history = await FunPigRoast.list_user_date(user_id, bot_id, date)
 
     if urgent:
-        if any(item.kind == "urgent" for item in history):
+        # 原子占位：查历史与写流水同一事务，连点/并发只有一路拿到加急
+        claimed = await FunPigRoast.claim_urgent_roast(
+            user_id, bot_id, group_id, target_id, name, date, int(time.time())
+        )
+        if not claimed:
             return PigDelivery(
                 None,
                 tip("今天的加急生火已经用掉了，明天再来。", [[btn("今日小猪", "今日小猪"), btn("回首页", "首页")]]),
             )
+        outcome = "success"
+        feed_collection = None
     else:
         # 原子「补算恢复 + 扣一次配额」：读→算→写绝对值的两步做法并发会互相覆盖
         now = int(time.time())
@@ -582,29 +589,25 @@ async def roast_other(
                     [[btn("今日小猪", "今日小猪"), btn("回首页", "首页")]],
                 ),
             )
-
-    outcome = "success" if urgent else _roll_outcome()
-    await FunPigRoast.add_roast(
-        user_id,
-        bot_id,
-        group_id,
-        target_id,
-        name,
-        date,
-        outcome,
-        "urgent" if urgent else "other",
-        int(time.time()),
-    )
+        outcome = _roll_outcome()
+        _roast_row, feed_collection = await FunPigRoast.add_roast_feed(
+            user_id,
+            bot_id,
+            group_id,
+            target_id,
+            name,
+            date,
+            outcome,
+            int(time.time()),
+            own.pig_id,
+        )
 
     feed_line = ""
-    if outcome == "success" and not urgent:
-        first_today = not any(item.kind == "other" and item.result == "success" for item in history)
-        if first_today:
-            own_pig = pig_of(own.pig_id)
-            collection = await FunPigCollection.add_growth(user_id, bot_id, own.pig_id)
-            if collection is not None and own_pig is not None:
-                level = ex_level(collection.copies, collection.growth_bonus)
-                feed_line = f"\n> 你的【{own_pig['name']}】蹭到一顿加餐，EX Lv. **{level}**。"
+    if feed_collection is not None:
+        own_pig = pig_of(own.pig_id)
+        if own_pig is not None:
+            level = ex_level(feed_collection.copies, feed_collection.growth_bonus)
+            feed_line = f"\n> 你的【{own_pig['name']}】蹭到一顿加餐，EX Lv. **{level}**。"
 
     if outcome == "success":
         head = random.choice(URGENT_TEXTS if urgent else ROAST_OK_TEXTS).format(target=name)
@@ -773,12 +776,11 @@ async def group_rank(
     date = today_key()
     daily_rows = await FunPigDaily.list_group_date(bot_id, group_id, date)
     roasts = await FunPigRoast.list_by_date(bot_id, group_id, date)
+    fired = [item for item in roasts if item.kind != "self"]
 
     counts: Dict[str, int] = {}
     names: Dict[str, str] = {}
-    for item in roasts:
-        if item.kind == "self":
-            continue
+    for item in fired:
         counts[item.target_id] = counts.get(item.target_id, 0) + 1
         names[item.target_id] = item.target_name or short_uid(item.target_id, "群友")
 
@@ -786,7 +788,7 @@ async def group_rank(
         f"## 🏆 {group_label}小猪排行" if group_label else "## 🏆 本群小猪排行",
         "",
         f"- 本群今日已抽猪：**{len(daily_rows)}** 人",
-        f"- 本群今日开火：**{len(roasts)}** 次",
+        f"- 本群今日开火：**{len(fired)}** 次",
         "",
     ]
 
