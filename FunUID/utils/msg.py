@@ -252,11 +252,25 @@ def with_image(image: Optional[bytes], messages: Sequence[Message]) -> List[Mess
     pending = list(messages)
     out: List[Message] = []
     while pending and _is_at_head(pending[0]):
-        out.append(_as_text(pending.pop(0)))
+        out.append(_nl_tail(_as_text(pending.pop(0))))
     if image is not None:
         out.append(_image_msg(image))
-    out.extend(_as_text(m) for m in pending)
+    for msg in pending:
+        item = _as_text(msg)
+        if item.type == "text" and isinstance(item.data, str):
+            # 桥接按段序直接拼正文：图片/上一段结尾不换行的话，
+            # 下一段的 ## 标题、> 引用会粘在上一行里变成字面符号
+            if out and out[-1].type == "image" and not item.data.startswith("\n"):
+                item = Message(type="text", data="\n" + item.data)
+            item = _nl_tail(item)
+        out.append(item)
     return _finish(out)
+
+
+def _nl_tail(msg: Message) -> Message:
+    if msg.type == "text" and isinstance(msg.data, str) and not msg.data.endswith("\n"):
+        return Message(type="text", data=msg.data + "\n")
+    return msg
 
 
 def _as_text(msg: Message) -> Message:

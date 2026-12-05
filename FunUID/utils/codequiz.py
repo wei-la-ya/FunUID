@@ -238,7 +238,7 @@ async def generate(lang: str) -> Optional[Question]:
 async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
     """出一题；返回 (卡片图, 消息列表)。消息艾特出题人。"""
     from .msg import btn, tip, panel, at_head
-    from .adapter import is_rich
+    from .adapter import is_rich, is_private_context
     from .codequiz_card import render_question
 
     if not cfg_bool("dailyquiz_enable"):
@@ -261,13 +261,14 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
             [btn("再来一题", "再来一题")],
         ],
     )
-    return img, at_head(user_id, is_rich(bot_id)) + msgs
+    head = [] if is_private_context() else at_head(user_id, is_rich(bot_id))
+    return img, head + msgs
 
 
 async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes], List]:
     """判答；返回 (结果卡片图, 消息列表)。消息艾特作答人。"""
     from .msg import btn, tip, panel, at_head
-    from .adapter import is_rich
+    from .adapter import is_rich, is_private_context
     from .codequiz_card import render_result
 
     q = ROUNDS.get((bot_id, user_id))
@@ -284,4 +285,5 @@ async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes
     img = await asyncio.to_thread(render_result, q, letter.upper(), correct)
     head = "✅ 回答正确！" if correct else f"❌ 回答错误！正确答案是 **{q.answer}**"
     msgs = panel(f"{head}\n\n📖 解析见卡片。", [[btn("再来一题", "再来一题")]])
-    return img, at_head(user_id, is_rich(bot_id)) + msgs
+    head = [] if is_private_context() else at_head(user_id, is_rich(bot_id))
+    return img, head + msgs
