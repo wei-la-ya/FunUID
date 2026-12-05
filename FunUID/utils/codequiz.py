@@ -180,7 +180,21 @@ async def _exec_py(code: str) -> str:
 
 
 def _shuffle(correct: str, wrongs: List[str]) -> Tuple[List[Option], str]:
-    all_opts = [(correct, True)] + [(w, False) for w in wrongs[:3]]
+    # 模板干扰项可能误写正确答案或彼此重复：先剔除，不足再用通用输出补齐，
+    # 保证四选项文本互不相同（否则同文选项选哪个都判错，不公平）
+    seen = {correct}
+    pool: List[str] = []
+    for w in wrongs:
+        if w not in seen:
+            seen.add(w)
+            pool.append(w)
+    for filler in ("Error", "None", "undefined", "0", "1", "True", "False", "[]", "{}", ""):
+        if len(pool) >= 3:
+            break
+        if filler not in seen:
+            seen.add(filler)
+            pool.append(filler)
+    all_opts = [(correct, True)] + [(w, False) for w in pool[:3]]
     random.shuffle(all_opts)
     options = [Option(tag, text) for tag, (text, _) in zip("ABCD", all_opts)]
     answer = next(tag for tag, (_, ok) in zip("ABCD", all_opts) if ok)
