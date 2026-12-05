@@ -13,7 +13,7 @@ from typing import List, Tuple, Sequence
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, panel, with_feedback
+from ..utils.msg import btn, panel, inline, with_feedback
 
 # (按钮文案, 点击后发送的命令)
 Feature = Tuple[str, str]
@@ -45,6 +45,12 @@ ACCOUNT: Sequence[Feature] = (
 
 ALL_FEATURES: Sequence[Feature] = (*ECONOMY, *DAILY, *SKILL, *ACCOUNT)
 
+# 新玩法不进按钮：按钮上方一行可交互文本，功能之间用 " | " 分隔
+EXTRA_LINKS: Sequence[Feature] = (
+    ("手性碳", "#手性碳"),
+    ("每日一题", "#每日一题"),
+)
+
 
 def _rows(features: Sequence[Feature], per_row: int = 3) -> List[List]:
     """每行 3 个；分组各自成行，不跨组拼行。"""
@@ -56,8 +62,9 @@ def _rows(features: Sequence[Feature], per_row: int = 3) -> List[List]:
 
 
 def menu_messages() -> List[Message]:
-    """娱乐菜单：一句用法 + 全部入口按钮（13 入口 = 5 行，QQ 键盘上限）。"""
-    content = "## 🎏 娱乐菜单"
+    """娱乐菜单：一句用法 + 交互文本行 + 全部入口按钮（13 入口 = 5 行，QQ 键盘上限）。"""
+    links = " | ".join(inline(label, cmd) for label, cmd in EXTRA_LINKS)
+    content = f"## 🎏 娱乐菜单\n{links}"
     rows = (
         _rows(ECONOMY) + _rows(DAILY) + _rows(SKILL) + _rows(ACCOUNT)
     )
