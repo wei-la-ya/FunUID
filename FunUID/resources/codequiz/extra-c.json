@@ -1,14 +1,184 @@
 [
-  {"title": "输出什么？", "mode": "preset", "code": "printf(\"%d\", 7 / 2);", "answer": "3", "wrongs": ["3.5", "4", "3.0"], "explanation": "整数相除截断，7/2=3。"},
-  {"title": "输出什么？", "mode": "preset", "code": "printf(\"%d\", 7 % 3);", "answer": "1", "wrongs": ["2", "0", "2.33"], "explanation": "取余 7%3=1。"},
-  {"title": "输出什么？", "mode": "preset", "code": "int a[] = {1, 2, 3};\nprintf(\"%d\", a[1]);", "answer": "2", "wrongs": ["1", "3", "段错误"], "explanation": "下标从 0 起，a[1]=2。"},
-  {"title": "输出什么？", "mode": "preset", "code": "printf(\"%d\", (int) strlen(\"abc\"));", "answer": "3", "wrongs": ["4", "2", "1"], "explanation": "strlen 不含结尾 \\0，为 3。"},
-  {"title": "输出什么？", "mode": "preset", "code": "printf(\"%d\", 1 == 1);", "answer": "1", "wrongs": ["true", "True", "0"], "explanation": "C 关系表达式结果为 int 1。"},
-  {"title": "输出什么？", "mode": "preset", "code": "int s = 0;\nfor (int i = 1; i < 4; i++) s += i;\nprintf(\"%d\", s);", "answer": "6", "wrongs": ["10", "4", "3"], "explanation": "i 取 1,2,3，和 6。"},
-  {"title": "输出什么？", "mode": "preset", "code": "printf(\"%.1f\", 7 / 2.0);", "answer": "3.5", "wrongs": ["3", "3.0", "4"], "explanation": "含 double 做浮点除，%.1f 保留一位得 3.5。"},
-  {"title": "输出什么？", "mode": "preset", "code": "char s[] = \"hi\";\nprintf(\"%s\", s);", "answer": "hi", "wrongs": ["hi\\0", "s", "地址"], "explanation": "%s 打印到 \\0 为止，得 hi。"},
-  {"title": "输出什么？", "mode": "preset", "code": "int x = 5, y = x;\nprintf(\"%d\", x + y);", "answer": "10", "wrongs": ["5", "0", "xy"], "explanation": "值复制，x+y=10。"},
-  {"title": "输出什么？", "mode": "preset", "code": "printf(\"%c\", 'a' + 1);", "answer": "b", "wrongs": ["a", "98", "a1"], "explanation": "'a'+1 为 'b' 的码值，%c 打印字符 b。"},
-  {"title": "输出什么？", "mode": "preset", "code": "printf(\"%d\", (int) 'A');", "answer": "65", "wrongs": ["97", "A", "1"], "explanation": "ASCII 'A' 为 65。"},
-  {"title": "输出什么？", "mode": "preset", "code": "printf(\"%d\", 10 > 3);", "answer": "1", "wrongs": ["true", "10", "0"], "explanation": "关系成立结果为 1。"}
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "printf(\"%d\", 7 / 2);",
+  "answer": "3",
+  "wrongs": [
+   "3.5",
+   "4",
+   "3.0"
+  ],
+  "explanation": "整数相除截断得 3。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "printf(\"%d\", 1 == 1);",
+  "answer": "1",
+  "wrongs": [
+   "true",
+   "True",
+   "0"
+  ],
+  "explanation": "C 关系表达式结果为 int 1。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "printf(\"%c\", 'a' + 1);",
+  "answer": "b",
+  "wrongs": [
+   "a",
+   "98",
+   "a1"
+  ],
+  "explanation": "'a'+1 为 'b' 码值，%c 打印字符。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "printf(\"%.1f\", 7 / 2.0);",
+  "answer": "3.5",
+  "wrongs": [
+   "3",
+   "3.0",
+   "4"
+  ],
+  "explanation": "含 double 浮点除，%.1f 一位小数。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "int a[] = {1, 2, 3};\nprintf(\"%zu\", sizeof(a) / sizeof(a[0]));",
+  "answer": "3",
+  "wrongs": [
+   "12",
+   "4",
+   "8"
+  ],
+  "explanation": "数组名未退化为指针时 sizeof 为整块字节，除单元素得 3。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "int i = 0;\nprintf(\"%d\", i++ + ++i);",
+  "answer": "未定义行为",
+  "wrongs": [
+   "1",
+   "2",
+   "0"
+  ],
+  "explanation": "同一表达式两次修改 i 且无序列点，属未定义行为。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "int x = 5;\nint *p = &x;\n*p += 1;\nprintf(\"%d\", x);",
+  "answer": "6",
+  "wrongs": [
+   "5",
+   "地址",
+   "编译错误"
+  ],
+  "explanation": "通过指针解引用修改 x，x=6。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "printf(\"%d\", printf(\"ab\"));",
+  "answer": "ab2",
+  "wrongs": [
+   "ab",
+   "ab2",
+   "0"
+  ],
+  "explanation": "内层 printf 打印 ab 并返回 2，外层再打印 2，合计 ab2。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "char s[] = \"abc\";\nprintf(\"%zu\", sizeof(s));",
+  "answer": "4",
+  "wrongs": [
+   "3",
+   "8",
+   "1"
+  ],
+  "explanation": "字符数组含结尾 \\0，sizeof=4。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "int x = 0;\nif (x = 3) printf(\"yes\");\nelse printf(\"no\");",
+  "answer": "yes",
+  "wrongs": [
+   "no",
+   "3",
+   "编译错误"
+  ],
+  "explanation": "if 内是赋值 x=3（非比较），值 3 为真走 yes。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "printf(\"%d\", (1, 2, 3));",
+  "answer": "3",
+  "wrongs": [
+   "1",
+   "6",
+   "123"
+  ],
+  "explanation": "逗号运算符取最右值 3。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "static int n;\nprintf(\"%d\", n);",
+  "answer": "0",
+  "wrongs": [
+   "随机值",
+   "1",
+   "编译错误"
+  ],
+  "explanation": "static 存储期对象零初始化。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "printf(\"%d\", 0 || 5 && 0);",
+  "answer": "0",
+  "wrongs": [
+   "1",
+   "5",
+   "编译错误"
+  ],
+  "explanation": "&& 优先于 ||：5&&0=0，0||0=0。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "unsigned u = 0;\nu -= 1;\nprintf(\"%u\", u > 0);",
+  "answer": "1",
+  "wrongs": [
+   "0",
+   "-1",
+   "编译错误"
+  ],
+  "explanation": "无符号下溢回绕为极大值，>0 为真 1。"
+ }
 ]

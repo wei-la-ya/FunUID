@@ -1,18 +1,288 @@
 [
-  {"title": "Choose.", "mode": "preset", "stem": "She ___ to school every day.", "answer": "goes", "wrongs": ["go", "going", "gone"], "explanation": "Third-person singular present: goes."},
-  {"title": "Choose.", "mode": "preset", "stem": "I have lived here ___ 2010.", "answer": "since", "wrongs": ["for", "from", "at"], "explanation": "since + point in time with present perfect."},
-  {"title": "Choose.", "mode": "preset", "stem": "The plural of 'child' is ___.", "answer": "children", "wrongs": ["childs", "childes", "childrens"], "explanation": "Irregular plural: children."},
-  {"title": "Choose.", "mode": "preset", "stem": "He is ___ than his brother.", "answer": "taller", "wrongs": ["tall", "tallest", "more tall"], "explanation": "Comparative of one-syllable adjective: taller."},
-  {"title": "Choose.", "mode": "preset", "stem": "If it rains, we ___ stay home.", "answer": "will", "wrongs": ["would", "are", "did"], "explanation": "First conditional: if + present, will + verb."},
-  {"title": "Choose.", "mode": "preset", "stem": "The past tense of 'go' is ___.", "answer": "went", "wrongs": ["goed", "gone", "goes"], "explanation": "Irregular past: went."},
-  {"title": "Choose.", "mode": "preset", "stem": "There ___ some milk in the glass.", "answer": "is", "wrongs": ["are", "be", "were"], "explanation": "milk is uncountable → is."},
-  {"title": "Choose.", "mode": "preset", "stem": "She is interested ___ music.", "answer": "in", "wrongs": ["on", "at", "for"], "explanation": "interested in is the fixed collocation."},
-  {"title": "Choose.", "mode": "preset", "stem": "This book is ___ than that one.", "answer": "more interesting", "wrongs": ["interestinger", "most interesting", "interesting"], "explanation": "Long adjective comparative: more interesting."},
-  {"title": "Choose.", "mode": "preset", "stem": "I look forward to ___ you.", "answer": "seeing", "wrongs": ["see", "saw", "seen"], "explanation": "look forward to + gerund (to is a preposition)."},
-  {"title": "Choose.", "mode": "preset", "stem": "The opposite of 'ancient' is ___.", "answer": "modern", "wrongs": ["old", "antique", "past"], "explanation": "ancient is the opposite of modern."},
-  {"title": "Choose.", "mode": "preset", "stem": "He ___ breakfast when I called.", "answer": "was having", "wrongs": ["has", "had have", "is having"], "explanation": "Past continuous for an action in progress at a past moment."},
-  {"title": "Choose.", "mode": "preset", "stem": "Neither of the answers ___ correct.", "answer": "is", "wrongs": ["are", "be", "were"], "explanation": "neither of + plural noun takes singular verb."},
-  {"title": "Choose.", "mode": "preset", "stem": "The word 'biography' means ___.", "answer": "a life story written by someone else", "wrongs": ["a self-written life story", "a fictional tale", "a travel log"], "explanation": "biography = others' life account; autobiography = self."},
-  {"title": "Choose.", "mode": "preset", "stem": "You ___ smoke here; it's forbidden.", "answer": "mustn't", "wrongs": ["needn't", "may", "should"], "explanation": "mustn't expresses prohibition."},
-  {"title": "Choose.", "mode": "preset", "stem": "By next year, I ___ here for ten years.", "answer": "will have worked", "wrongs": ["will work", "work", "have worked"], "explanation": "Future perfect for duration up to a future point."}
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "She ___ to school every day.",
+  "answer": "goes",
+  "wrongs": [
+   "go",
+   "going",
+   "gone"
+  ],
+  "explanation": "Third-person singular present: goes.",
+  "level": "easy"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "I have lived here ___ 2010.",
+  "answer": "since",
+  "wrongs": [
+   "for",
+   "from",
+   "at"
+  ],
+  "explanation": "since + point in time with present perfect.",
+  "level": "hard"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "The plural of 'child' is ___.",
+  "answer": "children",
+  "wrongs": [
+   "childs",
+   "childes",
+   "childrens"
+  ],
+  "explanation": "Irregular plural: children.",
+  "level": "easy"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "He is ___ than his brother.",
+  "answer": "taller",
+  "wrongs": [
+   "tall",
+   "tallest",
+   "more tall"
+  ],
+  "explanation": "Comparative of one-syllable adjective: taller.",
+  "level": "easy"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "If it rains, we ___ stay home.",
+  "answer": "will",
+  "wrongs": [
+   "would",
+   "are",
+   "did"
+  ],
+  "explanation": "First conditional: if + present, will + verb.",
+  "level": "easy"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "The past tense of 'go' is ___.",
+  "answer": "went",
+  "wrongs": [
+   "goed",
+   "gone",
+   "goes"
+  ],
+  "explanation": "Irregular past: went.",
+  "level": "easy"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "There ___ some milk in the glass.",
+  "answer": "is",
+  "wrongs": [
+   "are",
+   "be",
+   "were"
+  ],
+  "explanation": "milk is uncountable → is.",
+  "level": "hard"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "She is interested ___ music.",
+  "answer": "in",
+  "wrongs": [
+   "on",
+   "at",
+   "for"
+  ],
+  "explanation": "interested in is the fixed collocation.",
+  "level": "easy"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "This book is ___ than that one.",
+  "answer": "more interesting",
+  "wrongs": [
+   "interestinger",
+   "most interesting",
+   "interesting"
+  ],
+  "explanation": "Long adjective comparative: more interesting.",
+  "level": "hard"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "I look forward to ___ you.",
+  "answer": "seeing",
+  "wrongs": [
+   "see",
+   "saw",
+   "seen"
+  ],
+  "explanation": "look forward to + gerund (to is a preposition).",
+  "level": "hard"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "The opposite of 'ancient' is ___.",
+  "answer": "modern",
+  "wrongs": [
+   "old",
+   "antique",
+   "past"
+  ],
+  "explanation": "ancient is the opposite of modern.",
+  "level": "easy"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "He ___ breakfast when I called.",
+  "answer": "was having",
+  "wrongs": [
+   "has",
+   "had have",
+   "is having"
+  ],
+  "explanation": "Past continuous for an action in progress at a past moment.",
+  "level": "hard"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "Neither of the answers ___ correct.",
+  "answer": "is",
+  "wrongs": [
+   "are",
+   "be",
+   "were"
+  ],
+  "explanation": "neither of + plural noun takes singular verb.",
+  "level": "hard"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "The word 'biography' means ___.",
+  "answer": "a life story written by someone else",
+  "wrongs": [
+   "a self-written life story",
+   "a fictional tale",
+   "a travel log"
+  ],
+  "explanation": "biography = others' life account; autobiography = self.",
+  "level": "hard"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "You ___ smoke here; it's forbidden.",
+  "answer": "mustn't",
+  "wrongs": [
+   "needn't",
+   "may",
+   "should"
+  ],
+  "explanation": "mustn't expresses prohibition.",
+  "level": "hard"
+ },
+ {
+  "title": "Choose.",
+  "mode": "preset",
+  "stem": "By next year, I ___ here for ten years.",
+  "answer": "will have worked",
+  "wrongs": [
+   "will work",
+   "work",
+   "have worked"
+  ],
+  "explanation": "Future perfect for duration up to a future point.",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "If I ___ you, I would take the job.",
+  "answer": "were",
+  "wrongs": [
+   "was",
+   "am",
+   "be"
+  ],
+  "explanation": "虚拟语气 be 一律 were。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "Not until midnight ___ home.",
+  "answer": "did he go",
+  "wrongs": [
+   "he went",
+   "he did go",
+   "went he"
+  ],
+  "explanation": "否定词首置部分倒装。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "___ from space, the earth looks blue.",
+  "answer": "Seen",
+  "wrongs": [
+   "Seeing",
+   "See",
+   "To see"
+  ],
+  "explanation": "earth 与 see 被动，用过去分词。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "The number of students ___ increasing.",
+  "answer": "is",
+  "wrongs": [
+   "are",
+   "were",
+   "be"
+  ],
+  "explanation": "the number of 作主语谓语单数。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "By the time we arrived, the film ___.",
+  "answer": "had begun",
+  "wrongs": [
+   "began",
+   "has begun",
+   "begins"
+  ],
+  "explanation": "过去之过去用过去完成。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "He was ___ of the crime despite strong evidence.",
+  "answer": "acquitted",
+  "wrongs": [
+   "accused",
+   "convicted",
+   "suspected"
+  ],
+  "explanation": "acquitted of 宣判无罪。"
+ }
 ]

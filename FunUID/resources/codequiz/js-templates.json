@@ -1,745 +1,1237 @@
 [
-  {
-    "code": "const ${v1} = [\"${s1}\",\"${s2}\",\"${s3}\"];\n({ item: ${v1}[3] } = { item: \"${s4}\" });\nconsole.log(${v1});",
-    "vars": {
-      "v1": {
-        "type": "var"
-      },
-      "s1": {
-        "type": "emoji"
-      },
-      "s2": {
-        "type": "emoji"
-      },
-      "s3": {
-        "type": "emoji"
-      },
-      "s4": {
-        "type": "emoji",
-        "exclude": [
-          "s1",
-          "s2",
-          "s3"
-        ]
-      }
-    },
-    "wrongs": [
-      "[\"${s1}\", \"${s2}\", \"${s3}\"]",
-      "[\"${s1}\", \"${s2}\", \"${s3}\", { item: \"${s4}\" }]",
-      "[\"${s1}\", \"${s2}\", \"${s3}\", \"[object Object]\"]"
-    ],
-    "explanation": "通过解构赋值，右侧对象的同名属性值会赋给左侧变量。这里将 \"${s4}\" 赋给 ${v1}[3]，数组被扩展为包含该新元素。"
-  },
-  {
-    "code": "console.log(typeof typeof ${val});",
-    "vars": {
-      "val": {
-        "type": "str",
-        "pool": [
-          "1",
-          "\"hello\"",
-          "true",
-          "null",
-          "undefined",
-          "[]",
-          "{}"
-        ]
-      }
-    },
-    "wrongs": [
-      "\"number\"",
-      "\"object\"",
-      "\"undefined\""
-    ],
-    "explanation": "typeof ${val} 返回一个字符串，而 typeof 任何字符串都返回 \"string\"。所以 typeof typeof 任何值的结果都是 \"string\"。"
-  },
-  {
-    "code": "var ${v1} = ${n1};\nfunction ${f1}() {\n  console.log(${v1});\n  var ${v1} = ${n2};\n}\n${f1}();",
-    "vars": {
-      "v1": {
-        "type": "var"
-      },
-      "f1": {
-        "type": "var",
-        "exclude": [
-          "v1"
-        ]
-      },
-      "n1": {
-        "type": "int",
-        "min": 1,
-        "max": 100
-      },
-      "n2": {
-        "type": "int",
-        "min": 1,
-        "max": 100
-      }
-    },
-    "wrongs": [
-      "${n1}",
-      "${n2}",
-      "null"
-    ],
-    "explanation": "var 声明存在变量提升。函数内部的 var ${v1} 被提升到函数顶部，但赋值不会提升。因此 console.log(${v1}) 输出的是提升后的默认值 undefined。"
-  },
-  {
-    "code": "const ${v1} = {};\nconst ${v2} = { key: 'x' };\nconst ${v3} = { key: 'y' };\n${v1}[${v2}] = ${n1};\n${v1}[${v3}] = ${n2};\nconsole.log(${v1}[${v2}]);",
-    "vars": {
-      "v1": {
-        "type": "var"
-      },
-      "v2": {
-        "type": "var",
-        "exclude": [
-          "v1"
-        ]
-      },
-      "v3": {
-        "type": "var",
-        "exclude": [
-          "v1",
-          "v2"
-        ]
-      },
-      "n1": {
-        "type": "int",
-        "min": 100,
-        "max": 999
-      },
-      "n2": {
-        "type": "int",
-        "min": 100,
-        "max": 999
-      }
-    },
-    "wrongs": [
-      "${n1}",
-      "undefined",
-      "Error"
-    ],
-    "explanation": "对象的键会被自动转换为字符串。对象作为键时变成 \"[object Object]\"。因此 ${v1}[${v2}] 和 ${v1}[${v3}] 操作的是同一个键，后赋值的 ${n2} 覆盖了之前的 ${n1}。"
-  },
-  {
-    "code": "const ${v1} = [${n1}, ${n2}, ${n3}];\n${v1}[${idx}] = ${n4};\nconsole.log(${v1});",
-    "vars": {
-      "v1": {
-        "type": "var"
-      },
-      "n1": {
-        "type": "int",
-        "min": 1,
-        "max": 9
-      },
-      "n2": {
-        "type": "int",
-        "min": 1,
-        "max": 9
-      },
-      "n3": {
-        "type": "int",
-        "min": 1,
-        "max": 9
-      },
-      "idx": {
-        "type": "int",
-        "min": 8,
-        "max": 12
-      },
-      "n4": {
-        "type": "int",
-        "min": 10,
-        "max": 99
-      }
-    },
-    "wrongs": [
-      "[${n1}, ${n2}, ${n3}, ${n4}]",
-      "Error",
-      "[${n1}, ${n2}, ${n3}, undefined, undefined, undefined, undefined, undefined, undefined, undefined, ${n4}]"
-    ],
-    "explanation": "给数组设置超出当前长度的索引时，数组自动扩展，中间的空位变成 empty items（空洞），不是 undefined。数组长度变为 ${idx} + 1。"
-  },
-  {
-    "code": "const ${v1} = '${name}';\n${v2} = ${age};\nconsole.log(delete ${v1});\nconsole.log(delete ${v2});",
-    "vars": {
-      "v1": {
-        "type": "var"
-      },
-      "name": {
-        "type": "name"
-      },
-      "v2": {
-        "type": "var",
-        "exclude": [
-          "v1"
-        ]
-      },
-      "age": {
-        "type": "int",
-        "min": 18,
-        "max": 50
-      }
-    },
-    "wrongs": [
-      "true\ntrue",
-      "true\nfalse",
-      "false\nfalse"
-    ],
-    "explanation": "delete 操作符：const 声明的变量无法删除（返回 false）；隐式全局变量可以删除（返回 true）。严格模式下隐式全局变量会报错。"
-  },
-  {
-    "code": "console.log(0.1 + 0.2 === 0.3);\nconsole.log(0.1 + 0.2);",
-    "wrongs": [
-      "true\n0.3",
-      "false\n0.3",
-      "true\n0.30000000000000004"
-    ],
-    "explanation": "浮点数在计算机中的二进制表示存在精度问题。0.1 + 0.2 实际等于 0.30000000000000004，因此与 0.3 的严格比较返回 false。这是 JS 中经典的浮点数陷阱。"
-  },
-  {
-    "code": "function ${f1}(one, two, three) {\n  console.log(one);\n  console.log(two);\n  console.log(three);\n}\nconst ${v1} = '${name}';\nconst ${v2} = ${age};\n${f1}\\`\\${${v1}} is \\${${v2}} years old\\`;",
-    "vars": {
-      "f1": {
-        "type": "var"
-      },
-      "v1": {
-        "type": "var",
-        "exclude": [
-          "f1"
-        ]
-      },
-      "name": {
-        "type": "name"
-      },
-      "v2": {
-        "type": "var",
-        "exclude": [
-          "f1",
-          "v1"
-        ]
-      },
-      "age": {
-        "type": "int",
-        "min": 18,
-        "max": 50
-      }
-    },
-    "wrongs": [
-      "${name}\n${age}\n[\"\", \" is \", \" years old\"]",
-      "[\"\", \" is \", \" years old\"]\n${age}\n${name}",
-      "${name}\n[\"\", \" is \", \" years old\"]\n${age}"
-    ],
-    "explanation": "标记模板字面量的第一个参数是按插入表达式分割的字符串数组，其余参数是表达式的值。因此 one = [\"\", \" is \", \" years old\"], two = \"${name}\", three = ${age}。"
-  },
-  {
-    "code": "console.log([] == ![]);",
-    "wrongs": [
-      "false",
-      "undefined",
-      "Error"
-    ],
-    "explanation": "![] 是 false（数组是 truthy，取反为 false）。[] == false 时，数组会被转换为原始值 \"\"，\"\" == false → 0 == 0 → true。这是 == 宽松比较的典型陷阱。"
-  },
-  {
-    "code": "const ${v1} = new String('${animal}');\nconsole.log(typeof ${v1});\nconsole.log(${v1} == '${animal}');\nconsole.log(${v1} === '${animal}');",
-    "vars": {
-      "v1": {
-        "type": "var"
-      },
-      "animal": {
-        "type": "str",
-        "pool": [
-          "cat",
-          "dog",
-          "bird",
-          "fish",
-          "fox"
-        ]
-      }
-    },
-    "wrongs": [
-      "string\ntrue\nfalse",
-      "object\ntrue\ntrue",
-      "string\nfalse\nfalse"
-    ],
-    "explanation": "new String() 创建的是字符串对象，typeof 为 \"object\"。== 会做类型转换所以为 true，=== 不会转换所以为 false。"
-  },
-  {
-    "code": "console.log(Object.is(NaN, NaN));\nconsole.log(NaN === NaN);\nconsole.log(Object.is(+0, -0));\nconsole.log(+0 === -0);",
-    "wrongs": [
-      "true\nfalse\ntrue\ntrue",
-      "false\ntrue\ntrue\nfalse",
-      "true\ntrue\nfalse\ntrue"
-    ],
-    "explanation": "Object.is() 与 === 的区别：Object.is(NaN, NaN) → true（=== 返回 false）；Object.is(+0, -0) → false（=== 返回 true）。"
-  },
-  {
-    "code": "console.log([] + {});\nconsole.log({} + []);",
-    "wrongs": [
-      "\"[object Object]\"\n\"[object Object]\"",
-      "0\n0",
-      "Error\nError"
-    ],
-    "explanation": "[] + {} → \"\" + \"[object Object]\" → \"[object Object]\"。{} + [] 被解析为代码块 + +[] → 0。这是 JS 中对象和数组在 + 运算符下的隐式类型转换陷阱。"
-  },
-  {
-    "mode": "preset",
-    "code": "console.log('start');\nsetTimeout(() => console.log('timeout'), 0);\nPromise.resolve().then(() => console.log('promise'));\nconsole.log('end');",
-    "answer": "start\nend\npromise\ntimeout",
-    "wrongs": [
-      "start\ntimeout\npromise\nend",
-      "start\nend\ntimeout\npromise",
-      "start\npromise\nend\ntimeout"
-    ],
-    "explanation": "执行顺序：同步代码（start、end）→ 微任务（Promise.then）→ 宏任务（setTimeout）。所以最终顺序是 start → end → promise → timeout。"
-  },
-  {
-    "mode": "preset",
-    "code": "for (var i = 0; i < 3; i++) {\n  setTimeout(() => console.log(i), 0);\n}",
-    "answer": "3\n3\n3",
-    "wrongs": [
-      "0\n1\n2",
-      "0\n0\n0",
-      "Error"
-    ],
-    "explanation": "var 声明的 i 是函数作用域，不是块级作用域。当 setTimeout 回调执行时，循环已结束，i 的值变为 3。三个回调共享同一个 i，所以都输出 3。如果改用 let，就会输出 0 1 2。"
-  },
-  {
-    "code": "const ${v1} = () => (${n1}, ${n2});\nconsole.log(${v1}());",
-    "vars": {
-      "v1": {
-        "type": "var"
-      },
-      "n1": {
-        "type": "int",
-        "min": 1,
-        "max": 10
-      },
-      "n2": {
-        "type": "int",
-        "min": 1,
-        "max": 10
-      }
-    },
-    "wrongs": [
-      "${n1}",
-      "${n1},${n2}",
-      "Error"
-    ],
-    "explanation": "箭头函数使用 () 而非 {} 时，会隐式返回括号内表达式的值。逗号运算符返回最后一个操作数的值，即 ${n2}。"
-  },
-  {
-    "code": "const ${v1} = [1, , 3];\nconsole.log(${v1}.map(x => x * 2));",
-    "vars": {
-      "v1": {
-        "type": "var"
-      }
-    },
-    "wrongs": [
-      "[2, , 6]",
-      "[2, 4, 6]",
-      "Error"
-    ],
-    "explanation": "Array.prototype.map 不会遍历 empty slots（空洞），会跳过它们。结果数组在对应位置保留 empty。"
-  },
-  {
-    "code": "console.log(1 + '1' + 1);\nconsole.log(1 + 1 + '1');",
-    "wrongs": [
-      "111\n111",
-      "2\n21",
-      "3\n3"
-    ],
-    "explanation": "JS 中 + 运算符从左到右计算，遇到字符串时发生隐式转换。1 + '1' → '11'，'11' + 1 → '111'。1 + 1 → 2，2 + '1' → '21'。"
-  },
-  {
-    "code": "let ${v1} = 1;\nconsole.log(${v1}++);\nconsole.log(++${v1});\nconsole.log(${v1});",
-    "vars": {
-      "v1": {
-        "type": "var"
-      }
-    },
-    "wrongs": [
-      "1\n2\n2",
-      "2\n3\n3",
-      "1\n2\n3"
-    ],
-    "explanation": "${v1}++ 先返回值再自增（输出 1，${v1} 变为 2）。++${v1} 先自增再返回（${v1} 变为 3，输出 3）。最终 ${v1} = 3。"
-  },
-  {
-    "code": "const ${v1} = '5';\nswitch(${v1}) {\n  case 5: console.log('number'); break;\n  case '5': console.log('string'); break;\n  default: console.log('other');\n}",
-    "vars": {
-      "v1": {
-        "type": "var"
-      }
-    },
-    "wrongs": [
-      "number",
-      "other",
-      "number\nstring"
-    ],
-    "explanation": "switch 使用严格比较（===）。'5' === 5 为 false，'5' === '5' 为 true，因此匹配 case '5'。"
-  },
-  {
-    "code": "console.log(0 || 'hello');\nconsole.log('hello' && 0);\nconsole.log('' || false || 'end');",
-    "wrongs": [
-      "0\nhello\nfalse",
-      "hello\n0\nfalse",
-      "hello\nfalse\nend"
-    ],
-    "explanation": "|| 返回第一个 truthy 值，&& 返回第一个 falsy 值（或最后一个值）。0 || 'hello' → 'hello'；'hello' && 0 → 0；'' || false || 'end' → 'end'。"
-  },
-  {
-    "code": "const ${v1} = { x: { y: 1 } };\nconst ${v2} = Object.assign({}, ${v1});\n${v2}.x.y = 2;\nconsole.log(${v1}.x.y);",
-    "vars": {
-      "v1": {
-        "type": "var"
-      },
-      "v2": {
-        "type": "var",
-        "exclude": [
-          "v1"
-        ]
-      }
-    },
-    "wrongs": [
-      "1",
-      "undefined",
-      "Error"
-    ],
-    "explanation": "Object.assign 是浅拷贝，嵌套对象仍然是引用。${v2}.x.y = 2 修改的是同一个嵌套对象，因此 ${v1}.x.y 也变为 2。"
-  },
-  {
-    "code": "function ${f1}({ x = ${n1}, y = ${n2} } = {}) {\n  console.log(x, y);\n}\n${f1}();\n${f1}({ x: 99 });",
-    "vars": {
-      "f1": {
-        "type": "var"
-      },
-      "n1": {
-        "type": "int",
-        "min": 1,
-        "max": 10
-      },
-      "n2": {
-        "type": "int",
-        "min": 1,
-        "max": 10
-      }
-    },
-    "wrongs": [
-      "${n1} ${n2}\n99 undefined",
-      "undefined undefined\n99 ${n2}",
-      "${n1} ${n2}\n99 ${n1}"
-    ],
-    "explanation": "函数参数解构默认值：${f1}() 使用默认参数 {}，解构出 x = ${n1}, y = ${n2}。${f1}({ x: 99 }) 只传入 x，y 使用默认值 ${n2}。"
-  },
-  {
-    "code": "const ${v1} = Symbol('desc');\nconst ${v2} = { [${v1}]: 123, normal: 456 };\nconsole.log(${v2}[${v1}]);\nconsole.log(Object.keys(${v2}).length);",
-    "vars": {
-      "v1": {
-        "type": "var"
-      },
-      "v2": {
-        "type": "var",
-        "exclude": [
-          "v1"
-        ]
-      }
-    },
-    "wrongs": [
-      "undefined\n2",
-      "123\n2",
-      "undefined\n1"
-    ],
-    "explanation": "Symbol 作为对象键时，不会出现在 Object.keys() 中，但可以通过 obj[sym] 直接访问。所以 ${v2}[${v1}] = 123，Object.keys 长度为 1。"
-  },
-  {
-    "code": "console.log([] instanceof Array);\nconsole.log([] instanceof Object);\nconsole.log({} instanceof Object);\nconsole.log(null instanceof Object);",
-    "wrongs": [
-      "true\ntrue\ntrue\ntrue",
-      "true\nfalse\ntrue\nfalse",
-      "true\ntrue\nfalse\nfalse"
-    ],
-    "explanation": "instanceof 检查原型链。数组是 Array 和 Object 的实例；对象是 Object 的实例；null 不是任何对象的实例。"
-  },
-  {
-    "code": "console.log(1 < 2 < 3);\nconsole.log(3 > 2 > 1);",
-    "wrongs": [
-      "true\ntrue",
-      "false\nfalse",
-      "true\nError"
-    ],
-    "explanation": "比较运算符从左到右计算。1 < 2 → true，true < 3 → 1 < 3 → true。3 > 2 → true，true > 1 → 1 > 1 → false。"
-  },
-  {
-    "code": "console.log(Number(undefined));\nconsole.log(Number(null));\nconsole.log(Number(''));\nconsole.log(Number('  '));",
-    "wrongs": [
-      "undefined\nnull\n0\n0",
-      "NaN\nNaN\nNaN\nNaN",
-      "0\n0\n0\n0"
-    ],
-    "explanation": "Number(undefined) → NaN；Number(null) → 0；Number('') → 0；Number('  ') → 0（空字符串或仅空白字符都转为 0）。"
-  },
-  {
-    "code": "console.log(String(undefined));\nconsole.log(String(null));\nconsole.log(String(true));\nconsole.log(String([1,2,3]));",
-    "wrongs": [
-      "undefined\nnull\ntrue\n[1,2,3]",
-      "\"undefined\"\n\"null\"\n\"true\"\n\"1,2,3\"",
-      "\"undefined\"\n\"null\"\n\"true\"\n\"[1,2,3]\""
-    ],
-    "explanation": "String() 转换：undefined → \"undefined\"，null → \"null\"，true → \"true\"，数组 → 调用 toString() 即 \"1,2,3\"。"
-  },
-  {
-    "code": "console.log(Boolean('false'));\nconsole.log(Boolean(''));\nconsole.log(Boolean('0'));\nconsole.log(Boolean(0));",
-    "wrongs": [
-      "false\nfalse\nfalse\nfalse",
-      "true\ntrue\ntrue\nfalse",
-      "false\ntrue\nfalse\nfalse"
-    ],
-    "explanation": "非空字符串都是 truthy，包括 'false' 和 '0'。空字符串 '' 和数字 0 是 falsy。所以结果是 true, false, true, false。"
-  },
-  {
-    "code": "console.log(0 == '');\nconsole.log('' == false);\nconsole.log(0 == false);\nconsole.log(0 === false);",
-    "wrongs": [
-      "false\nfalse\nfalse\nfalse",
-      "true\ntrue\ntrue\ntrue",
-      "true\ntrue\ntrue\nfalse"
-    ],
-    "explanation": "== 宽松比较会发生类型转换。0 == '' → true，'' == false → true，0 == false → true。但 0 === false → false（严格比较不转换类型）。"
-  },
-  {
-    "code": "console.log([1, 2] + [3, 4]);",
-    "wrongs": [
-      "[1, 2, 3, 4]",
-      "1, 2, 3, 4",
-      "Error"
-    ],
-    "explanation": "数组相加会先调用 toString() 转为字符串。[1,2].toString() → \"1,2\"，[3,4].toString() → \"3,4\"，所以结果是 \"1,23,4\"。"
-  },
-  {
-    "code": "console.log(({}).toString());\nconsole.log(([]).toString());\nconsole.log((1).toString());",
-    "wrongs": [
-      "[object Object]\n\n1",
-      "{}\n[]\n1",
-      "Error"
-    ],
-    "explanation": "Object.prototype.toString() 返回 \"[object Object]\"。数组的 toString() 返回逗号分隔的元素。数字的 toString() 返回字符串形式的数字。"
-  },
-  {
-    "code": "console.log(Array.isArray([]));\nconsole.log(Array.isArray({}));\nconsole.log(typeof []);\nconsole.log(typeof {});",
-    "wrongs": [
-      "true\nfalse\narray\nobject",
-      "true\ntrue\nobject\nobject",
-      "false\nfalse\nobject\nobject"
-    ],
-    "explanation": "Array.isArray([]) → true，Array.isArray({}) → false。typeof [] → \"object\"，typeof {} → \"object\"。数组和普通对象的 typeof 都是 \"object\"。"
-  },
-  {
-    "code": "console.log(JSON.stringify(undefined));\nconsole.log(JSON.stringify(null));\nconsole.log(JSON.stringify([1, undefined, 3]));",
-    "wrongs": [
-      "undefined\nnull\n[1, undefined, 3]",
-      "\"undefined\"\n\"null\"\n\"[1, undefined, 3]\"",
-      "undefined\nnull\n[1, null, 3]"
-    ],
-    "explanation": "JSON.stringify(undefined) → undefined（不是字符串）。JSON.stringify(null) → \"null\"。数组中的 undefined 会被转为 null。"
-  },
-  {
-    "code": "console.log(Math.max());\nconsole.log(Math.min());",
-    "wrongs": [
-      "0\n0",
-      "undefined\nundefined",
-      "-Infinity\nInfinity"
-    ],
-    "explanation": "Math.max() 无参数时返回 -Infinity（任何数都大于 -Infinity）。Math.min() 无参数时返回 Infinity。"
-  },
-  {
-    "code": "const ${v1} = [];\nconsole.log(${v1}.shift());\nconsole.log(${v1}.length);",
-    "vars": {
-      "v1": {
-        "type": "var"
-      }
-    },
-    "wrongs": [
-      "undefined\n0",
-      "null\n0",
-      "Error"
-    ],
-    "explanation": "对空数组调用 shift() 返回 undefined，数组长度保持 0。"
-  },
-  {
-    "code": "const ${v1} = [1, 2];\nconsole.log(${v1}.push(3, 4));\nconsole.log(${v1});",
-    "vars": {
-      "v1": {
-        "type": "var"
-      }
-    },
-    "wrongs": [
-      "3, 4\n[1, 2, 3, 4]",
-      "4\n[1, 2, 3, 4]",
-      "[1, 2, 3, 4]\n[1, 2, 3, 4]"
-    ],
-    "explanation": "push() 返回数组的新长度，而不是添加的元素。所以 push(3, 4) 返回 4，数组变为 [1, 2, 3, 4]。"
-  },
-  {
-    "code": "function ${f1}(a, b, c) {}\nfunction ${f2}(a, ...rest) {}\nconsole.log(${f1}.length);\nconsole.log(${f2}.length);",
-    "vars": {
-      "f1": {
-        "type": "var"
-      },
-      "f2": {
-        "type": "var",
-        "exclude": [
-          "f1"
-        ]
-      }
-    },
-    "wrongs": [
-      "3\n1",
-      "3\nInfinity",
-      "3\n4"
-    ],
-    "explanation": "函数 length 属性返回形参个数（不包括剩余参数和默认值）。所以 ${f1}.length = 3，${f2}.length = 1（剩余参数不计入）。"
-  },
-  {
-    "code": "const ${v1} = 1;\nfunction ${f1}() {\n  const ${v1} = 2;\n  eval('console.log(${v1})');\n}\n${f1}();",
-    "vars": {
-      "v1": {
-        "type": "var"
-      },
-      "f1": {
-        "type": "var",
-        "exclude": [
-          "v1"
-        ]
-      }
-    },
-    "wrongs": [
-      "1",
-      "undefined",
-      "Error"
-    ],
-    "explanation": "eval 在当前作用域执行代码。在函数内部 eval 访问到的是局部变量 ${v1} = 2，而不是外部的 ${v1} = 1。"
-  },
-  {
-    "code": "const ${v1} = new Array(3);\nconsole.log(${v1});\nconsole.log(${v1}.length);",
-    "vars": {
-      "v1": {
-        "type": "var"
-      }
-    },
-    "wrongs": [
-      "[3]",
-      "[undefined, undefined, undefined]",
-      "Error"
-    ],
-    "explanation": "new Array(3) 创建长度为 3 的空数组（empty slots），不是 [3]。数组元素都是 empty。"
-  },
-  {
-    "code": "console.log(typeof Date());\nconsole.log(typeof new Date());",
-    "wrongs": [
-      "object\nobject",
-      "string\nstring",
-      "string\nobject"
-    ],
-    "explanation": "Date() 不带 new 返回当前时间的字符串。new Date() 返回 Date 对象。所以 typeof Date() → \"string\"，typeof new Date() → \"object\"。"
-  },
-  {
-    "code": "const ${v1} = Array.from({ length: 3 });\nconsole.log(${v1});",
-    "vars": {
-      "v1": {
-        "type": "var"
-      }
-    },
-    "wrongs": [
-      "[undefined, undefined, undefined]",
-      "[0, 1, 2]",
-      "[null, null, null]"
-    ],
-    "explanation": "Array.from({length: 3}) 创建长度为 3 的数组，但因为没有迭代器提供值，所以元素都是 undefined。"
-  },
-  {
-    "code": "const ${v1} = ['a', 'b', 'c'];\nconsole.log(Object.keys(${v1}));",
-    "vars": {
-      "v1": {
-        "type": "var"
-      }
-    },
-    "wrongs": [
-      "['a', 'b', 'c']",
-      "[0, 1, 2]",
-      "[]"
-    ],
-    "explanation": "数组的键是其索引。Object.keys(['a', 'b', 'c']) 返回 [\"0\", \"1\", \"2\"]。"
-  },
-  {
-    "code": "console.log(parseFloat('10.5abc'));\nconsole.log(parseFloat('abc10.5'));",
-    "wrongs": [
-      "10.5\n10.5",
-      "NaN\nNaN",
-      "10.5\nNaN"
-    ],
-    "explanation": "parseFloat 从字符串开头解析数字，遇到非数字字符停止。'10.5abc' → 10.5，'abc10.5' → NaN（开头不是数字）。"
-  },
-  {
-    "code": "console.log(isNaN('abc'));\nconsole.log(Number.isNaN('abc'));\nconsole.log(isNaN(NaN));\nconsole.log(Number.isNaN(NaN));",
-    "wrongs": [
-      "true\ntrue\ntrue\ntrue",
-      "false\nfalse\ntrue\ntrue",
-      "true\nfalse\ntrue\ntrue"
-    ],
-    "explanation": "isNaN() 会先尝试将值转为数字再判断。Number.isNaN() 不进行类型转换，只有真正是 NaN 才返回 true。所以 isNaN('abc') → true，Number.isNaN('abc') → false。"
-  },
-  {
-    "code": "console.log(String([1, 2, 3]));\nconsole.log(String({ a: 1 }));",
-    "wrongs": [
-      "1,2,3\n[object Object]",
-      "[1, 2, 3]\n{a: 1}",
-      "1, 2, 3\n{a: 1}"
-    ],
-    "explanation": "String() 转换：数组调用 toString() 返回逗号分隔的元素。对象调用 toString() 返回 \"[object Object]\"。"
-  },
-  {
-    "code": "console.log(1 / 0);\nconsole.log(-1 / 0);\nconsole.log(0 / 0);",
-    "wrongs": [
-      "Infinity\n-Infinity\n0",
-      "Infinity\n-Infinity\nInfinity",
-      "Error\nError\nError"
-    ],
-    "explanation": "1/0 → Infinity，-1/0 → -Infinity，0/0 → NaN。JS 中除以 0 不会报错。"
-  },
-  {
-    "code": "console.log(null == undefined);\nconsole.log(null === undefined);\nconsole.log(undefined == null);",
-    "wrongs": [
-      "false\nfalse\nfalse",
-      "true\ntrue\ntrue",
-      "true\nfalse\ntrue"
-    ],
-    "explanation": "null == undefined → true（== 宽松比较规则）。null === undefined → false（类型不同）。undefined == null → true。"
-  },
-  {
-    "code": "console.log(typeof []);\nconsole.log(typeof {});\nconsole.log(typeof null);\nconsole.log(typeof function(){});",
-    "wrongs": [
-      "array\nobject\nnull\nfunction",
-      "object\nobject\nobject\nfunction",
-      "object\nobject\nnull\nfunction"
-    ],
-    "explanation": "typeof [] → \"object\"，typeof {} → \"object\"，typeof null → \"object\"（历史 bug），typeof function(){} → \"function\"。"
-  },
-  {
-    "code": "console.log(typeof NaN);\nconsole.log(typeof Infinity);\nconsole.log(typeof -Infinity);\nconsole.log(typeof []);",
-    "wrongs": [
-      "NaN\nInfinity\n-Infinity\narray",
-      "number\nnumber\nnumber\nobject",
-      "number\nInfinity\n-Infinity\nobject"
-    ],
-    "explanation": "typeof NaN → \"number\"，typeof Infinity → \"number\"，typeof -Infinity → \"number\"，typeof [] → \"object\"。"
-  },
-  {
-    "code": "console.log(typeof alert);\nconsole.log(typeof []);\nconsole.log(typeof {});\nconsole.log(typeof undefined);",
-    "wrongs": [
-      "function\narray\nobject\nundefined",
-      "undefined\nobject\nobject\nundefined",
-      "function\nobject\nobject\nundefined"
-    ],
-    "explanation": "typeof alert → \"function\"（如果存在）。typeof [] → \"object\"。typeof {} → \"object\"。typeof undefined → \"undefined\"。"
-  }
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const he = [\"●\",\"△\",\"◆\"];\n({ item: he[3] } = { item: \"▼\" });\nconsole.log(he);",
+  "answer": "●, △, ◆, ▼",
+  "wrongs": [
+   "[\"●\", \"△\", \"◆\"]",
+   "[\"●\", \"△\", \"◆\", { item: \"▼\" }]",
+   "[\"●\", \"△\", \"◆\", \"[object Object]\"]"
+  ],
+  "explanation": "通过解构赋值，右侧对象的同名属性值会赋给左侧变量。这里将 \"▼\" 赋给 he[3]，数组被扩展为包含该新元素。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const fw = [\"☆\",\"▼\",\"◆\"];\n({ item: fw[3] } = { item: \"★\" });\nconsole.log(fw);",
+  "answer": "☆, ▼, ◆, ★",
+  "wrongs": [
+   "[\"☆\", \"▼\", \"◆\"]",
+   "[\"☆\", \"▼\", \"◆\", { item: \"★\" }]",
+   "[\"☆\", \"▼\", \"◆\", \"[object Object]\"]"
+  ],
+  "explanation": "通过解构赋值，右侧对象的同名属性值会赋给左侧变量。这里将 \"★\" 赋给 fw[3]，数组被扩展为包含该新元素。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "console.log(typeof typeof {});",
+  "answer": "string",
+  "wrongs": [
+   "\"number\"",
+   "\"object\"",
+   "\"undefined\""
+  ],
+  "explanation": "typeof {} 返回一个字符串，而 typeof 任何字符串都返回 \"string\"。所以 typeof typeof 任何值的结果都是 \"string\"。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "console.log(typeof typeof undefined);",
+  "answer": "string",
+  "wrongs": [
+   "\"number\"",
+   "\"object\"",
+   "\"undefined\""
+  ],
+  "explanation": "typeof undefined 返回一个字符串，而 typeof 任何字符串都返回 \"string\"。所以 typeof typeof 任何值的结果都是 \"string\"。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "var gg = 41;\nfunction bx() {\n  console.log(gg);\n  var gg = 70;\n}\nbx();",
+  "answer": "undefined",
+  "wrongs": [
+   "41",
+   "70",
+   "null"
+  ],
+  "explanation": "var 声明存在变量提升。函数内部的 var gg 被提升到函数顶部，但赋值不会提升。因此 console.log(gg) 输出的是提升后的默认值 undefined。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "var qh = 42;\nfunction vh() {\n  console.log(qh);\n  var qh = 65;\n}\nvh();",
+  "answer": "undefined",
+  "wrongs": [
+   "42",
+   "65",
+   "null"
+  ],
+  "explanation": "var 声明存在变量提升。函数内部的 var qh 被提升到函数顶部，但赋值不会提升。因此 console.log(qh) 输出的是提升后的默认值 undefined。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const kp = {};\nconst bb = { key: 'x' };\nconst zq = { key: 'y' };\nkp[bb] = 525;\nkp[zq] = 104;\nconsole.log(kp[bb]);",
+  "answer": "104",
+  "wrongs": [
+   "525",
+   "undefined",
+   "Error"
+  ],
+  "explanation": "对象的键会被自动转换为字符串。对象作为键时变成 \"[object Object]\"。因此 kp[bb] 和 kp[zq] 操作的是同一个键，后赋值的 104 覆盖了之前的 525。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const hf = {};\nconst bh = { key: 'x' };\nconst cb = { key: 'y' };\nhf[bh] = 600;\nhf[cb] = 474;\nconsole.log(hf[bh]);",
+  "answer": "474",
+  "wrongs": [
+   "600",
+   "undefined",
+   "Error"
+  ],
+  "explanation": "对象的键会被自动转换为字符串。对象作为键时变成 \"[object Object]\"。因此 hf[bh] 和 hf[cb] 操作的是同一个键，后赋值的 474 覆盖了之前的 600。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const du = [5, 5, 7];\ndu[10] = 88;\nconsole.log(du);",
+  "answer": "5, 5, 7, <empty>, <empty>, <empty>, <empty>, <empty>, <empty>, <empty>, 88",
+  "wrongs": [
+   "[5, 5, 7, 88]",
+   "Error",
+   "[5, 5, 7, undefined, undefined, undefined, undefined, undefined, undefined, undefined, 88]"
+  ],
+  "explanation": "给数组设置超出当前长度的索引时，数组自动扩展，中间的空位变成 empty items（空洞），不是 undefined。数组长度变为 10 + 1。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const ss = [5, 6, 7];\nss[12] = 50;\nconsole.log(ss);",
+  "answer": "5, 6, 7, <empty>, <empty>, <empty>, <empty>, <empty>, <empty>, <empty>, <empty>, <empty>, 50",
+  "wrongs": [
+   "[5, 6, 7, 50]",
+   "Error",
+   "[5, 6, 7, undefined, undefined, undefined, undefined, undefined, undefined, undefined, 50]"
+  ],
+  "explanation": "给数组设置超出当前长度的索引时，数组自动扩展，中间的空位变成 empty items（空洞），不是 undefined。数组长度变为 12 + 1。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const ar = 'Kate';\nyn = 33;\nconsole.log(delete ar);\nconsole.log(delete yn);",
+  "answer": "false\ntrue",
+  "wrongs": [
+   "true\ntrue",
+   "true\nfalse",
+   "false\nfalse"
+  ],
+  "explanation": "delete 操作符：const 声明的变量无法删除（返回 false）；隐式全局变量可以删除（返回 true）。严格模式下隐式全局变量会报错。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const st = 'Jack';\njw = 47;\nconsole.log(delete st);\nconsole.log(delete jw);",
+  "answer": "false\ntrue",
+  "wrongs": [
+   "true\ntrue",
+   "true\nfalse",
+   "false\nfalse"
+  ],
+  "explanation": "delete 操作符：const 声明的变量无法删除（返回 false）；隐式全局变量可以删除（返回 true）。严格模式下隐式全局变量会报错。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(0.1 + 0.2 === 0.3);\nconsole.log(0.1 + 0.2);",
+  "answer": "false\n0.30000000000000004",
+  "wrongs": [
+   "true\n0.3",
+   "false\n0.3",
+   "true\n0.30000000000000004"
+  ],
+  "explanation": "浮点数在计算机中的二进制表示存在精度问题。0.1 + 0.2 实际等于 0.30000000000000004，因此与 0.3 的严格比较返回 false。这是 JS 中经典的浮点数陷阱。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "function rz(one, two, three) {\n  console.log(one);\n  console.log(two);\n  console.log(three);\n}\nrz`a${1}b${2}c`;",
+  "answer": "a, b, c\n1\n2",
+  "wrongs": [
+   "a1b2c\nundefined\nundefined",
+   "a, b, c\nundefined\nundefined",
+   "[object Object]\n1\n2"
+  ],
+  "explanation": "标签模板首参为字符串片段数组 [a,b,c]，其余参为插值 1、2。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "function rz(one, two, three) {\n  console.log(one);\n  console.log(two);\n  console.log(three);\n}\nrz`x${3}y${4}z`;",
+  "answer": "x, y, z\n3\n4",
+  "wrongs": [
+   "x3y4z\nundefined\nundefined",
+   "x, y, z\nundefined\nundefined",
+   "[object Object]\n3\n4"
+  ],
+  "explanation": "标签模板首参为字符串片段数组 [x,y,z]，其余参为插值 3、4。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log([] == ![]);",
+  "answer": "true",
+  "wrongs": [
+   "false",
+   "undefined",
+   "Error"
+  ],
+  "explanation": "![] 是 false（数组是 truthy，取反为 false）。[] == false 时，数组会被转换为原始值 \"\"，\"\" == false → 0 == 0 → true。这是 == 宽松比较的典型陷阱。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "const eg = new String('bird');\nconsole.log(typeof eg);\nconsole.log(eg == 'bird');\nconsole.log(eg === 'bird');",
+  "answer": "object\ntrue\nfalse",
+  "wrongs": [
+   "string\ntrue\nfalse",
+   "object\ntrue\ntrue",
+   "string\nfalse\nfalse"
+  ],
+  "explanation": "new String() 创建的是字符串对象，typeof 为 \"object\"。== 会做类型转换所以为 true，=== 不会转换所以为 false。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "const fs = new String('fox');\nconsole.log(typeof fs);\nconsole.log(fs == 'fox');\nconsole.log(fs === 'fox');",
+  "answer": "object\ntrue\nfalse",
+  "wrongs": [
+   "string\ntrue\nfalse",
+   "object\ntrue\ntrue",
+   "string\nfalse\nfalse"
+  ],
+  "explanation": "new String() 创建的是字符串对象，typeof 为 \"object\"。== 会做类型转换所以为 true，=== 不会转换所以为 false。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(Object.is(NaN, NaN));\nconsole.log(NaN === NaN);\nconsole.log(Object.is(+0, -0));\nconsole.log(+0 === -0);",
+  "answer": "true\nfalse\nfalse\ntrue",
+  "wrongs": [
+   "true\nfalse\ntrue\ntrue",
+   "false\ntrue\ntrue\nfalse",
+   "true\ntrue\nfalse\ntrue"
+  ],
+  "explanation": "Object.is() 与 === 的区别：Object.is(NaN, NaN) → true（=== 返回 false）；Object.is(+0, -0) → false（=== 返回 true）。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log([] + {});\nconsole.log({} + []);",
+  "answer": "[object Object]\n[object Object]",
+  "wrongs": [
+   "\"[object Object]\"\n\"[object Object]\"",
+   "0\n0",
+   "Error\nError"
+  ],
+  "explanation": "[] + {} → \"\" + \"[object Object]\" → \"[object Object]\"。{} + [] 被解析为代码块 + +[] → 0。这是 JS 中对象和数组在 + 运算符下的隐式类型转换陷阱。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log('start');\nsetTimeout(() => console.log('timeout'), 0);\nPromise.resolve().then(() => console.log('promise'));\nconsole.log('end');",
+  "answer": "start\nend\npromise\ntimeout",
+  "wrongs": [
+   "start\ntimeout\npromise\nend",
+   "start\nend\ntimeout\npromise",
+   "start\npromise\nend\ntimeout"
+  ],
+  "explanation": "执行顺序：同步代码（start、end）→ 微任务（Promise.then）→ 宏任务（setTimeout）。所以最终顺序是 start → end → promise → timeout。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "for (var i = 0; i < 3; i++) {\n  setTimeout(() => console.log(i), 0);\n}",
+  "answer": "3\n3\n3",
+  "wrongs": [
+   "0\n1\n2",
+   "0\n0\n0",
+   "Error"
+  ],
+  "explanation": "var 声明的 i 是函数作用域，不是块级作用域。当 setTimeout 回调执行时，循环已结束，i 的值变为 3。三个回调共享同一个 i，所以都输出 3。如果改用 let，就会输出 0 1 2。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const mh = () => (7, 6);\nconsole.log(mh());",
+  "answer": "6",
+  "wrongs": [
+   "7",
+   "7,6",
+   "Error"
+  ],
+  "explanation": "箭头函数使用 () 而非 {} 时，会隐式返回括号内表达式的值。逗号运算符返回最后一个操作数的值，即 6。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const ay = () => (7, 1);\nconsole.log(ay());",
+  "answer": "1",
+  "wrongs": [
+   "7",
+   "7,1",
+   "Error"
+  ],
+  "explanation": "箭头函数使用 () 而非 {} 时，会隐式返回括号内表达式的值。逗号运算符返回最后一个操作数的值，即 1。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const un = [1, , 3];\nconsole.log(un.map(x => x * 2));",
+  "answer": "2, <empty>, 6",
+  "wrongs": [
+   "[2, , 6]",
+   "[2, 4, 6]",
+   "Error"
+  ],
+  "explanation": "Array.prototype.map 不会遍历 empty slots（空洞），会跳过它们。结果数组在对应位置保留 empty。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const zt = [1, , 3];\nconsole.log(zt.map(x => x * 2));",
+  "answer": "2, <empty>, 6",
+  "wrongs": [
+   "[2, , 6]",
+   "[2, 4, 6]",
+   "Error"
+  ],
+  "explanation": "Array.prototype.map 不会遍历 empty slots（空洞），会跳过它们。结果数组在对应位置保留 empty。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "console.log(1 + '1' + 1);\nconsole.log(1 + 1 + '1');",
+  "answer": "111\n21",
+  "wrongs": [
+   "111\n111",
+   "2\n21",
+   "3\n3"
+  ],
+  "explanation": "JS 中 + 运算符从左到右计算，遇到字符串时发生隐式转换。1 + '1' → '11'，'11' + 1 → '111'。1 + 1 → 2，2 + '1' → '21'。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "let qy = 1;\nconsole.log(qy++);\nconsole.log(++qy);\nconsole.log(qy);",
+  "answer": "1\n3\n3",
+  "wrongs": [
+   "1\n2\n2",
+   "2\n3\n3",
+   "1\n2\n3"
+  ],
+  "explanation": "qy++ 先返回值再自增（输出 1，qy 变为 2）。++qy 先自增再返回（qy 变为 3，输出 3）。最终 qy = 3。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "let rq = 1;\nconsole.log(rq++);\nconsole.log(++rq);\nconsole.log(rq);",
+  "answer": "1\n3\n3",
+  "wrongs": [
+   "1\n2\n2",
+   "2\n3\n3",
+   "1\n2\n3"
+  ],
+  "explanation": "rq++ 先返回值再自增（输出 1，rq 变为 2）。++rq 先自增再返回（rq 变为 3，输出 3）。最终 rq = 3。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const rs = '5';\nswitch(rs) {\n  case 5: console.log('number'); break;\n  case '5': console.log('string'); break;\n  default: console.log('other');\n}",
+  "answer": "string",
+  "wrongs": [
+   "number",
+   "other",
+   "number\nstring"
+  ],
+  "explanation": "switch 使用严格比较（===）。'5' === 5 为 false，'5' === '5' 为 true，因此匹配 case '5'。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const zx = '5';\nswitch(zx) {\n  case 5: console.log('number'); break;\n  case '5': console.log('string'); break;\n  default: console.log('other');\n}",
+  "answer": "string",
+  "wrongs": [
+   "number",
+   "other",
+   "number\nstring"
+  ],
+  "explanation": "switch 使用严格比较（===）。'5' === 5 为 false，'5' === '5' 为 true，因此匹配 case '5'。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(0 || 'hello');\nconsole.log('hello' && 0);\nconsole.log('' || false || 'end');",
+  "answer": "hello\n0\nend",
+  "wrongs": [
+   "0\nhello\nfalse",
+   "hello\n0\nfalse",
+   "hello\nfalse\nend"
+  ],
+  "explanation": "|| 返回第一个 truthy 值，&& 返回第一个 falsy 值（或最后一个值）。0 || 'hello' → 'hello'；'hello' && 0 → 0；'' || false || 'end' → 'end'。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const hb = { x: { y: 1 } };\nconst eb = Object.assign({}, hb);\neb.x.y = 2;\nconsole.log(hb.x.y);",
+  "answer": "2",
+  "wrongs": [
+   "1",
+   "undefined",
+   "Error"
+  ],
+  "explanation": "Object.assign 是浅拷贝，嵌套对象仍然是引用。eb.x.y = 2 修改的是同一个嵌套对象，因此 hb.x.y 也变为 2。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const wy = { x: { y: 1 } };\nconst kx = Object.assign({}, wy);\nkx.x.y = 2;\nconsole.log(wy.x.y);",
+  "answer": "2",
+  "wrongs": [
+   "1",
+   "undefined",
+   "Error"
+  ],
+  "explanation": "Object.assign 是浅拷贝，嵌套对象仍然是引用。kx.x.y = 2 修改的是同一个嵌套对象，因此 wy.x.y 也变为 2。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "function te({ x = 9, y = 2 } = {}) {\n  console.log(x, y);\n}\nte();\nte({ x: 99 });",
+  "answer": "9 2\n99 2",
+  "wrongs": [
+   "9 2\n99 undefined",
+   "undefined undefined\n99 2",
+   "9 2\n99 9"
+  ],
+  "explanation": "函数参数解构默认值：te() 使用默认参数 {}，解构出 x = 9, y = 2。te({ x: 99 }) 只传入 x，y 使用默认值 2。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "function ye({ x = 1, y = 2 } = {}) {\n  console.log(x, y);\n}\nye();\nye({ x: 99 });",
+  "answer": "1 2\n99 2",
+  "wrongs": [
+   "1 2\n99 undefined",
+   "undefined undefined\n99 2",
+   "1 2\n99 1"
+  ],
+  "explanation": "函数参数解构默认值：ye() 使用默认参数 {}，解构出 x = 1, y = 2。ye({ x: 99 }) 只传入 x，y 使用默认值 2。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const ub = Symbol('desc');\nconst sn = { [ub]: 123, normal: 456 };\nconsole.log(sn[ub]);\nconsole.log(Object.keys(sn).length);",
+  "answer": "123\n1",
+  "wrongs": [
+   "undefined\n2",
+   "123\n2",
+   "undefined\n1"
+  ],
+  "explanation": "Symbol 作为对象键时，不会出现在 Object.keys() 中，但可以通过 obj[sym] 直接访问。所以 sn[ub] = 123，Object.keys 长度为 1。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const qu = Symbol('desc');\nconst ue = { [qu]: 123, normal: 456 };\nconsole.log(ue[qu]);\nconsole.log(Object.keys(ue).length);",
+  "answer": "123\n1",
+  "wrongs": [
+   "undefined\n2",
+   "123\n2",
+   "undefined\n1"
+  ],
+  "explanation": "Symbol 作为对象键时，不会出现在 Object.keys() 中，但可以通过 obj[sym] 直接访问。所以 ue[qu] = 123，Object.keys 长度为 1。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "console.log([] instanceof Array);\nconsole.log([] instanceof Object);\nconsole.log({} instanceof Object);\nconsole.log(null instanceof Object);",
+  "answer": "true\ntrue\ntrue\nfalse",
+  "wrongs": [
+   "true\ntrue\ntrue\ntrue",
+   "true\nfalse\ntrue\nfalse",
+   "true\ntrue\nfalse\nfalse"
+  ],
+  "explanation": "instanceof 检查原型链。数组是 Array 和 Object 的实例；对象是 Object 的实例；null 不是任何对象的实例。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(1 < 2 < 3);\nconsole.log(3 > 2 > 1);",
+  "answer": "true\nfalse",
+  "wrongs": [
+   "true\ntrue",
+   "false\nfalse",
+   "true\nError"
+  ],
+  "explanation": "比较运算符从左到右计算。1 < 2 → true，true < 3 → 1 < 3 → true。3 > 2 → true，true > 1 → 1 > 1 → false。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "console.log(Number(undefined));\nconsole.log(Number(null));\nconsole.log(Number(''));\nconsole.log(Number('  '));",
+  "answer": "NaN\n0\n0\n0",
+  "wrongs": [
+   "undefined\nnull\n0\n0",
+   "NaN\nNaN\nNaN\nNaN",
+   "0\n0\n0\n0"
+  ],
+  "explanation": "Number(undefined) → NaN；Number(null) → 0；Number('') → 0；Number('  ') → 0（空字符串或仅空白字符都转为 0）。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(String(undefined));\nconsole.log(String(null));\nconsole.log(String(true));\nconsole.log(String([1,2,3]));",
+  "answer": "undefined\nnull\ntrue\n1,2,3",
+  "wrongs": [
+   "undefined\nnull\ntrue\n[1,2,3]",
+   "\"undefined\"\n\"null\"\n\"true\"\n\"1,2,3\"",
+   "\"undefined\"\n\"null\"\n\"true\"\n\"[1,2,3]\""
+  ],
+  "explanation": "String() 转换：undefined → \"undefined\"，null → \"null\"，true → \"true\"，数组 → 调用 toString() 即 \"1,2,3\"。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "console.log(Boolean('false'));\nconsole.log(Boolean(''));\nconsole.log(Boolean('0'));\nconsole.log(Boolean(0));",
+  "answer": "true\nfalse\ntrue\nfalse",
+  "wrongs": [
+   "false\nfalse\nfalse\nfalse",
+   "true\ntrue\ntrue\nfalse",
+   "false\ntrue\nfalse\nfalse"
+  ],
+  "explanation": "非空字符串都是 truthy，包括 'false' 和 '0'。空字符串 '' 和数字 0 是 falsy。所以结果是 true, false, true, false。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(0 == '');\nconsole.log('' == false);\nconsole.log(0 == false);\nconsole.log(0 === false);",
+  "answer": "true\ntrue\ntrue\nfalse",
+  "wrongs": [
+   "false\nfalse\nfalse\nfalse",
+   "true\ntrue\ntrue\ntrue",
+   "true\ntrue\ntrue\nfalse"
+  ],
+  "explanation": "== 宽松比较会发生类型转换。0 == '' → true，'' == false → true，0 == false → true。但 0 === false → false（严格比较不转换类型）。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "console.log([1, 2] + [3, 4]);",
+  "answer": "1,23,4",
+  "wrongs": [
+   "[1, 2, 3, 4]",
+   "1, 2, 3, 4",
+   "Error"
+  ],
+  "explanation": "数组相加会先调用 toString() 转为字符串。[1,2].toString() → \"1,2\"，[3,4].toString() → \"3,4\"，所以结果是 \"1,23,4\"。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(({}).toString());\nconsole.log(([]).toString());\nconsole.log((1).toString());",
+  "answer": "[object Object]\n\n1",
+  "wrongs": [
+   "[object Object]\n\n1",
+   "{}\n[]\n1",
+   "Error"
+  ],
+  "explanation": "Object.prototype.toString() 返回 \"[object Object]\"。数组的 toString() 返回逗号分隔的元素。数字的 toString() 返回字符串形式的数字。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "console.log(Array.isArray([]));\nconsole.log(Array.isArray({}));\nconsole.log(typeof []);\nconsole.log(typeof {});",
+  "answer": "true\nfalse\nobject\nobject",
+  "wrongs": [
+   "true\nfalse\narray\nobject",
+   "true\ntrue\nobject\nobject",
+   "false\nfalse\nobject\nobject"
+  ],
+  "explanation": "Array.isArray([]) → true，Array.isArray({}) → false。typeof [] → \"object\"，typeof {} → \"object\"。数组和普通对象的 typeof 都是 \"object\"。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(JSON.stringify(undefined));\nconsole.log(JSON.stringify(null));\nconsole.log(JSON.stringify([1, undefined, 3]));",
+  "answer": "undefined\nnull\n[1,null,3]",
+  "wrongs": [
+   "undefined\nnull\n[1, undefined, 3]",
+   "\"undefined\"\n\"null\"\n\"[1, undefined, 3]\"",
+   "undefined\nnull\n[1, null, 3]"
+  ],
+  "explanation": "JSON.stringify(undefined) → undefined（不是字符串）。JSON.stringify(null) → \"null\"。数组中的 undefined 会被转为 null。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(Math.max());\nconsole.log(Math.min());",
+  "answer": "-Infinity\nInfinity",
+  "wrongs": [
+   "0\n0",
+   "undefined\nundefined",
+   "-Infinity\nInfinity"
+  ],
+  "explanation": "Math.max() 无参数时返回 -Infinity（任何数都大于 -Infinity）。Math.min() 无参数时返回 Infinity。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "const uz = [];\nconsole.log(uz.shift());\nconsole.log(uz.length);",
+  "answer": "undefined\n0",
+  "wrongs": [
+   "undefined\n0",
+   "null\n0",
+   "Error"
+  ],
+  "explanation": "对空数组调用 shift() 返回 undefined，数组长度保持 0。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "const hk = [];\nconsole.log(hk.shift());\nconsole.log(hk.length);",
+  "answer": "undefined\n0",
+  "wrongs": [
+   "undefined\n0",
+   "null\n0",
+   "Error"
+  ],
+  "explanation": "对空数组调用 shift() 返回 undefined，数组长度保持 0。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const vq = [1, 2];\nconsole.log(vq.push(3, 4));\nconsole.log(vq);",
+  "answer": "4\n1, 2, 3, 4",
+  "wrongs": [
+   "3, 4\n[1, 2, 3, 4]",
+   "4\n[1, 2, 3, 4]",
+   "[1, 2, 3, 4]\n[1, 2, 3, 4]"
+  ],
+  "explanation": "push() 返回数组的新长度，而不是添加的元素。所以 push(3, 4) 返回 4，数组变为 [1, 2, 3, 4]。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const hc = [1, 2];\nconsole.log(hc.push(3, 4));\nconsole.log(hc);",
+  "answer": "4\n1, 2, 3, 4",
+  "wrongs": [
+   "3, 4\n[1, 2, 3, 4]",
+   "4\n[1, 2, 3, 4]",
+   "[1, 2, 3, 4]\n[1, 2, 3, 4]"
+  ],
+  "explanation": "push() 返回数组的新长度，而不是添加的元素。所以 push(3, 4) 返回 4，数组变为 [1, 2, 3, 4]。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "function xd(a, b, c) {}\nfunction sd(a, ...rest) {}\nconsole.log(xd.length);\nconsole.log(sd.length);",
+  "answer": "3\n1",
+  "wrongs": [
+   "3\n1",
+   "3\nInfinity",
+   "3\n4"
+  ],
+  "explanation": "函数 length 属性返回形参个数（不包括剩余参数和默认值）。所以 xd.length = 3，sd.length = 1（剩余参数不计入）。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "function wr(a, b, c) {}\nfunction ws(a, ...rest) {}\nconsole.log(wr.length);\nconsole.log(ws.length);",
+  "answer": "3\n1",
+  "wrongs": [
+   "3\n1",
+   "3\nInfinity",
+   "3\n4"
+  ],
+  "explanation": "函数 length 属性返回形参个数（不包括剩余参数和默认值）。所以 wr.length = 3，ws.length = 1（剩余参数不计入）。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const qw = 1;\nfunction ja() {\n  const qw = 2;\n  eval('console.log(qw)');\n}\nja();",
+  "answer": "2",
+  "wrongs": [
+   "1",
+   "undefined",
+   "Error"
+  ],
+  "explanation": "eval 在当前作用域执行代码。在函数内部 eval 访问到的是局部变量 qw = 2，而不是外部的 qw = 1。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const kb = 1;\nfunction pk() {\n  const kb = 2;\n  eval('console.log(kb)');\n}\npk();",
+  "answer": "2",
+  "wrongs": [
+   "1",
+   "undefined",
+   "Error"
+  ],
+  "explanation": "eval 在当前作用域执行代码。在函数内部 eval 访问到的是局部变量 kb = 2，而不是外部的 kb = 1。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const fh = new Array(3);\nconsole.log(fh);\nconsole.log(fh.length);",
+  "answer": "<empty>, <empty>, <empty>\n3",
+  "wrongs": [
+   "[3]",
+   "[undefined, undefined, undefined]",
+   "Error"
+  ],
+  "explanation": "new Array(3) 创建长度为 3 的空数组（empty slots），不是 [3]。数组元素都是 empty。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const gp = new Array(3);\nconsole.log(gp);\nconsole.log(gp.length);",
+  "answer": "<empty>, <empty>, <empty>\n3",
+  "wrongs": [
+   "[3]",
+   "[undefined, undefined, undefined]",
+   "Error"
+  ],
+  "explanation": "new Array(3) 创建长度为 3 的空数组（empty slots），不是 [3]。数组元素都是 empty。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "console.log(typeof Date());\nconsole.log(typeof new Date());",
+  "answer": "string\nobject",
+  "wrongs": [
+   "object\nobject",
+   "string\nstring",
+   "string\nobject"
+  ],
+  "explanation": "Date() 不带 new 返回当前时间的字符串。new Date() 返回 Date 对象。所以 typeof Date() → \"string\"，typeof new Date() → \"object\"。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const ms = Array.from({ length: 3 });\nconsole.log(ms);",
+  "answer": "undefined, undefined, undefined",
+  "wrongs": [
+   "[undefined, undefined, undefined]",
+   "[0, 1, 2]",
+   "[null, null, null]"
+  ],
+  "explanation": "Array.from({length: 3}) 创建长度为 3 的数组，但因为没有迭代器提供值，所以元素都是 undefined。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const cb = Array.from({ length: 3 });\nconsole.log(cb);",
+  "answer": "undefined, undefined, undefined",
+  "wrongs": [
+   "[undefined, undefined, undefined]",
+   "[0, 1, 2]",
+   "[null, null, null]"
+  ],
+  "explanation": "Array.from({length: 3}) 创建长度为 3 的数组，但因为没有迭代器提供值，所以元素都是 undefined。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "const fg = ['a', 'b', 'c'];\nconsole.log(Object.keys(fg));",
+  "answer": "0, 1, 2",
+  "wrongs": [
+   "['a', 'b', 'c']",
+   "[0, 1, 2]",
+   "[]"
+  ],
+  "explanation": "数组的键是其索引。Object.keys(['a', 'b', 'c']) 返回 [\"0\", \"1\", \"2\"]。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "const pn = ['a', 'b', 'c'];\nconsole.log(Object.keys(pn));",
+  "answer": "0, 1, 2",
+  "wrongs": [
+   "['a', 'b', 'c']",
+   "[0, 1, 2]",
+   "[]"
+  ],
+  "explanation": "数组的键是其索引。Object.keys(['a', 'b', 'c']) 返回 [\"0\", \"1\", \"2\"]。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "console.log(parseFloat('10.5abc'));\nconsole.log(parseFloat('abc10.5'));",
+  "answer": "10.5\nNaN",
+  "wrongs": [
+   "10.5\n10.5",
+   "NaN\nNaN",
+   "10.5\nNaN"
+  ],
+  "explanation": "parseFloat 从字符串开头解析数字，遇到非数字字符停止。'10.5abc' → 10.5，'abc10.5' → NaN（开头不是数字）。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(isNaN('abc'));\nconsole.log(Number.isNaN('abc'));\nconsole.log(isNaN(NaN));\nconsole.log(Number.isNaN(NaN));",
+  "answer": "true\nfalse\ntrue\ntrue",
+  "wrongs": [
+   "true\ntrue\ntrue\ntrue",
+   "false\nfalse\ntrue\ntrue",
+   "true\nfalse\ntrue\ntrue"
+  ],
+  "explanation": "isNaN() 会先尝试将值转为数字再判断。Number.isNaN() 不进行类型转换，只有真正是 NaN 才返回 true。所以 isNaN('abc') → true，Number.isNaN('abc') → false。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(String([1, 2, 3]));\nconsole.log(String({ a: 1 }));",
+  "answer": "1,2,3\n[object Object]",
+  "wrongs": [
+   "1,2,3\n[object Object]",
+   "[1, 2, 3]\n{a: 1}",
+   "1, 2, 3\n{a: 1}"
+  ],
+  "explanation": "String() 转换：数组调用 toString() 返回逗号分隔的元素。对象调用 toString() 返回 \"[object Object]\"。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "console.log(1 / 0);\nconsole.log(-1 / 0);\nconsole.log(0 / 0);",
+  "answer": "Infinity\n-Infinity\nNaN",
+  "wrongs": [
+   "Infinity\n-Infinity\n0",
+   "Infinity\n-Infinity\nInfinity",
+   "Error\nError\nError"
+  ],
+  "explanation": "1/0 → Infinity，-1/0 → -Infinity，0/0 → NaN。JS 中除以 0 不会报错。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "console.log(null == undefined);\nconsole.log(null === undefined);\nconsole.log(undefined == null);",
+  "answer": "true\nfalse\ntrue",
+  "wrongs": [
+   "false\nfalse\nfalse",
+   "true\ntrue\ntrue",
+   "true\nfalse\ntrue"
+  ],
+  "explanation": "null == undefined → true（== 宽松比较规则）。null === undefined → false（类型不同）。undefined == null → true。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "console.log(typeof []);\nconsole.log(typeof {});\nconsole.log(typeof null);\nconsole.log(typeof function(){});",
+  "answer": "object\nobject\nobject\nfunction",
+  "wrongs": [
+   "array\nobject\nnull\nfunction",
+   "object\nobject\nobject\nfunction",
+   "object\nobject\nnull\nfunction"
+  ],
+  "explanation": "typeof [] → \"object\"，typeof {} → \"object\"，typeof null → \"object\"（历史 bug），typeof function(){} → \"function\"。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "console.log(typeof NaN);\nconsole.log(typeof Infinity);\nconsole.log(typeof -Infinity);\nconsole.log(typeof []);",
+  "answer": "number\nnumber\nnumber\nobject",
+  "wrongs": [
+   "NaN\nInfinity\n-Infinity\narray",
+   "number\nnumber\nnumber\nobject",
+   "number\nInfinity\n-Infinity\nobject"
+  ],
+  "explanation": "typeof NaN → \"number\"，typeof Infinity → \"number\"，typeof -Infinity → \"number\"，typeof [] → \"object\"。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(typeof alert);\nconsole.log(typeof []);\nconsole.log(typeof {});\nconsole.log(typeof undefined);",
+  "answer": "undefined\nobject\nobject\nundefined",
+  "wrongs": [
+   "function\narray\nobject\nundefined",
+   "undefined\nobject\nobject\nundefined",
+   "function\nobject\nobject\nundefined"
+  ],
+  "explanation": "typeof alert → \"function\"（如果存在）。typeof [] → \"object\"。typeof {} → \"object\"。typeof undefined → \"undefined\"。"
+ },
+ {
+  "title": "slice 不改动原数组",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const a = [4, 1, 6];\nconsole.log(a.slice(1));",
+  "answer": "1, 6",
+  "wrongs": [
+   "4, 1, 6",
+   "6",
+   "1"
+  ],
+  "explanation": "slice(1) 返回下标 1 起的新数组，console.log 数组按逗号连接输出。"
+ },
+ {
+  "title": "slice 不改动原数组",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const a = [3, 7, 6];\nconsole.log(a.slice(1));",
+  "answer": "7, 6",
+  "wrongs": [
+   "3, 7, 6",
+   "6",
+   "7"
+  ],
+  "explanation": "slice(1) 返回下标 1 起的新数组，console.log 数组按逗号连接输出。"
+ },
+ {
+  "title": "at 负下标",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const a = [2, 1, 3];\nconsole.log(a.at(-1));",
+  "answer": "3",
+  "wrongs": [
+   "2",
+   "1",
+   "undefined"
+  ],
+  "explanation": "at(-1) 取最后一个元素。"
+ },
+ {
+  "title": "at 负下标",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const a = [1, 2, 2];\nconsole.log(a.at(-1));",
+  "answer": "2",
+  "wrongs": [
+   "1",
+   "2",
+   "undefined"
+  ],
+  "explanation": "at(-1) 取最后一个元素。"
+ },
+ {
+  "title": "filter 全通过",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const a = [9, 7];\nconsole.log(a.filter(x => x > 0));",
+  "answer": "9, 7",
+  "wrongs": [
+   "",
+   "9",
+   "undefined"
+  ],
+  "explanation": "两个数都大于 0，filter 全部保留。"
+ },
+ {
+  "title": "filter 全通过",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const a = [8, 7];\nconsole.log(a.filter(x => x > 0));",
+  "answer": "8, 7",
+  "wrongs": [
+   "",
+   "8",
+   "undefined"
+  ],
+  "explanation": "两个数都大于 0，filter 全部保留。"
+ },
+ {
+  "title": "join 自定义分隔",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log([2, 8].join(\"-\"));",
+  "answer": "2-8",
+  "wrongs": [
+   "2,8",
+   "28",
+   "undefined"
+  ],
+  "explanation": "join(\"-\") 用横杠连接，默认逗号被覆盖。"
+ },
+ {
+  "title": "join 自定义分隔",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log([3, 9].join(\"-\"));",
+  "answer": "3-9",
+  "wrongs": [
+   "3,9",
+   "39",
+   "undefined"
+  ],
+  "explanation": "join(\"-\") 用横杠连接，默认逗号被覆盖。"
+ },
+ {
+  "title": "展开运算符",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log([...[6], 9]);",
+  "answer": "6, 9",
+  "wrongs": [
+   "[6], 9",
+   "6",
+   "9"
+  ],
+  "explanation": "... 把内层数组展开成元素，再拼上 9。"
+ },
+ {
+  "title": "展开运算符",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log([...[6], 8]);",
+  "answer": "6, 8",
+  "wrongs": [
+   "[6], 8",
+   "6",
+   "8"
+  ],
+  "explanation": "... 把内层数组展开成元素，再拼上 8。"
+ },
+ {
+  "title": "模板字符串插值",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const n = \"fox\";\nconsole.log(`hi ${n}`);",
+  "answer": "hi fox",
+  "wrongs": [
+   "hi ${n}",
+   "hi",
+   "undefined"
+  ],
+  "explanation": "反引号模板里 ${n} 会被变量值替换。"
+ },
+ {
+  "title": "模板字符串插值",
+  "mode": "preset",
+  "level": "hard",
+  "code": "const n = \"cat\";\nconsole.log(`hi ${n}`);",
+  "answer": "hi cat",
+  "wrongs": [
+   "hi ${n}",
+   "hi",
+   "undefined"
+  ],
+  "explanation": "反引号模板里 ${n} 会被变量值替换。"
+ },
+ {
+  "title": "typeof 数字",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(typeof 6);",
+  "answer": "number",
+  "wrongs": [
+   "string",
+   "object",
+   "undefined"
+  ],
+  "explanation": "数字字面量的 typeof 是 \"number\"。"
+ },
+ {
+  "title": "严格相等不转类型",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(1 === \"1\");",
+  "answer": "false",
+  "wrongs": [
+   "true",
+   "undefined",
+   "Error"
+  ],
+  "explanation": "=== 不做类型转换，number 与 string 不相等 → false。"
+ },
+ {
+  "title": "严格相等不转类型",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(4 === \"4\");",
+  "answer": "false",
+  "wrongs": [
+   "true",
+   "undefined",
+   "Error"
+  ],
+  "explanation": "=== 不做类型转换，number 与 string 不相等 → false。"
+ },
+ {
+  "title": "repeat 重复",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(\"ha\".repeat(2));",
+  "answer": "haha",
+  "wrongs": [
+   "ha",
+   "hahaha",
+   "undefined"
+  ],
+  "explanation": "repeat(2) 重复两次拼接。"
+ },
+ {
+  "title": "repeat 重复",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(\"go\".repeat(2));",
+  "answer": "gogo",
+  "wrongs": [
+   "go",
+   "gogogo",
+   "undefined"
+  ],
+  "explanation": "repeat(2) 重复两次拼接。"
+ },
+ {
+  "title": "padStart 补零",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(\"8\".padStart(4, \"0\"));",
+  "answer": "0008",
+  "wrongs": [
+   "8",
+   "008",
+   "0000"
+  ],
+  "explanation": "一位数补到 4 位要补 3 个 0。"
+ },
+ {
+  "title": "Object.keys 顺序",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(Object.keys({x: 8, y: 7}));",
+  "answer": "x, y",
+  "wrongs": [
+   "8, 7",
+   "x, y, undefined",
+   "2"
+  ],
+  "explanation": "Object.keys 返回键名数组，按插入顺序 x, y。"
+ },
+ {
+  "title": "Object.keys 顺序",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(Object.keys({x: 7, y: 1}));",
+  "answer": "x, y",
+  "wrongs": [
+   "7, 1",
+   "x, y, undefined",
+   "2"
+  ],
+  "explanation": "Object.keys 返回键名数组，按插入顺序 x, y。"
+ },
+ {
+  "title": "parseInt 进制",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(parseInt(\"10\", 2));",
+  "answer": "2",
+  "wrongs": [
+   "10",
+   "NaN",
+   "Error"
+  ],
+  "explanation": "第二个参数是进制：二进制的 10 = 十进制 2。"
+ },
+ {
+  "title": "闭包计数器",
+  "mode": "preset",
+  "level": "hard",
+  "code": "function mk() {\n  let n = 0;\n  return () => ++n;\n}\nconst f = mk();\nf();\nconsole.log(f());",
+  "answer": "2",
+  "wrongs": [
+   "1",
+   "0",
+   "undefined"
+  ],
+  "explanation": "闭包保住 n：第一次 f() 得 1，第二次得 2。"
+ },
+ {
+  "title": "NaN 不等于自己",
+  "mode": "preset",
+  "level": "hard",
+  "code": "console.log(NaN === NaN);",
+  "answer": "false",
+  "wrongs": [
+   "true",
+   "undefined",
+   "Error"
+  ],
+  "explanation": "NaN 与任何值（包括自己）比较都为 false。"
+ }
 ]

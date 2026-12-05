@@ -1,18 +1,288 @@
 [
-  {"title": "选什么？", "mode": "preset", "stem": "细胞中被称为「动力工厂」的细胞器是？", "answer": "线粒体", "wrongs": ["叶绿体", "核糖体", "高尔基体"], "explanation": "线粒体是有氧呼吸主要场所，供能。"},
-  {"title": "选什么？", "mode": "preset", "stem": "光合作用的场所是？", "answer": "叶绿体", "wrongs": ["线粒体", "液泡", "细胞核"], "explanation": "叶绿体含叶绿素，进行光合作用。"},
-  {"title": "选什么？", "mode": "preset", "stem": "DNA 的双螺旋结构由谁提出？", "answer": "沃森和克里克", "wrongs": ["孟德尔", "达尔文", "摩尔根"], "explanation": "1953 年 Watson & Crick 提出双螺旋。"},
-  {"title": "选什么？", "mode": "preset", "stem": "人体最大的器官是？", "answer": "皮肤", "wrongs": ["肝脏", "肺", "大脑"], "explanation": "皮肤是人体最大器官。"},
-  {"title": "选什么？", "mode": "preset", "stem": "遗传学奠基人「豌豆实验」的作者是？", "answer": "孟德尔", "wrongs": ["摩尔根", "达尔文", "林奈"], "explanation": "孟德尔豌豆杂交发现分离/自由组合定律。"},
-  {"title": "选什么？", "mode": "preset", "stem": "血液中负责运输氧气的是？", "answer": "红细胞", "wrongs": ["白细胞", "血小板", "血浆"], "explanation": "红细胞含血红蛋白运氧。"},
-  {"title": "选什么？", "mode": "preset", "stem": "植物细胞有而动物细胞没有的结构是？", "answer": "细胞壁", "wrongs": ["细胞膜", "细胞核", "线粒体"], "explanation": "细胞壁（及叶绿体/大液泡）为植物特有。"},
-  {"title": "选什么？", "mode": "preset", "stem": "生物分类的基本单位是？", "answer": "种", "wrongs": ["属", "科", "目"], "explanation": "界门纲目科属种，种为基本单位。"},
-  {"title": "选什么？", "mode": "preset", "stem": "胰岛素的主要作用是？", "answer": "降低血糖", "wrongs": ["升高血糖", "促进消化", "运输氧气"], "explanation": "胰岛素促进血糖摄取利用，降血糖。"},
-  {"title": "选什么？", "mode": "preset", "stem": "「自然选择」学说的提出者是？", "answer": "达尔文", "wrongs": ["拉马克", "孟德尔", "赫胥黎"], "explanation": "达尔文《物种起源》提出自然选择。"},
-  {"title": "选什么？", "mode": "preset", "stem": "人体神经系统的基本单位是？", "answer": "神经元", "wrongs": ["神经胶质", "突触", "反射弧"], "explanation": "神经元（神经细胞）为结构功能单位。"},
-  {"title": "选什么？", "mode": "preset", "stem": "生态系统中把有机物分解为无机物的是？", "answer": "分解者", "wrongs": ["生产者", "消费者", "捕食者"], "explanation": "细菌真菌等分解者完成分解。"},
-  {"title": "选什么？", "mode": "preset", "stem": "正常人体细胞染色体数目是？", "answer": "46 条", "wrongs": ["23 条", "48 条", "22 条"], "explanation": "23 对共 46 条。"},
-  {"title": "选什么？", "mode": "preset", "stem": "植物蒸腾作用水分散失的「门户」是？", "answer": "气孔", "wrongs": ["根毛", "导管", "筛管"], "explanation": "气孔为气体交换与蒸腾门户。"},
-  {"title": "选什么？", "mode": "preset", "stem": "ATP 在细胞中的角色是？", "answer": "直接能源物质", "wrongs": ["遗传物质", "储能脂肪", "结构蛋白"], "explanation": "ATP 为生命活动直接供能。"},
-  {"title": "选什么？", "mode": "preset", "stem": "下列属于原核生物的是？", "answer": "大肠杆菌", "wrongs": ["酵母菌", "草履虫", "衣藻"], "explanation": "细菌为原核；其余为真核。"}
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "细胞中被称为「动力工厂」的细胞器是？",
+  "answer": "线粒体",
+  "wrongs": [
+   "叶绿体",
+   "核糖体",
+   "高尔基体"
+  ],
+  "explanation": "线粒体是有氧呼吸主要场所，供能。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "光合作用的场所是？",
+  "answer": "叶绿体",
+  "wrongs": [
+   "线粒体",
+   "液泡",
+   "细胞核"
+  ],
+  "explanation": "叶绿体含叶绿素，进行光合作用。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "DNA 的双螺旋结构由谁提出？",
+  "answer": "沃森和克里克",
+  "wrongs": [
+   "孟德尔",
+   "达尔文",
+   "摩尔根"
+  ],
+  "explanation": "1953 年 Watson & Crick 提出双螺旋。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "人体最大的器官是？",
+  "answer": "皮肤",
+  "wrongs": [
+   "肝脏",
+   "肺",
+   "大脑"
+  ],
+  "explanation": "皮肤是人体最大器官。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "遗传学奠基人「豌豆实验」的作者是？",
+  "answer": "孟德尔",
+  "wrongs": [
+   "摩尔根",
+   "达尔文",
+   "林奈"
+  ],
+  "explanation": "孟德尔豌豆杂交发现分离/自由组合定律。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "血液中负责运输氧气的是？",
+  "answer": "红细胞",
+  "wrongs": [
+   "白细胞",
+   "血小板",
+   "血浆"
+  ],
+  "explanation": "红细胞含血红蛋白运氧。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "植物细胞有而动物细胞没有的结构是？",
+  "answer": "细胞壁",
+  "wrongs": [
+   "细胞膜",
+   "细胞核",
+   "线粒体"
+  ],
+  "explanation": "细胞壁（及叶绿体/大液泡）为植物特有。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "生物分类的基本单位是？",
+  "answer": "种",
+  "wrongs": [
+   "属",
+   "科",
+   "目"
+  ],
+  "explanation": "界门纲目科属种，种为基本单位。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "胰岛素的主要作用是？",
+  "answer": "降低血糖",
+  "wrongs": [
+   "升高血糖",
+   "促进消化",
+   "运输氧气"
+  ],
+  "explanation": "胰岛素促进血糖摄取利用，降血糖。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "「自然选择」学说的提出者是？",
+  "answer": "达尔文",
+  "wrongs": [
+   "拉马克",
+   "孟德尔",
+   "赫胥黎"
+  ],
+  "explanation": "达尔文《物种起源》提出自然选择。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "人体神经系统的基本单位是？",
+  "answer": "神经元",
+  "wrongs": [
+   "神经胶质",
+   "突触",
+   "反射弧"
+  ],
+  "explanation": "神经元（神经细胞）为结构功能单位。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "生态系统中把有机物分解为无机物的是？",
+  "answer": "分解者",
+  "wrongs": [
+   "生产者",
+   "消费者",
+   "捕食者"
+  ],
+  "explanation": "细菌真菌等分解者完成分解。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "正常人体细胞染色体数目是？",
+  "answer": "46 条",
+  "wrongs": [
+   "23 条",
+   "48 条",
+   "22 条"
+  ],
+  "explanation": "23 对共 46 条。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "植物蒸腾作用水分散失的「门户」是？",
+  "answer": "气孔",
+  "wrongs": [
+   "根毛",
+   "导管",
+   "筛管"
+  ],
+  "explanation": "气孔为气体交换与蒸腾门户。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "ATP 在细胞中的角色是？",
+  "answer": "直接能源物质",
+  "wrongs": [
+   "遗传物质",
+   "储能脂肪",
+   "结构蛋白"
+  ],
+  "explanation": "ATP 为生命活动直接供能。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "下列属于原核生物的是？",
+  "answer": "大肠杆菌",
+  "wrongs": [
+   "酵母菌",
+   "草履虫",
+   "衣藻"
+  ],
+  "explanation": "细菌为原核；其余为真核。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "Aa×Aa 后代表现型显:隐比例为？",
+  "answer": "3:1",
+  "wrongs": [
+   "1:1",
+   "1:2:1",
+   "9:3:3:1"
+  ],
+  "explanation": "分离定律显性 3 隐性 1。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "AaBb 自交（独立遗传）表现型比例为？",
+  "answer": "9:3:3:1",
+  "wrongs": [
+   "3:1",
+   "1:1:1:1",
+   "1:2:1"
+  ],
+  "explanation": "自由组合双杂合自交。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "人体细胞有丝分裂后期染色体数为？",
+  "answer": "92",
+  "wrongs": [
+   "46",
+   "23",
+   "184"
+  ],
+  "explanation": "后期着丝粒分裂加倍 46→92。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "DNA 复制的方式是？",
+  "answer": "半保留复制",
+  "wrongs": [
+   "全保留复制",
+   "分散复制",
+   "随机复制"
+  ],
+  "explanation": "子代各含一条母链。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "生态系统能量传递效率约为？",
+  "answer": "10%~20%",
+  "wrongs": [
+   "50%",
+   "80%",
+   "1%"
+  ],
+  "explanation": "营养级间约一成到两成。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "伴 X 隐性遗传的特点是？",
+  "answer": "男患者多于女患者",
+  "wrongs": [
+   "女患者多于男患者",
+   "代代相传",
+   "只传男性"
+  ],
+  "explanation": "男性单 X 即表现。"
+ }
 ]

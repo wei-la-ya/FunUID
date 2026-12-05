@@ -1,18 +1,288 @@
 [
-  {"title": "选什么？", "mode": "preset", "stem": "一个三角形两边长 3 和 5，第三边不可能是？", "answer": "8", "wrongs": ["4", "5", "7"], "explanation": "第三边须满足 2<x<8，8 不满足（退化）。"},
-  {"title": "选什么？", "mode": "preset", "stem": "方程 x² - 5x + 6 = 0 的两根之和为？", "answer": "5", "wrongs": ["6", "-5", "1"], "explanation": "韦达定理 x1+x2=5（根为 2,3）。"},
-  {"title": "选什么？", "mode": "preset", "stem": "圆的半径扩大 2 倍，面积扩大几倍？", "answer": "4 倍", "wrongs": ["2 倍", "8 倍", "6 倍"], "explanation": "面积 ∝ r²，故 4 倍。"},
-  {"title": "选什么？", "mode": "preset", "stem": "1 到 100 的自然数之和为？", "answer": "5050", "wrongs": ["5000", "10000", "4950"], "explanation": "高斯求和 (1+100)*100/2=5050。"},
-  {"title": "选什么？", "mode": "preset", "stem": "sin 30° 的值是？", "answer": "1/2", "wrongs": ["√3/2", "√2/2", "1"], "explanation": "sin30°=0.5。"},
-  {"title": "选什么？", "mode": "preset", "stem": "掷一枚均匀硬币两次，两次都正面的概率？", "answer": "1/4", "wrongs": ["1/2", "1/3", "3/4"], "explanation": "(1/2)*(1/2)=1/4。"},
-  {"title": "选什么？", "mode": "preset", "stem": "等差数列 2,5,8,… 的第 10 项是？", "answer": "29", "wrongs": ["30", "28", "32"], "explanation": "a10=2+9*3=29。"},
-  {"title": "选什么？", "mode": "preset", "stem": "log₂8 等于？", "answer": "3", "wrongs": ["2", "4", "8"], "explanation": "2³=8。"},
-  {"title": "选什么？", "mode": "preset", "stem": "直角三角形两直角边 3、4，斜边为？", "answer": "5", "wrongs": ["7", "6", "√7"], "explanation": "勾股 3²+4²=5²。"},
-  {"title": "选什么？", "mode": "preset", "stem": "函数 y = x² 在 x=2 处的切线斜率？", "answer": "4", "wrongs": ["2", "8", "1"], "explanation": "y'=2x，x=2 时 4。（亦可用导数定义）"},
-  {"title": "选什么？", "mode": "preset", "stem": "集合 A={1,2}, B={2,3}，A∩B 为？", "answer": "{2}", "wrongs": ["{1,2,3}", "{1,3}", "∅"], "explanation": "交集取公共元素 2。"},
-  {"title": "选什么？", "mode": "preset", "stem": "把 0.25 化为分数是？", "answer": "1/4", "wrongs": ["1/2", "2/5", "1/5"], "explanation": "0.25=25/100=1/4。"},
-  {"title": "选什么？", "mode": "preset", "stem": "正六边形内角和为？", "answer": "720°", "wrongs": ["360°", "540°", "1080°"], "explanation": "(6-2)*180=720。"},
-  {"title": "选什么？", "mode": "preset", "stem": "若 a>b>0，则下列一定成立的是？", "answer": "a²>b²", "wrongs": ["1/a>1/b", "a-c<b-c", "|a|<|b|"], "explanation": "正数平方保序；倒数反序。"},
-  {"title": "选什么？", "mode": "preset", "stem": "复数 i² 等于？", "answer": "-1", "wrongs": ["1", "i", "-i"], "explanation": "虚数单位定义 i²=-1。"},
-  {"title": "选什么？", "mode": "preset", "stem": "从 5 人中选 2 人，组合数 C(5,2) 为？", "answer": "10", "wrongs": ["20", "5", "25"], "explanation": "5*4/2=10。"}
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "一个三角形两边长 3 和 5，第三边不可能是？",
+  "answer": "8",
+  "wrongs": [
+   "4",
+   "5",
+   "7"
+  ],
+  "explanation": "第三边须满足 2<x<8，8 不满足（退化）。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "方程 x² - 5x + 6 = 0 的两根之和为？",
+  "answer": "5",
+  "wrongs": [
+   "6",
+   "-5",
+   "1"
+  ],
+  "explanation": "韦达定理 x1+x2=5（根为 2,3）。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "圆的半径扩大 2 倍，面积扩大几倍？",
+  "answer": "4 倍",
+  "wrongs": [
+   "2 倍",
+   "8 倍",
+   "6 倍"
+  ],
+  "explanation": "面积 ∝ r²，故 4 倍。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "1 到 100 的自然数之和为？",
+  "answer": "5050",
+  "wrongs": [
+   "5000",
+   "10000",
+   "4950"
+  ],
+  "explanation": "高斯求和 (1+100)*100/2=5050。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "sin 30° 的值是？",
+  "answer": "1/2",
+  "wrongs": [
+   "√3/2",
+   "√2/2",
+   "1"
+  ],
+  "explanation": "sin30°=0.5。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "掷一枚均匀硬币两次，两次都正面的概率？",
+  "answer": "1/4",
+  "wrongs": [
+   "1/2",
+   "1/3",
+   "3/4"
+  ],
+  "explanation": "(1/2)*(1/2)=1/4。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "等差数列 2,5,8,… 的第 10 项是？",
+  "answer": "29",
+  "wrongs": [
+   "30",
+   "28",
+   "32"
+  ],
+  "explanation": "a10=2+9*3=29。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "log₂8 等于？",
+  "answer": "3",
+  "wrongs": [
+   "2",
+   "4",
+   "8"
+  ],
+  "explanation": "2³=8。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "直角三角形两直角边 3、4，斜边为？",
+  "answer": "5",
+  "wrongs": [
+   "7",
+   "6",
+   "√7"
+  ],
+  "explanation": "勾股 3²+4²=5²。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "函数 y = x² 在 x=2 处的切线斜率？",
+  "answer": "4",
+  "wrongs": [
+   "2",
+   "8",
+   "1"
+  ],
+  "explanation": "y'=2x，x=2 时 4。（亦可用导数定义）",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "集合 A={1,2}, B={2,3}，A∩B 为？",
+  "answer": "{2}",
+  "wrongs": [
+   "{1,2,3}",
+   "{1,3}",
+   "∅"
+  ],
+  "explanation": "交集取公共元素 2。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "把 0.25 化为分数是？",
+  "answer": "1/4",
+  "wrongs": [
+   "1/2",
+   "2/5",
+   "1/5"
+  ],
+  "explanation": "0.25=25/100=1/4。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "正六边形内角和为？",
+  "answer": "720°",
+  "wrongs": [
+   "360°",
+   "540°",
+   "1080°"
+  ],
+  "explanation": "(6-2)*180=720。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "若 a>b>0，则下列一定成立的是？",
+  "answer": "a²>b²",
+  "wrongs": [
+   "1/a>1/b",
+   "a-c<b-c",
+   "|a|<|b|"
+  ],
+  "explanation": "正数平方保序；倒数反序。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "复数 i² 等于？",
+  "answer": "-1",
+  "wrongs": [
+   "1",
+   "i",
+   "-i"
+  ],
+  "explanation": "虚数单位定义 i²=-1。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "从 5 人中选 2 人，组合数 C(5,2) 为？",
+  "answer": "10",
+  "wrongs": [
+   "20",
+   "5",
+   "25"
+  ],
+  "explanation": "5*4/2=10。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "三角形两边 3 和 5，第三边为整数时最大是？",
+  "answer": "7",
+  "wrongs": [
+   "8",
+   "6",
+   "9"
+  ],
+  "explanation": "2<x<8，整数最大 7。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "等差数列 a1=2,d=3 的前 10 项和为？",
+  "answer": "155",
+  "wrongs": [
+   "145",
+   "165",
+   "290"
+  ],
+  "explanation": "S=10*2+45*3=155。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "袋中 3 红 2 白，任取 2 球同色的概率？",
+  "answer": "2/5",
+  "wrongs": [
+   "1/2",
+   "3/5",
+   "1/5"
+  ],
+  "explanation": "(C3,2+C2,2)/C5,2=4/10=2/5。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "y=x²-4x+3 的最小值为？",
+  "answer": "-1",
+  "wrongs": [
+   "0",
+   "3",
+   "1"
+  ],
+  "explanation": "顶点 x=2，y=4-8+3=-1。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "半径 2 的圆中弦长 2√3，圆心到弦距离为？",
+  "answer": "1",
+  "wrongs": [
+   "√3",
+   "2",
+   "√2"
+  ],
+  "explanation": "d=√(4-3)=1。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "(1+i)² 等于？",
+  "answer": "2i",
+  "wrongs": [
+   "2",
+   "0",
+   "1+2i"
+  ],
+  "explanation": "1+2i+i²=2i。"
+ }
 ]

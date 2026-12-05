@@ -1,560 +1,1042 @@
 [
-  {
-    "code": "def ${f1}(num, target=[]):\n    target.append(num)\n    return target\n\nprint(${f1}(${n1}))\nprint(${f1}(${n2}))\nprint(${f1}(${n3}))",
-    "vars": {
-      "f1": {
-        "type": "var"
-      },
-      "n1": {
-        "type": "int",
-        "min": 1,
-        "max": 9
-      },
-      "n2": {
-        "type": "int",
-        "min": 1,
-        "max": 9
-      },
-      "n3": {
-        "type": "int",
-        "min": 1,
-        "max": 9
-      }
-    },
-    "wrongs": [
-      "[${n1}]\n[${n2}]\n[${n3}]",
-      "[${n1}]\n[${n1}, ${n2}]\n[${n1}, ${n2}, ${n3}]",
-      "[${n1}, ${n2}, ${n3}]\n[${n1}, ${n2}, ${n3}]\n[${n1}, ${n2}, ${n3}]"
-    ],
-    "explanation": "Python 的默认参数在函数定义时只被求值一次。target=[] 是共享的！三次调用依次往同一个列表追加元素，最终输出累加结果。"
-  },
-  {
-    "code": "${v1} = [1, 2, 3, 4]\n${v2} = ${v1}\n${v1} = ${v1} + [5]\nprint(${v2})",
-    "vars": {
-      "v1": {
-        "type": "var"
-      },
-      "v2": {
-        "type": "var",
-        "exclude": [
-          "v1"
-        ]
-      }
-    },
-    "wrongs": [
-      "[1, 2, 3, 4, 5]",
-      "[1, 2, 3]",
-      "Error"
-    ],
-    "explanation": "${v1} = ${v1} + [5] 创建了新列表对象，${v1} 指向新对象。${v2} 仍指向原来的 [1, 2, 3, 4]。注意：如果是 ${v1} += [5]，则会原地修改，${v2} 也会变化。"
-  },
-  {
-    "code": "x = ${n1}\nprint(x << ${n2})",
-    "vars": {
-      "n1": {
-        "type": "int",
-        "min": 1,
-        "max": 5
-      },
-      "n2": {
-        "type": "int",
-        "min": 1,
-        "max": 3
-      }
-    },
-    "wrongs": [
-      "${n1}",
-      "${n1 * n2}",
-      "${n1 >> n2}"
-    ],
-    "explanation": "<< 是左移位运算符。${n1} 的二进制左移 ${n2} 位，相当于 ${n1} * 2^${n2} = ${n1 << n2}。"
-  },
-  {
-    "code": "print(1 == True)\nprint(1 is True)\nprint([] == [])\nprint([] is [])",
-    "wrongs": [
-      "True True True True",
-      "True True False False",
-      "False False True False"
-    ],
-    "explanation": "== 比较值，is 比较内存地址。1 == True → True（bool 是 int 子类）；1 is True → False；[] == [] → True；[] is [] → False。"
-  },
-  {
-    "code": "def ${f1}(a, b=[]):\n    b.append(a)\n    return b\n\nprint(${f1}(${n1}, [${n2}]))\nprint(${f1}(${n3}))",
-    "vars": {
-      "f1": {
-        "type": "var"
-      },
-      "n1": {
-        "type": "int",
-        "min": 1,
-        "max": 9
-      },
-      "n2": {
-        "type": "int",
-        "min": 1,
-        "max": 9
-      },
-      "n3": {
-        "type": "int",
-        "min": 1,
-        "max": 9
-      }
-    },
-    "wrongs": [
-      "[${n2}, ${n1}]\n[${n2}]",
-      "[${n2}, ${n1}]\n[${n2}, ${n3}]",
-      "[${n2}, ${n1}]\n[${n3}]"
-    ],
-    "explanation": "第一个调用传入显式列表 [${n2}]，返回 [${n2}, ${n1}]。第二个调用使用默认参数 b=[]，返回 [${n3}]。注意：虽然默认参数只初始化一次，但这里第二次调用是第一次使用默认参数。"
-  },
-  {
-    "code": "${v1} = {1, 2, 3}\n${v2} = {2, 3, 4}\nprint(${v1} ^ ${v2})",
-    "vars": {
-      "v1": {
-        "type": "var"
-      },
-      "v2": {
-        "type": "var",
-        "exclude": [
-          "v1"
-        ]
-      }
-    },
-    "wrongs": [
-      "{2, 3}",
-      "{1, 2, 3, 4}",
-      "set()"
-    ],
-    "explanation": "^ 是对称差集运算符，返回只在 ${v1} 或只在 ${v2} 中的元素。{1, 2, 3} 和 {2, 3, 4} 的对称差集是 {1, 4}。"
-  },
-  {
-    "mode": "preset",
-    "code": "t = (1, 2, [3, 4])\nt[2] += [5]\nprint(t)",
-    "answer": "报错，且t被修改为 (1, 2, [3, 4, 5])",
-    "wrongs": [
-      "(1, 2, [3, 4, 5])",
-      "(1, 2, [3, 4])",
-      "Error"
-    ],
-    "explanation": "元组不可变，但元组中的列表可变。t[2] += [5] 会先原地修改列表为 [3, 4, 5]，然后抛出 TypeError（元组不支持 item assignment）。这是 Python 的经典 gotcha！"
-  },
-  {
-    "code": "${v1} = [[0]] * 3\n${v1}[0][0] = 1\nprint(${v1})",
-    "vars": {
-      "v1": {
-        "type": "var"
-      }
-    },
-    "wrongs": [
-      "[[1], [0], [0]]",
-      "[[0], [0], [0]]",
-      "Error"
-    ],
-    "explanation": "[[0]] * 3 创建的是三个对同一个内层列表 [0] 的引用。修改 ${v1}[0][0] 时，三个子列表都会变成 [1]。正确做法：[[0] for _ in range(3)]。"
-  },
-  {
-    "code": "def ${f1}():\n    try:\n        return 1\n    finally:\n        return 2\n\nprint(${f1}())",
-    "vars": {
-      "f1": {
-        "type": "var"
-      }
-    },
-    "wrongs": [
-      "1",
-      "None",
-      "Error"
-    ],
-    "explanation": "finally 块中的 return 会覆盖 try 块中的 return。无论 try 中是否 return，finally 都会执行，且 finally 中的 return 会成为函数的返回值。所以输出 2。"
-  },
-  {
-    "code": "print(round(2.5))\nprint(round(3.5))",
-    "wrongs": [
-      "3\n4",
-      "2\n3",
-      "3\n3"
-    ],
-    "explanation": "Python 3 的 round() 使用银行家舍入法（四舍六入五成双）：round(2.5) → 2（2是偶数），round(3.5) → 4（4是偶数）。"
-  },
-  {
-    "code": "print('a' * True)\nprint('a' * False)",
-    "wrongs": [
-      "a\n0",
-      "\n\n",
-      "Error"
-    ],
-    "explanation": "在 Python 中，bool 是 int 的子类，True == 1，False == 0。所以 'a' * True → 'a'，'a' * False → ''（空字符串）。"
-  },
-  {
-    "code": "${v1} = {1, 2, 3}\n${v2} = {3, 4, 5}\nprint(${v1} & ${v2})",
-    "vars": {
-      "v1": {
-        "type": "var"
-      },
-      "v2": {
-        "type": "var",
-        "exclude": [
-          "v1"
-        ]
-      }
-    },
-    "wrongs": [
-      "{1, 2, 3, 4, 5}",
-      "{1, 2, 4, 5}",
-      "set()"
-    ],
-    "explanation": "& 是集合的交集运算符，返回同时在两个集合中的元素。{1, 2, 3} 和 {3, 4, 5} 的交集是 {3}。"
-  },
-  {
-    "code": "d = {'a': 1}\nprint(d.get('b', 2))\nprint(d.get('b'))",
-    "wrongs": [
-      "2\n2",
-      "None\nNone",
-      "Error"
-    ],
-    "explanation": "dict.get(key, default) 在键不存在时返回默认值。d.get('b', 2) 返回默认值 2；d.get('b') 没有默认值，返回 None。get 方法不会修改原字典。"
-  },
-  {
-    "code": "a, *${v1}, c = [1, 2, 3, 4, 5]\nprint(${v1})",
-    "vars": {
-      "v1": {
-        "type": "var"
-      }
-    },
-    "wrongs": [
-      "[1, 2, 3, 4]",
-      "[2, 3, 4, 5]",
-      "Error"
-    ],
-    "explanation": "这是 Python 的扩展解包。a 获得第一个元素 1，c 获得最后一个元素 5，*${v1} 获得中间的剩余元素 [2, 3, 4]。"
-  },
-  {
-    "code": "lst = [1, 2, 3, 4, 5]\nlst[1:3] = [10, 20, 30]\nprint(len(lst))",
-    "wrongs": [
-      "5",
-      "7",
-      "Error"
-    ],
-    "explanation": "列表切片赋值可以用不同数量的元素替换切片。lst[1:3] 是 [2, 3]（2个元素），将其替换为 [10, 20, 30]（3个元素），列表长度从 5 变为 6。"
-  },
-  {
-    "code": "print([x for x in range(10) if x % 2 == 0])",
-    "wrongs": [
-      "[1, 3, 5, 7, 9]",
-      "[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]",
-      "Error"
-    ],
-    "explanation": "列表推导式的 if 子句用于过滤元素。x % 2 == 0 筛选出 0~9 中的偶数，结果是 [0, 2, 4, 6, 8]。"
-  },
-  {
-    "code": "print(all([1, 2, 0, 4]))\nprint(any([0, '', None, 1]))",
-    "wrongs": [
-      "True\nFalse",
-      "False\nFalse",
-      "True\nTrue"
-    ],
-    "explanation": "all() 在所有元素为 truthy 时返回 True，0 是 falsy 所以返回 False。any() 在任一元素为 truthy 时返回 True，1 是 truthy 所以返回 True。"
-  },
-  {
-    "code": "words = ['apple', 'banana', 'kiwi']\nprint(max(words, key=len))",
-    "wrongs": [
-      "apple",
-      "kiwi",
-      "None"
-    ],
-    "explanation": "max(key=len) 返回长度最大的字符串。'banana' 长度为 6，是三个单词中最长的。"
-  },
-  {
-    "code": "for i, v in enumerate(['a', 'b'], 1):\n    print(i, end=' ')",
-    "wrongs": [
-      "0 1 ",
-      "1 2 ",
-      "a b "
-    ],
-    "explanation": "enumerate 的第二个参数指定起始索引。enumerate(['a', 'b'], 1) 产生 (1, 'a') 和 (2, 'b')，所以输出 1 2。"
-  },
-  {
-    "code": "a = [1, 2, 3]\nb = ['a', 'b']\nprint(list(zip(a, b)))",
-    "wrongs": [
-      "[(1, 'a'), (2, 'b'), (3, None)]",
-      "[(1, 'a'), (2, 'b'), (3, 'b')]",
-      "Error"
-    ],
-    "explanation": "zip 以最短的可迭代对象为准，超出部分被截断，不会填充 None。所以只产生两个元组。"
-  },
-  {
-    "code": "d = {'a': 1}\nprint(d.pop('b', 'default'))\nprint(d.pop('a'))",
-    "wrongs": [
-      "default\ndefault",
-      "None\nNone",
-      "Error"
-    ],
-    "explanation": "dict.pop(key, default) 在键不存在时返回默认值。d.pop('b', 'default') → 'default'；d.pop('a') → 1。"
-  },
-  {
-    "code": "print(','.join([]))\nprint(','.join(['a']))",
-    "wrongs": [
-      ",\na",
-      "Error\na",
-      "None\na"
-    ],
-    "explanation": "str.join 空列表返回空字符串，不会报错。','.join(['a']) 只有一个元素，直接返回 'a'，不需要分隔符。"
-  },
-  {
-    "code": "lst = [3, 1, 2]\nprint(lst.sort())\nprint(lst)",
-    "wrongs": [
-      "[1, 2, 3]\n[1, 2, 3]",
-      "None\nNone",
-      "[3, 1, 2]\n[1, 2, 3]"
-    ],
-    "explanation": "list.sort() 是原地排序，返回 None。排序后 lst 变为 [1, 2, 3]。sorted(lst) 才会返回新列表。"
-  },
-  {
-    "code": "print('abc' * 2)\nprint(2 * 'abc')",
-    "wrongs": [
-      "abcabc\nError",
-      "abcabc\nabcabc ",
-      "Error\nError"
-    ],
-    "explanation": "Python 中字符串乘法支持 'abc' * 2 和 2 * 'abc'，结果都是 'abcabc'。"
-  },
-  {
-    "code": "print(True + True)\nprint(True * 10)",
-    "wrongs": [
-      "TrueTrue\nTrueTrueTrueTrueTrueTrueTrueTrueTrueTrue",
-      "Error\nError",
-      "2\n1"
-    ],
-    "explanation": "bool 是 int 的子类，True == 1。所以 True + True = 2，True * 10 = 10。"
-  },
-  {
-    "code": "lst = [1, 2, 3]\nprint(lst.reverse())\nprint(lst)",
-    "wrongs": [
-      "[3, 2, 1]\n[3, 2, 1]",
-      "None\nNone",
-      "[1, 2, 3]\n[3, 2, 1]"
-    ],
-    "explanation": "list.reverse() 是原地反转，返回 None。反转后 lst 变为 [3, 2, 1]。"
-  },
-  {
-    "code": "d = {'a': 1}\nprint(d.update({'b': 2}))\nprint(d)",
-    "wrongs": [
-      "None\n{'a': 1}",
-      "None\n{'a': 1, 'b': 2}",
-      "{'b': 2}\n{'a': 1, 'b': 2}"
-    ],
-    "explanation": "dict.update() 是原地更新，返回 None。更新后 d 包含 {'a': 1, 'b': 2}。"
-  },
-  {
-    "code": "s = {1, 2, 3}\ns.discard(4)\nprint(len(s))",
-    "wrongs": [
-      "2",
-      "Error",
-      "4"
-    ],
-    "explanation": "set.discard(x) 在元素不存在时不会报错，静默忽略。所以集合长度仍为 3。remove(4) 才会抛出 KeyError。"
-  },
-  {
-    "code": "print('a b c'.split())\nprint('a  b  c'.split())\nprint('a,b,c'.split())",
-    "wrongs": [
-      "['a', 'b', 'c']\n['a', '', 'b', '', 'c']\n['a', 'b', 'c']",
-      "['a', 'b', 'c']\n['a', 'b', 'c']\n['a,b,c']",
-      "['a', 'b', 'c']\n['a', 'b', 'c']\n['a', 'b', 'c']"
-    ],
-    "explanation": "split() 不带参数时按任意空白字符分割，且自动去除空字符串。split() 对 'a,b,c' 不分割逗号，返回 ['a,b,c']。"
-  },
-  {
-    "code": "print([1, 2, 1, 1, 3].count(1))",
-    "wrongs": [
-      "1",
-      "4",
-      "Error"
-    ],
-    "explanation": "list.count(x) 返回元素 x 在列表中出现的次数。[1, 2, 1, 1, 3] 中 1 出现了 3 次。"
-  },
-  {
-    "mode": "preset",
-    "code": "print(min([]))",
-    "answer": "Error",
-    "wrongs": [
-      "None",
-      "0",
-      "[]"
-    ],
-    "explanation": "min() 传入空可迭代对象会抛出 ValueError：min() arg is an empty sequence。"
-  },
-  {
-    "code": "print(sum(range(5)))",
-    "wrongs": [
-      "5",
-      "15",
-      "Error"
-    ],
-    "explanation": "range(5) 产生 0, 1, 2, 3, 4。sum 求和为 0+1+2+3+4 = 10。"
-  },
-  {
-    "mode": "preset",
-    "code": "print([1, 2, 3].index(4))",
-    "answer": "Error",
-    "wrongs": [
-      "-1",
-      "None",
-      "3"
-    ],
-    "explanation": "list.index(x) 在元素不存在时抛出 ValueError。不像 find() 方法会返回 -1。"
-  },
-  {
-    "code": "print('abc'.find('d'))",
-    "wrongs": [
-      "None",
-      "Error",
-      "-1"
-    ],
-    "explanation": "str.find(x) 在子串不存在时返回 -1，不会报错。这与 list.index() 的行为不同。"
-  },
-  {
-    "code": "print(chr(97))\nprint(ord('a'))",
-    "wrongs": [
-      "a\n97",
-      "97\na",
-      "'a'\n97"
-    ],
-    "explanation": "chr(97) 返回 Unicode 码点 97 对应的字符 'a'。ord('a') 返回字符 'a' 的 Unicode 码点 97。"
-  },
-  {
-    "code": "print(divmod(10, 3))",
-    "wrongs": [
-      "(3, 1)",
-      "3.3333333333333335",
-      "(3, 0)"
-    ],
-    "explanation": "divmod(a, b) 返回 (a // b, a % b)。10 // 3 = 3，10 % 3 = 1，所以结果是 (3, 1)。"
-  },
-  {
-    "code": "print(pow(2, 3, 5))",
-    "wrongs": [
-      "8",
-      "32",
-      "Error"
-    ],
-    "explanation": "pow(2, 3, 5) 计算 2^3 % 5 = 8 % 5 = 3。第三个参数是取模运算。"
-  },
-  {
-    "code": "print(bool([0]))\nprint(bool([]))",
-    "wrongs": [
-      "False\nFalse",
-      "True\nTrue",
-      "False\nTrue"
-    ],
-    "explanation": "非空列表都是 truthy，即使元素是 0。[0] 是 truthy → True。空列表 [] 是 falsy → False。"
-  },
-  {
-    "code": "print(any([]))\nprint(all([]))",
-    "wrongs": [
-      "False\nFalse",
-      "True\nTrue",
-      "False\nTrue"
-    ],
-    "explanation": "any([]) → False（空序列中没有 truthy 元素）。all([]) → True（空序列中没有 falsy 元素）。这是 Python 的设计约定。"
-  },
-  {
-    "code": "print(list(reversed([1, 2, 3])))",
-    "wrongs": [
-      "[3, 2, 1]",
-      "[1, 2, 3]",
-      "Error"
-    ],
-    "explanation": "reversed() 返回反向迭代器，不会原地修改原列表。需要用 list() 转换为列表。"
-  },
-  {
-    "code": "print(next(iter([1, 2, 3])))",
-    "wrongs": [
-      "1",
-      "[1, 2, 3]",
-      "Error"
-    ],
-    "explanation": "iter([1, 2, 3]) 创建迭代器，next() 返回第一个元素 1。再次 next() 会返回 2。"
-  },
-  {
-    "code": "print({1, 2}.issubset({1, 2, 3}))",
-    "wrongs": [
-      "False",
-      "{1, 2}",
-      "Error"
-    ],
-    "explanation": "{1, 2} 的所有元素都在 {1, 2, 3} 中，所以 issubset 返回 True。issuperset 则是超集判断。"
-  },
-  {
-    "code": "print('  hello  '.strip())\nprint('xxhelloxx'.strip('x'))",
-    "wrongs": [
-      "hello\nhello",
-      "  hello  \nxxhelloxx",
-      "hello\nxxhelloxx"
-    ],
-    "explanation": "strip() 不带参数去除首尾空白字符。strip('x') 去除首尾的 'x' 字符。"
-  },
-  {
-    "code": "a = [[1], [2]]\nb = a.copy()\nb[0][0] = 99\nprint(a)",
-    "wrongs": [
-      "[[1], [2]]",
-      "[[99], [2]]",
-      "Error"
-    ],
-    "explanation": "list.copy() 是浅拷贝，嵌套列表仍然是引用。b[0][0] = 99 修改的是同一个内层列表，所以 a 也变为 [[99], [2]]。"
-  },
-  {
-    "code": "print(tuple([1, 2, 3]))\nprint(tuple('abc'))",
-    "wrongs": [
-      "(1, 2, 3)\n('a', 'b', 'c')",
-      "[1, 2, 3]\n['a', 'b', 'c']",
-      "Error"
-    ],
-    "explanation": "tuple() 将可迭代对象转换为元组。tuple([1, 2, 3]) → (1, 2, 3)。tuple('abc') → ('a', 'b', 'c')。"
-  },
-  {
-    "code": "print(dict.fromkeys(['a', 'b'], 0))",
-    "wrongs": [
-      "{'a': 0, 'b': 0}",
-      "{'a': ['a', 'b'], 'b': ['a', 'b']}",
-      "Error"
-    ],
-    "explanation": "dict.fromkeys(keys, value) 用指定的键创建字典，所有值都设为同一个 value。所以结果是 {'a': 0, 'b': 0}。"
-  },
-  {
-    "code": "print('aaa'.replace('a', 'b', 2))",
-    "wrongs": [
-      "bbb",
-      "baa",
-      "aba"
-    ],
-    "explanation": "str.replace(old, new, count) 的 count 参数限制最大替换次数。'aaa'.replace('a', 'b', 2) 只替换前两个 'a'，结果是 'bba'。"
-  },
-  {
-    "code": "print([1, 2, 3][::-1])\nprint('abc'[::-1])",
-    "wrongs": [
-      "[3, 2, 1]\n'cba'",
-      "[1, 2, 3]\n'abc'",
-      "Error"
-    ],
-    "explanation": "[::-1] 是切片步长为 -1，表示反转。列表和字符串都支持，结果分别是 [3, 2, 1] 和 'cba'。"
-  },
-  {
-    "code": "print(3 * [1, 2])\nprint([1, 2] * 3)",
-    "wrongs": [
-      "[1, 2, 1, 2, 1, 2]\nError",
-      "[3, 6]\n[3, 6]",
-      "Error\nError"
-    ],
-    "explanation": "列表乘法支持 n * list 和 list * n，结果相同。[1, 2] * 3 = [1, 2, 1, 2, 1, 2]。"
-  },
-  {
-    "mode": "preset",
-    "code": "x = 1\nprint(f'{x}')\nprint(f'{}')",
-    "answer": "Error",
-    "wrongs": [
-      "1\n{}",
-      "1\n1",
-      "1\n"
-    ],
-    "explanation": "f-string 中的 {} 必须包含表达式。f'{x}' → '1'。f'{}' 会抛出 SyntaxError，因为空表达式无效。"
-  }
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "def gu(num, target=[]):\n    target.append(num)\n    return target\n\nprint(gu(7))\nprint(gu(4))\nprint(gu(3))",
+  "answer": "[7]\n[7, 4]\n[7, 4, 3]",
+  "wrongs": [
+   "[7]\n[4]\n[3]",
+   "[7]\n[7, 4]\n[7, 4, 3]",
+   "[7, 4, 3]\n[7, 4, 3]\n[7, 4, 3]"
+  ],
+  "explanation": "Python 的默认参数在函数定义时只被求值一次。target=[] 是共享的！三次调用依次往同一个列表追加元素，最终输出累加结果。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "def hw(num, target=[]):\n    target.append(num)\n    return target\n\nprint(hw(9))\nprint(hw(5))\nprint(hw(4))",
+  "answer": "[9]\n[9, 5]\n[9, 5, 4]",
+  "wrongs": [
+   "[9]\n[5]\n[4]",
+   "[9]\n[9, 5]\n[9, 5, 4]",
+   "[9, 5, 4]\n[9, 5, 4]\n[9, 5, 4]"
+  ],
+  "explanation": "Python 的默认参数在函数定义时只被求值一次。target=[] 是共享的！三次调用依次往同一个列表追加元素，最终输出累加结果。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "sf = [1, 2, 3, 4]\nmb = sf\nsf = sf + [5]\nprint(mb)",
+  "answer": "[1, 2, 3, 4]",
+  "wrongs": [
+   "[1, 2, 3, 4, 5]",
+   "[1, 2, 3]",
+   "Error"
+  ],
+  "explanation": "sf = sf + [5] 创建了新列表对象，sf 指向新对象。mb 仍指向原来的 [1, 2, 3, 4]。注意：如果是 sf += [5]，则会原地修改，mb 也会变化。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "bm = [1, 2, 3, 4]\nhf = bm\nbm = bm + [5]\nprint(hf)",
+  "answer": "[1, 2, 3, 4]",
+  "wrongs": [
+   "[1, 2, 3, 4, 5]",
+   "[1, 2, 3]",
+   "Error"
+  ],
+  "explanation": "bm = bm + [5] 创建了新列表对象，bm 指向新对象。hf 仍指向原来的 [1, 2, 3, 4]。注意：如果是 bm += [5]，则会原地修改，hf 也会变化。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "x = 2\nprint(x << 3)",
+  "answer": "16",
+  "wrongs": [
+   "2",
+   "${n1 * n2}",
+   "${n1 >> n2}"
+  ],
+  "explanation": "<< 是左移位运算符。2 的二进制左移 3 位，相当于 2 * 2^3 = ${n1 << n2}。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "x = 1\nprint(x << 3)",
+  "answer": "8",
+  "wrongs": [
+   "1",
+   "${n1 * n2}",
+   "${n1 >> n2}"
+  ],
+  "explanation": "<< 是左移位运算符。1 的二进制左移 3 位，相当于 1 * 2^3 = ${n1 << n2}。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "print(1 == True)\nprint(1 is True)\nprint([] == [])\nprint([] is [])",
+  "answer": "True\nFalse\nTrue\nFalse",
+  "wrongs": [
+   "True True True True",
+   "True True False False",
+   "False False True False"
+  ],
+  "explanation": "== 比较值，is 比较内存地址。1 == True → True（bool 是 int 子类）；1 is True → False；[] == [] → True；[] is [] → False。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "def qz(a, b=[]):\n    b.append(a)\n    return b\n\nprint(qz(3, [7]))\nprint(qz(9))",
+  "answer": "[7, 3]\n[9]",
+  "wrongs": [
+   "[7, 3]\n[7]",
+   "[7, 3]\n[7, 9]",
+   "[7, 3]\n[9]"
+  ],
+  "explanation": "第一个调用传入显式列表 [7]，返回 [7, 3]。第二个调用使用默认参数 b=[]，返回 [9]。注意：虽然默认参数只初始化一次，但这里第二次调用是第一次使用默认参数。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "def fp(a, b=[]):\n    b.append(a)\n    return b\n\nprint(fp(3, [2]))\nprint(fp(6))",
+  "answer": "[2, 3]\n[6]",
+  "wrongs": [
+   "[2, 3]\n[2]",
+   "[2, 3]\n[2, 6]",
+   "[2, 3]\n[6]"
+  ],
+  "explanation": "第一个调用传入显式列表 [2]，返回 [2, 3]。第二个调用使用默认参数 b=[]，返回 [6]。注意：虽然默认参数只初始化一次，但这里第二次调用是第一次使用默认参数。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "dp = {1, 2, 3}\nsd = {2, 3, 4}\nprint(dp ^ sd)",
+  "answer": "{1, 4}",
+  "wrongs": [
+   "{2, 3}",
+   "{1, 2, 3, 4}",
+   "set()"
+  ],
+  "explanation": "^ 是对称差集运算符，返回只在 dp 或只在 sd 中的元素。{1, 2, 3} 和 {2, 3, 4} 的对称差集是 {1, 4}。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "dd = {1, 2, 3}\njm = {2, 3, 4}\nprint(dd ^ jm)",
+  "answer": "{1, 4}",
+  "wrongs": [
+   "{2, 3}",
+   "{1, 2, 3, 4}",
+   "set()"
+  ],
+  "explanation": "^ 是对称差集运算符，返回只在 dd 或只在 jm 中的元素。{1, 2, 3} 和 {2, 3, 4} 的对称差集是 {1, 4}。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "t = (1, 2, [3, 4])\nt[2] += [5]\nprint(t)",
+  "answer": "报错，且t被修改为 (1, 2, [3, 4, 5])",
+  "wrongs": [
+   "(1, 2, [3, 4, 5])",
+   "(1, 2, [3, 4])",
+   "Error"
+  ],
+  "explanation": "元组不可变，但元组中的列表可变。t[2] += [5] 会先原地修改列表为 [3, 4, 5]，然后抛出 TypeError（元组不支持 item assignment）。这是 Python 的经典 gotcha！"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "gc = [[0]] * 3\ngc[0][0] = 1\nprint(gc)",
+  "answer": "[[1], [1], [1]]",
+  "wrongs": [
+   "[[1], [0], [0]]",
+   "[[0], [0], [0]]",
+   "Error"
+  ],
+  "explanation": "[[0]] * 3 创建的是三个对同一个内层列表 [0] 的引用。修改 gc[0][0] 时，三个子列表都会变成 [1]。正确做法：[[0] for _ in range(3)]。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "rr = [[0]] * 3\nrr[0][0] = 1\nprint(rr)",
+  "answer": "[[1], [1], [1]]",
+  "wrongs": [
+   "[[1], [0], [0]]",
+   "[[0], [0], [0]]",
+   "Error"
+  ],
+  "explanation": "[[0]] * 3 创建的是三个对同一个内层列表 [0] 的引用。修改 rr[0][0] 时，三个子列表都会变成 [1]。正确做法：[[0] for _ in range(3)]。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "def qq():\n    try:\n        return 1\n    finally:\n        return 2\n\nprint(qq())",
+  "answer": "2",
+  "wrongs": [
+   "1",
+   "None",
+   "Error"
+  ],
+  "explanation": "finally 块中的 return 会覆盖 try 块中的 return。无论 try 中是否 return，finally 都会执行，且 finally 中的 return 会成为函数的返回值。所以输出 2。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "def gy():\n    try:\n        return 1\n    finally:\n        return 2\n\nprint(gy())",
+  "answer": "2",
+  "wrongs": [
+   "1",
+   "None",
+   "Error"
+  ],
+  "explanation": "finally 块中的 return 会覆盖 try 块中的 return。无论 try 中是否 return，finally 都会执行，且 finally 中的 return 会成为函数的返回值。所以输出 2。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(round(2.5))\nprint(round(3.5))",
+  "answer": "2\n4",
+  "wrongs": [
+   "3\n4",
+   "2\n3",
+   "3\n3"
+  ],
+  "explanation": "Python 3 的 round() 使用银行家舍入法（四舍六入五成双）：round(2.5) → 2（2是偶数），round(3.5) → 4（4是偶数）。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print('a' * True)\nprint('a' * False)",
+  "answer": "a",
+  "wrongs": [
+   "a\n0",
+   "\n\n",
+   "Error"
+  ],
+  "explanation": "在 Python 中，bool 是 int 的子类，True == 1，False == 0。所以 'a' * True → 'a'，'a' * False → ''（空字符串）。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "av = {1, 2, 3}\nfy = {3, 4, 5}\nprint(av & fy)",
+  "answer": "{3}",
+  "wrongs": [
+   "{1, 2, 3, 4, 5}",
+   "{1, 2, 4, 5}",
+   "set()"
+  ],
+  "explanation": "& 是集合的交集运算符，返回同时在两个集合中的元素。{1, 2, 3} 和 {3, 4, 5} 的交集是 {3}。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "mt = {1, 2, 3}\nyd = {3, 4, 5}\nprint(mt & yd)",
+  "answer": "{3}",
+  "wrongs": [
+   "{1, 2, 3, 4, 5}",
+   "{1, 2, 4, 5}",
+   "set()"
+  ],
+  "explanation": "& 是集合的交集运算符，返回同时在两个集合中的元素。{1, 2, 3} 和 {3, 4, 5} 的交集是 {3}。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "d = {'a': 1}\nprint(d.get('b', 2))\nprint(d.get('b'))",
+  "answer": "2\nNone",
+  "wrongs": [
+   "2\n2",
+   "None\nNone",
+   "Error"
+  ],
+  "explanation": "dict.get(key, default) 在键不存在时返回默认值。d.get('b', 2) 返回默认值 2；d.get('b') 没有默认值，返回 None。get 方法不会修改原字典。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "a, *xr, c = [1, 2, 3, 4, 5]\nprint(xr)",
+  "answer": "[2, 3, 4]",
+  "wrongs": [
+   "[1, 2, 3, 4]",
+   "[2, 3, 4, 5]",
+   "Error"
+  ],
+  "explanation": "这是 Python 的扩展解包。a 获得第一个元素 1，c 获得最后一个元素 5，*xr 获得中间的剩余元素 [2, 3, 4]。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "a, *zx, c = [1, 2, 3, 4, 5]\nprint(zx)",
+  "answer": "[2, 3, 4]",
+  "wrongs": [
+   "[1, 2, 3, 4]",
+   "[2, 3, 4, 5]",
+   "Error"
+  ],
+  "explanation": "这是 Python 的扩展解包。a 获得第一个元素 1，c 获得最后一个元素 5，*zx 获得中间的剩余元素 [2, 3, 4]。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "lst = [1, 2, 3, 4, 5]\nlst[1:3] = [10, 20, 30]\nprint(len(lst))",
+  "answer": "6",
+  "wrongs": [
+   "5",
+   "7",
+   "Error"
+  ],
+  "explanation": "列表切片赋值可以用不同数量的元素替换切片。lst[1:3] 是 [2, 3]（2个元素），将其替换为 [10, 20, 30]（3个元素），列表长度从 5 变为 6。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print([x for x in range(10) if x % 2 == 0])",
+  "answer": "[0, 2, 4, 6, 8]",
+  "wrongs": [
+   "[1, 3, 5, 7, 9]",
+   "[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]",
+   "Error"
+  ],
+  "explanation": "列表推导式的 if 子句用于过滤元素。x % 2 == 0 筛选出 0~9 中的偶数，结果是 [0, 2, 4, 6, 8]。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "print(all([1, 2, 0, 4]))\nprint(any([0, '', None, 1]))",
+  "answer": "False\nTrue",
+  "wrongs": [
+   "True\nFalse",
+   "False\nFalse",
+   "True\nTrue"
+  ],
+  "explanation": "all() 在所有元素为 truthy 时返回 True，0 是 falsy 所以返回 False。any() 在任一元素为 truthy 时返回 True，1 是 truthy 所以返回 True。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "words = ['apple', 'banana', 'kiwi']\nprint(max(words, key=len))",
+  "answer": "banana",
+  "wrongs": [
+   "apple",
+   "kiwi",
+   "None"
+  ],
+  "explanation": "max(key=len) 返回长度最大的字符串。'banana' 长度为 6，是三个单词中最长的。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "for i, v in enumerate(['a', 'b'], 1):\n    print(i, end=' ')",
+  "answer": "1 2",
+  "wrongs": [
+   "0 1 ",
+   "1 2 ",
+   "a b "
+  ],
+  "explanation": "enumerate 的第二个参数指定起始索引。enumerate(['a', 'b'], 1) 产生 (1, 'a') 和 (2, 'b')，所以输出 1 2。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "a = [1, 2, 3]\nb = ['a', 'b']\nprint(list(zip(a, b)))",
+  "answer": "[(1, 'a'), (2, 'b')]",
+  "wrongs": [
+   "[(1, 'a'), (2, 'b'), (3, None)]",
+   "[(1, 'a'), (2, 'b'), (3, 'b')]",
+   "Error"
+  ],
+  "explanation": "zip 以最短的可迭代对象为准，超出部分被截断，不会填充 None。所以只产生两个元组。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "d = {'a': 1}\nprint(d.pop('b', 'default'))\nprint(d.pop('a'))",
+  "answer": "default\n1",
+  "wrongs": [
+   "default\ndefault",
+   "None\nNone",
+   "Error"
+  ],
+  "explanation": "dict.pop(key, default) 在键不存在时返回默认值。d.pop('b', 'default') → 'default'；d.pop('a') → 1。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "print(','.join([]))\nprint(','.join(['a']))",
+  "answer": "a",
+  "wrongs": [
+   ",\na",
+   "Error\na",
+   "None\na"
+  ],
+  "explanation": "str.join 空列表返回空字符串，不会报错。','.join(['a']) 只有一个元素，直接返回 'a'，不需要分隔符。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "lst = [3, 1, 2]\nprint(lst.sort())\nprint(lst)",
+  "answer": "None\n[1, 2, 3]",
+  "wrongs": [
+   "[1, 2, 3]\n[1, 2, 3]",
+   "None\nNone",
+   "[3, 1, 2]\n[1, 2, 3]"
+  ],
+  "explanation": "list.sort() 是原地排序，返回 None。排序后 lst 变为 [1, 2, 3]。sorted(lst) 才会返回新列表。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "lst = [1, 2, 3]\nprint(lst.reverse())\nprint(lst)",
+  "answer": "None\n[3, 2, 1]",
+  "wrongs": [
+   "[3, 2, 1]\n[3, 2, 1]",
+   "None\nNone",
+   "[1, 2, 3]\n[3, 2, 1]"
+  ],
+  "explanation": "list.reverse() 是原地反转，返回 None。反转后 lst 变为 [3, 2, 1]。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "d = {'a': 1}\nprint(d.update({'b': 2}))\nprint(d)",
+  "answer": "None\n{'a': 1, 'b': 2}",
+  "wrongs": [
+   "None\n{'a': 1}",
+   "None\n{'a': 1, 'b': 2}",
+   "{'b': 2}\n{'a': 1, 'b': 2}"
+  ],
+  "explanation": "dict.update() 是原地更新，返回 None。更新后 d 包含 {'a': 1, 'b': 2}。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "s = {1, 2, 3}\ns.discard(4)\nprint(len(s))",
+  "answer": "3",
+  "wrongs": [
+   "2",
+   "Error",
+   "4"
+  ],
+  "explanation": "set.discard(x) 在元素不存在时不会报错，静默忽略。所以集合长度仍为 3。remove(4) 才会抛出 KeyError。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "print('a b c'.split())\nprint('a  b  c'.split())\nprint('a,b,c'.split())",
+  "answer": "['a', 'b', 'c']\n['a', 'b', 'c']\n['a,b,c']",
+  "wrongs": [
+   "['a', 'b', 'c']\n['a', '', 'b', '', 'c']\n['a', 'b', 'c']",
+   "['a', 'b', 'c']\n['a', 'b', 'c']\n['a,b,c']",
+   "['a', 'b', 'c']\n['a', 'b', 'c']\n['a', 'b', 'c']"
+  ],
+  "explanation": "split() 不带参数时按任意空白字符分割，且自动去除空字符串。split() 对 'a,b,c' 不分割逗号，返回 ['a,b,c']。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print([1, 2, 1, 1, 3].count(1))",
+  "answer": "3",
+  "wrongs": [
+   "1",
+   "4",
+   "Error"
+  ],
+  "explanation": "list.count(x) 返回元素 x 在列表中出现的次数。[1, 2, 1, 1, 3] 中 1 出现了 3 次。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(min([]))",
+  "answer": "Error",
+  "wrongs": [
+   "None",
+   "0",
+   "[]"
+  ],
+  "explanation": "min() 传入空可迭代对象会抛出 ValueError：min() arg is an empty sequence。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print([1, 2, 3].index(4))",
+  "answer": "Error",
+  "wrongs": [
+   "-1",
+   "None",
+   "3"
+  ],
+  "explanation": "list.index(x) 在元素不存在时抛出 ValueError。不像 find() 方法会返回 -1。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "print('abc'.find('d'))",
+  "answer": "-1",
+  "wrongs": [
+   "None",
+   "Error",
+   "-1"
+  ],
+  "explanation": "str.find(x) 在子串不存在时返回 -1，不会报错。这与 list.index() 的行为不同。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(chr(97))\nprint(ord('a'))",
+  "answer": "a\n97",
+  "wrongs": [
+   "a\n97",
+   "97\na",
+   "'a'\n97"
+  ],
+  "explanation": "chr(97) 返回 Unicode 码点 97 对应的字符 'a'。ord('a') 返回字符 'a' 的 Unicode 码点 97。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "print(bool([0]))\nprint(bool([]))",
+  "answer": "True\nFalse",
+  "wrongs": [
+   "False\nFalse",
+   "True\nTrue",
+   "False\nTrue"
+  ],
+  "explanation": "非空列表都是 truthy，即使元素是 0。[0] 是 truthy → True。空列表 [] 是 falsy → False。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(any([]))\nprint(all([]))",
+  "answer": "False\nTrue",
+  "wrongs": [
+   "False\nFalse",
+   "True\nTrue",
+   "False\nTrue"
+  ],
+  "explanation": "any([]) → False（空序列中没有 truthy 元素）。all([]) → True（空序列中没有 falsy 元素）。这是 Python 的设计约定。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "print(list(reversed([1, 2, 3])))",
+  "answer": "[3, 2, 1]",
+  "wrongs": [
+   "[3, 2, 1]",
+   "[1, 2, 3]",
+   "Error"
+  ],
+  "explanation": "reversed() 返回反向迭代器，不会原地修改原列表。需要用 list() 转换为列表。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(next(iter([1, 2, 3])))",
+  "answer": "1",
+  "wrongs": [
+   "1",
+   "[1, 2, 3]",
+   "Error"
+  ],
+  "explanation": "iter([1, 2, 3]) 创建迭代器，next() 返回第一个元素 1。再次 next() 会返回 2。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print({1, 2}.issubset({1, 2, 3}))",
+  "answer": "True",
+  "wrongs": [
+   "False",
+   "{1, 2}",
+   "Error"
+  ],
+  "explanation": "{1, 2} 的所有元素都在 {1, 2, 3} 中，所以 issubset 返回 True。issuperset 则是超集判断。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "print('  hello  '.strip())\nprint('xxhelloxx'.strip('x'))",
+  "answer": "hello\nhello",
+  "wrongs": [
+   "hello\nhello",
+   "  hello  \nxxhelloxx",
+   "hello\nxxhelloxx"
+  ],
+  "explanation": "strip() 不带参数去除首尾空白字符。strip('x') 去除首尾的 'x' 字符。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "a = [[1], [2]]\nb = a.copy()\nb[0][0] = 99\nprint(a)",
+  "answer": "[[99], [2]]",
+  "wrongs": [
+   "[[1], [2]]",
+   "[[99], [2]]",
+   "Error"
+  ],
+  "explanation": "list.copy() 是浅拷贝，嵌套列表仍然是引用。b[0][0] = 99 修改的是同一个内层列表，所以 a 也变为 [[99], [2]]。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(tuple([1, 2, 3]))\nprint(tuple('abc'))",
+  "answer": "(1, 2, 3)\n('a', 'b', 'c')",
+  "wrongs": [
+   "(1, 2, 3)\n('a', 'b', 'c')",
+   "[1, 2, 3]\n['a', 'b', 'c']",
+   "Error"
+  ],
+  "explanation": "tuple() 将可迭代对象转换为元组。tuple([1, 2, 3]) → (1, 2, 3)。tuple('abc') → ('a', 'b', 'c')。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(dict.fromkeys(['a', 'b'], 0))",
+  "answer": "{'a': 0, 'b': 0}",
+  "wrongs": [
+   "{'a': 0, 'b': 0}",
+   "{'a': ['a', 'b'], 'b': ['a', 'b']}",
+   "Error"
+  ],
+  "explanation": "dict.fromkeys(keys, value) 用指定的键创建字典，所有值都设为同一个 value。所以结果是 {'a': 0, 'b': 0}。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "print('aaa'.replace('a', 'b', 2))",
+  "answer": "bba",
+  "wrongs": [
+   "bbb",
+   "baa",
+   "aba"
+  ],
+  "explanation": "str.replace(old, new, count) 的 count 参数限制最大替换次数。'aaa'.replace('a', 'b', 2) 只替换前两个 'a'，结果是 'bba'。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "easy",
+  "code": "print([1, 2, 3][::-1])\nprint('abc'[::-1])",
+  "answer": "[3, 2, 1]\ncba",
+  "wrongs": [
+   "[3, 2, 1]\n'cba'",
+   "[1, 2, 3]\n'abc'",
+   "Error"
+  ],
+  "explanation": "[::-1] 是切片步长为 -1，表示反转。列表和字符串都支持，结果分别是 [3, 2, 1] 和 'cba'。"
+ },
+ {
+  "title": "输出什么？",
+  "mode": "preset",
+  "level": "hard",
+  "code": "x = 1\nprint(f'{x}')\nprint(f'{}')",
+  "answer": "Error",
+  "wrongs": [
+   "1\n{}",
+   "1\n1",
+   "1\n"
+  ],
+  "explanation": "f-string 中的 {} 必须包含表达式。f'{x}' → '1'。f'{}' 会抛出 SyntaxError，因为空表达式无效。"
+ },
+ {
+  "title": "切片去掉第一个",
+  "mode": "preset",
+  "level": "hard",
+  "code": "lst = [3, 5, 3]\nprint(lst[1:])",
+  "answer": "[5, 3]",
+  "wrongs": [
+   "[3, 5, 3]",
+   "[3]",
+   "[3, 5]"
+  ],
+  "explanation": "lst[1:] 从下标 1 切到末尾，去掉第一个元素。"
+ },
+ {
+  "title": "切片去掉第一个",
+  "mode": "preset",
+  "level": "hard",
+  "code": "lst = [2, 9, 9]\nprint(lst[1:])",
+  "answer": "[9, 9]",
+  "wrongs": [
+   "[2, 9, 9]",
+   "[9]",
+   "[2, 9]"
+  ],
+  "explanation": "lst[1:] 从下标 1 切到末尾，去掉第一个元素。"
+ },
+ {
+  "title": "负下标取最后一个",
+  "mode": "preset",
+  "level": "hard",
+  "code": "lst = [3, 7, 1]\nprint(lst[-1])",
+  "answer": "1",
+  "wrongs": [
+   "3",
+   "7",
+   "Error"
+  ],
+  "explanation": "负下标从右往左数，-1 是最后一个元素。"
+ },
+ {
+  "title": "负下标取最后一个",
+  "mode": "preset",
+  "level": "hard",
+  "code": "lst = [8, 6, 5]\nprint(lst[-1])",
+  "answer": "5",
+  "wrongs": [
+   "8",
+   "6",
+   "Error"
+  ],
+  "explanation": "负下标从右往左数，-1 是最后一个元素。"
+ },
+ {
+  "title": "步长切片",
+  "mode": "preset",
+  "level": "hard",
+  "code": "lst = [1, 4, 6]\nprint(lst[::2])",
+  "answer": "[1, 6]",
+  "wrongs": [
+   "[4]",
+   "[1, 4, 6]",
+   "[6, 4, 1]"
+  ],
+  "explanation": "[::2] 每隔一个取一个：下标 0、2。"
+ },
+ {
+  "title": "步长切片",
+  "mode": "preset",
+  "level": "hard",
+  "code": "lst = [8, 2, 2]\nprint(lst[::2])",
+  "answer": "[8, 2]",
+  "wrongs": [
+   "[2]",
+   "[8, 2, 2]",
+   "[2, 2, 8]"
+  ],
+  "explanation": "[::2] 每隔一个取一个：下标 0、2。"
+ },
+ {
+  "title": "dict.get 的默认值",
+  "mode": "preset",
+  "level": "hard",
+  "code": "d = {\"x\": 9}\nprint(d.get(\"y\", 1))",
+  "answer": "1",
+  "wrongs": [
+   "9",
+   "None",
+   "Error"
+  ],
+  "explanation": "键 y 不存在时 get 返回第二个参数默认值，不抛 KeyError。"
+ },
+ {
+  "title": "dict.get 的默认值",
+  "mode": "preset",
+  "level": "hard",
+  "code": "d = {\"x\": 7}\nprint(d.get(\"y\", 6))",
+  "answer": "6",
+  "wrongs": [
+   "7",
+   "None",
+   "Error"
+  ],
+  "explanation": "键 y 不存在时 get 返回第二个参数默认值，不抛 KeyError。"
+ },
+ {
+  "title": "集合并集去重",
+  "mode": "preset",
+  "level": "hard",
+  "code": "s1 = {\"fox\", \"cat\"}\ns2 = {\"cat\", \"dog\"}\nprint(len(s1 | s2))",
+  "answer": "3",
+  "wrongs": [
+   "2",
+   "4",
+   "1"
+  ],
+  "explanation": "并集把重复的 cat 只算一次，三个不同元素 → 3。"
+ },
+ {
+  "title": "集合并集去重",
+  "mode": "preset",
+  "level": "hard",
+  "code": "s1 = {\"dog\", \"cat\"}\ns2 = {\"cat\", \"fox\"}\nprint(len(s1 | s2))",
+  "answer": "3",
+  "wrongs": [
+   "2",
+   "4",
+   "1"
+  ],
+  "explanation": "并集把重复的 cat 只算一次，三个不同元素 → 3。"
+ },
+ {
+  "title": "取模余数",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(68 % 2)",
+  "answer": "0",
+  "wrongs": [
+   "2",
+   "-1",
+   "Error"
+  ],
+  "explanation": "% 2 的余数只可能是 0 或 1（奇偶性）。"
+ },
+ {
+  "title": "取模余数",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(83 % 2)",
+  "answer": "1",
+  "wrongs": [
+   "2",
+   "-1",
+   "Error"
+  ],
+  "explanation": "% 2 的余数只可能是 0 或 1（奇偶性）。"
+ },
+ {
+  "title": "整除向下取整",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(56 // 3)",
+  "answer": "18",
+  "wrongs": [
+   "0",
+   "1",
+   "Error"
+  ],
+  "explanation": "// 是整除，向下取整；10~99 除 3 得 3~33。"
+ },
+ {
+  "title": "整除向下取整",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(24 // 3)",
+  "answer": "8",
+  "wrongs": [
+   "0",
+   "1",
+   "Error"
+  ],
+  "explanation": "// 是整除，向下取整；10~99 除 3 得 3~33。"
+ },
+ {
+  "title": "and 返回布尔",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(4 > 5 and 1 > 5)",
+  "answer": "False",
+  "wrongs": [
+   "None",
+   "Error",
+   "1"
+  ],
+  "explanation": "比较运算产生 bool，and 连接两个 bool 结果仍是 True/False。"
+ },
+ {
+  "title": "and 返回布尔",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(3 > 5 and 3 > 5)",
+  "answer": "False",
+  "wrongs": [
+   "None",
+   "Error",
+   "1"
+  ],
+  "explanation": "比较运算产生 bool，and 连接两个 bool 结果仍是 True/False。"
+ },
+ {
+  "title": "range 的长度",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(len(range(5, 8)))",
+  "answer": "3",
+  "wrongs": [
+   "0",
+   "10",
+   "Error"
+  ],
+  "explanation": "range(a, b) 含 a 不含 b，长度 b - a。"
+ },
+ {
+  "title": "range 的长度",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(len(range(4, 8)))",
+  "answer": "4",
+  "wrongs": [
+   "0",
+   "10",
+   "Error"
+  ],
+  "explanation": "range(a, b) 含 a 不含 b，长度 b - a。"
+ },
+ {
+  "title": "enumerate 下标求和",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(sum(i for i, _ in enumerate([9, 4, 1])))",
+  "answer": "3",
+  "wrongs": [
+   "0",
+   "6",
+   "9"
+  ],
+  "explanation": "enumerate 下标 0,1,2 求和 = 3，与元素值无关。"
+ },
+ {
+  "title": "enumerate 下标求和",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(sum(i for i, _ in enumerate([8, 3, 7])))",
+  "answer": "3",
+  "wrongs": [
+   "0",
+   "6",
+   "8"
+  ],
+  "explanation": "enumerate 下标 0,1,2 求和 = 3，与元素值无关。"
+ },
+ {
+  "title": "zip 按短的停",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(list(zip([9, 2], [6])))",
+  "answer": "[(9, 6)]",
+  "wrongs": [
+   "[(9, 6), (2, 6)]",
+   "[9, 6]",
+   "Error"
+  ],
+  "explanation": "zip 以最短的可迭代对象为准，只配出一对。"
+ },
+ {
+  "title": "zip 按短的停",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(list(zip([6, 7], [7])))",
+  "answer": "[(6, 7)]",
+  "wrongs": [
+   "[(6, 7), (7, 7)]",
+   "[6, 7]",
+   "Error"
+  ],
+  "explanation": "zip 以最短的可迭代对象为准，只配出一对。"
+ },
+ {
+  "title": "字符串乘法",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(\"ya\" * 2)",
+  "answer": "yaya",
+  "wrongs": [
+   "ya",
+   "yayaya",
+   "Error"
+  ],
+  "explanation": "str * n 是重复拼接 n 次。"
+ },
+ {
+  "title": "join 连接",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(\"-\".join([\"cat\", \"fox\"]))",
+  "answer": "cat-fox",
+  "wrongs": [
+   "catfox",
+   "cat, fox",
+   "Error"
+  ],
+  "explanation": "join 用分隔符把元素连起来，不是逗号也不是直接拼接。"
+ },
+ {
+  "title": "join 连接",
+  "mode": "preset",
+  "level": "hard",
+  "code": "print(\"-\".join([\"dog\", \"fox\"]))",
+  "answer": "dog-fox",
+  "wrongs": [
+   "dogfox",
+   "dog, fox",
+   "Error"
+  ],
+  "explanation": "join 用分隔符把元素连起来，不是逗号也不是直接拼接。"
+ },
+ {
+  "title": "replace 全替换",
+  "mode": "preset",
+  "level": "hard",
+  "code": "w = \"apple\"\nprint(w.replace(\"apple\", \"\"))",
+  "answer": "",
+  "wrongs": [
+   "apple",
+   "None",
+   "Error"
+  ],
+  "explanation": "把整个字符串替换成空串，结果是空字符串（print 输出空行）。"
+ },
+ {
+  "title": "replace 全替换",
+  "mode": "preset",
+  "level": "hard",
+  "code": "w = \"banana\"\nprint(w.replace(\"banana\", \"\"))",
+  "answer": "",
+  "wrongs": [
+   "banana",
+   "None",
+   "Error"
+  ],
+  "explanation": "把整个字符串替换成空串，结果是空字符串（print 输出空行）。"
+ }
 ]

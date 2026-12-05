@@ -1,18 +1,288 @@
 [
-  {"title": "选什么？", "mode": "preset", "stem": "中国历史上第一个统一的封建王朝是？", "answer": "秦朝", "wrongs": ["汉朝", "周朝", "商朝"], "explanation": "公元前 221 年秦灭六国建立统一王朝。"},
-  {"title": "选什么？", "mode": "preset", "stem": "「贞观之治」出现在哪位皇帝时期？", "answer": "唐太宗", "wrongs": ["唐玄宗", "汉武帝", "隋文帝"], "explanation": "贞观为唐太宗李世民年号。"},
-  {"title": "选什么？", "mode": "preset", "stem": "造纸术的改进者是？", "answer": "蔡伦", "wrongs": ["毕昇", "张衡", "沈括"], "explanation": "东汉蔡伦改进造纸术。"},
-  {"title": "选什么？", "mode": "preset", "stem": "辛亥革命爆发于哪一年？", "answer": "1911 年", "wrongs": ["1912 年", "1919 年", "1921 年"], "explanation": "1911 武昌起义，农历辛亥年。"},
-  {"title": "选什么？", "mode": "preset", "stem": "丝绸之路的开辟与谁出使西域直接相关？", "answer": "张骞", "wrongs": ["班超", "玄奘", "郑和"], "explanation": "西汉张骞两次出使西域。"},
-  {"title": "选什么？", "mode": "preset", "stem": "法国大革命爆发的标志是攻占？", "answer": "巴士底狱", "wrongs": ["凡尔赛宫", "卢浮宫", "巴黎圣母院"], "explanation": "1789 年 7 月 14 日攻占巴士底狱。"},
-  {"title": "选什么？", "mode": "preset", "stem": "《史记》的作者是？", "answer": "司马迁", "wrongs": ["司马光", "班固", "陈寿"], "explanation": "西汉司马迁著纪传体通史《史记》。"},
-  {"title": "选什么？", "mode": "preset", "stem": "第一次工业革命开始的标志是？", "answer": "珍妮纺纱机", "wrongs": ["蒸汽机改良", "火车发明", "电灯发明"], "explanation": "1765 珍妮机标志开端；瓦特蒸汽机为后续。"},
-  {"title": "选什么？", "mode": "preset", "stem": "唐朝都城长安是今天哪座城市？", "answer": "西安", "wrongs": ["洛阳", "南京", "北京"], "explanation": "唐长安即今西安。"},
-  {"title": "选什么？", "mode": "preset", "stem": "「开元盛世」属于哪位皇帝？", "answer": "唐玄宗", "wrongs": ["唐太宗", "武则天", "唐高宗"], "explanation": "开元为唐玄宗前期年号。"},
-  {"title": "选什么？", "mode": "preset", "stem": "第二次世界大战全面爆发的标志是德国入侵？", "answer": "波兰", "wrongs": ["法国", "苏联", "英国"], "explanation": "1939 年 9 月 1 日德国闪击波兰。"},
-  {"title": "选什么？", "mode": "preset", "stem": "活字印刷术的发明者是？", "answer": "毕昇", "wrongs": ["蔡伦", "鲁班", "祖冲之"], "explanation": "北宋毕昇发明泥活字。"},
-  {"title": "选什么？", "mode": "preset", "stem": "美国独立战争的转折点是？", "answer": "萨拉托加大捷", "wrongs": ["来克星顿枪声", "约克镇战役", "波士顿倾茶"], "explanation": "1777 萨拉托加为转折点。"},
-  {"title": "选什么？", "mode": "preset", "stem": "「焚书坑儒」发生在哪位皇帝时期？", "answer": "秦始皇", "wrongs": ["汉武帝", "隋炀帝", "明太祖"], "explanation": "秦始皇为加强思想控制所为。"},
-  {"title": "选什么？", "mode": "preset", "stem": "郑和下西洋发生在哪个朝代？", "answer": "明朝", "wrongs": ["宋朝", "元朝", "清朝"], "explanation": "明永乐至宣德年间郑和七下西洋。"},
-  {"title": "选什么？", "mode": "preset", "stem": "文艺复兴最早兴起于哪个国家？", "answer": "意大利", "wrongs": ["法国", "英国", "德国"], "explanation": "14 世纪兴起于意大利城邦。"}
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "中国历史上第一个统一的封建王朝是？",
+  "answer": "秦朝",
+  "wrongs": [
+   "汉朝",
+   "周朝",
+   "商朝"
+  ],
+  "explanation": "公元前 221 年秦灭六国建立统一王朝。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "「贞观之治」出现在哪位皇帝时期？",
+  "answer": "唐太宗",
+  "wrongs": [
+   "唐玄宗",
+   "汉武帝",
+   "隋文帝"
+  ],
+  "explanation": "贞观为唐太宗李世民年号。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "造纸术的改进者是？",
+  "answer": "蔡伦",
+  "wrongs": [
+   "毕昇",
+   "张衡",
+   "沈括"
+  ],
+  "explanation": "东汉蔡伦改进造纸术。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "辛亥革命爆发于哪一年？",
+  "answer": "1911 年",
+  "wrongs": [
+   "1912 年",
+   "1919 年",
+   "1921 年"
+  ],
+  "explanation": "1911 武昌起义，农历辛亥年。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "丝绸之路的开辟与谁出使西域直接相关？",
+  "answer": "张骞",
+  "wrongs": [
+   "班超",
+   "玄奘",
+   "郑和"
+  ],
+  "explanation": "西汉张骞两次出使西域。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "法国大革命爆发的标志是攻占？",
+  "answer": "巴士底狱",
+  "wrongs": [
+   "凡尔赛宫",
+   "卢浮宫",
+   "巴黎圣母院"
+  ],
+  "explanation": "1789 年 7 月 14 日攻占巴士底狱。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "《史记》的作者是？",
+  "answer": "司马迁",
+  "wrongs": [
+   "司马光",
+   "班固",
+   "陈寿"
+  ],
+  "explanation": "西汉司马迁著纪传体通史《史记》。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "第一次工业革命开始的标志是？",
+  "answer": "珍妮纺纱机",
+  "wrongs": [
+   "蒸汽机改良",
+   "火车发明",
+   "电灯发明"
+  ],
+  "explanation": "1765 珍妮机标志开端；瓦特蒸汽机为后续。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "唐朝都城长安是今天哪座城市？",
+  "answer": "西安",
+  "wrongs": [
+   "洛阳",
+   "南京",
+   "北京"
+  ],
+  "explanation": "唐长安即今西安。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "「开元盛世」属于哪位皇帝？",
+  "answer": "唐玄宗",
+  "wrongs": [
+   "唐太宗",
+   "武则天",
+   "唐高宗"
+  ],
+  "explanation": "开元为唐玄宗前期年号。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "第二次世界大战全面爆发的标志是德国入侵？",
+  "answer": "波兰",
+  "wrongs": [
+   "法国",
+   "苏联",
+   "英国"
+  ],
+  "explanation": "1939 年 9 月 1 日德国闪击波兰。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "活字印刷术的发明者是？",
+  "answer": "毕昇",
+  "wrongs": [
+   "蔡伦",
+   "鲁班",
+   "祖冲之"
+  ],
+  "explanation": "北宋毕昇发明泥活字。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "美国独立战争的转折点是？",
+  "answer": "萨拉托加大捷",
+  "wrongs": [
+   "来克星顿枪声",
+   "约克镇战役",
+   "波士顿倾茶"
+  ],
+  "explanation": "1777 萨拉托加为转折点。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "「焚书坑儒」发生在哪位皇帝时期？",
+  "answer": "秦始皇",
+  "wrongs": [
+   "汉武帝",
+   "隋炀帝",
+   "明太祖"
+  ],
+  "explanation": "秦始皇为加强思想控制所为。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "郑和下西洋发生在哪个朝代？",
+  "answer": "明朝",
+  "wrongs": [
+   "宋朝",
+   "元朝",
+   "清朝"
+  ],
+  "explanation": "明永乐至宣德年间郑和七下西洋。",
+  "level": "easy"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "stem": "文艺复兴最早兴起于哪个国家？",
+  "answer": "意大利",
+  "wrongs": [
+   "法国",
+   "英国",
+   "德国"
+  ],
+  "explanation": "14 世纪兴起于意大利城邦。",
+  "level": "hard"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "洋务运动的口号是？",
+  "answer": "自强求富",
+  "wrongs": [
+   "变法图强",
+   "民主科学",
+   "扶清灭洋"
+  ],
+  "explanation": "前期自强后期求富。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "标志英国君主立宪确立的文件是？",
+  "answer": "《权利法案》",
+  "wrongs": [
+   "《大宪章》",
+   "《独立宣言》",
+   "《人权宣言》"
+  ],
+  "explanation": "1689 权利法案限制王权。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "冷战开始的标志是？",
+  "answer": "杜鲁门主义",
+  "wrongs": [
+   "马歇尔计划",
+   "北约成立",
+   "铁幕演说"
+  ],
+  "explanation": "1947 杜鲁门主义出台。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "中国近代史的开端是？",
+  "answer": "鸦片战争",
+  "wrongs": [
+   "甲午战争",
+   "辛亥革命",
+   "五四运动"
+  ],
+  "explanation": "1840 鸦片战争改变社会性质。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "罗斯福新政的中心措施是？",
+  "answer": "调整工业",
+  "wrongs": [
+   "整顿金融",
+   "以工代赈",
+   "调整农业"
+  ],
+  "explanation": "全国工业复兴法为核心。"
+ },
+ {
+  "title": "选什么？",
+  "mode": "preset",
+  "level": "hard",
+  "stem": "明治维新在政治上的措施是？",
+  "answer": "废藩置县",
+  "wrongs": [
+   "殖产兴业",
+   "文明开化",
+   "地税改革"
+  ],
+  "explanation": "废藩置县加强中央集权。"
+ }
 ]
