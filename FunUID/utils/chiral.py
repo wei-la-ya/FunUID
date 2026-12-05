@@ -7,14 +7,10 @@
 手性碳 = 连四个不同基团的碳；图上 hint 开启时会标 * 辅助识别。
 """
 
-import os
 import re
-import json
 import time
 import base64
-import random
 import asyncio
-import hashlib
 from typing import Set, Dict, List, Tuple, Optional
 from dataclasses import dataclass
 
@@ -28,16 +24,9 @@ from .msg import btn, tip, panel, with_image
 from .points import award_points
 from .lifecycle import track_tasks
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
-from .resource.RESOURCE_PATH import MAIN_PATH
 
 DEFAULT_API = "https://carbon.crystelf.top"
 API_PATH = "/captcha/chiralCarbon/getChiralCarbonCaptcha"
-
-# 本地题库：API 是单随机端点（上游开源实现从 24058 个 PubChem 分子随机抽），
-# 无法枚举"全部"；这里把拉到的题按图哈希去重落盘，本地优先、离线可玩。
-BANK_DIR = MAIN_PATH / "chiral_bank"
-INDEX_PATH = BANK_DIR / "index.json"
-_BANK_INDEX: Optional[List[Dict]] = None
 
 _SPLIT = re.compile(r"[,，\s]+")
 
@@ -87,7 +76,7 @@ def _max_attempts() -> int:
     return max(1, cfg_int("chiral_attempts") or 3)
 
 
-async def _fetch_api() -> Optional[Tuple[bytes, List[str]]]:
+async def fetch_question() -> Optional[Tuple[bytes, List[str]]]:
     """向手性碳 API 要一题：(图字节, 答案格子列表)；失败返回 None。"""
     url = (cfg_str("chiral_api_url").strip() or DEFAULT_API).rstrip("/")
     try:
@@ -124,99 +113,6 @@ async def _fetch_api() -> Optional[Tuple[bytes, List[str]]]:
     if not image or not answer:
         return None
     return image, answer
-
-
-def _load_index() -> List[Dict]:
-    global _BANK_INDEX
-    if _BANK_INDEX is not None:
-        return _BANK_INDEX
-    _BANK_INDEX = []
-    if INDEX_PATH.exists():
-        try:
-            raw = json.loads(INDEX_PATH.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            raw = None
-        if isinstance(raw, list):
-            _BANK_INDEX = [
-                e for e in raw
-                if isinstance(e, dict) and isinstance(e.get("file"), str)
-                and isinstance(e.get("regions"), list) and e["regions"]
-            ]
-    return _BANK_INDEX
-
-
-def _save_index() -> None:
-    BANK_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = INDEX_PATH.with_name(f".{INDEX_PATH.name}.tmp")
-    tmp.write_text(json.dumps(_BANK_INDEX or [], ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, INDEX_PATH)
-
-
-def bank_size() -> int:
-    return len(_load_index())
-
-
-def _bank_pick() -> Optional[Tuple[bytes, List[str]]]:
-    """本地题库随机取一题；文件缺失的条目跳过。"""
-    index = _load_index()
-    if not index:
-        return None
-    for entry in random.sample(index, min(len(index), 8)):
-        path = BANK_DIR / str(entry["file"])
-        try:
-            image = path.read_bytes()
-        except OSError:
-            continue
-        if image:
-            return image, [str(r) for r in entry["regions"]]
-    return None
-
-
-def _bank_add(image: bytes, regions: List[str]) -> bool:
-    """按图哈希去重入库；新题返回 True。"""
-    sha = hashlib.sha256(image).hexdigest()[:16]
-    index = _load_index()
-    if any(e.get("file") == f"{sha}.png" for e in index):
-        return False
-    BANK_DIR.mkdir(parents=True, exist_ok=True)
-    (BANK_DIR / f"{sha}.png").write_bytes(image)
-    index.append({"file": f"{sha}.png", "regions": regions})
-    _save_index()
-    return True
-
-
-async def fetch_question() -> Optional[Tuple[bytes, List[str]]]:
-    """本地题库优先（离线可玩）；库空才走 API 并顺手入库。"""
-    local = _bank_pick()
-    if local is not None:
-        return local
-    question = await _fetch_api()
-    if question is not None:
-        _bank_add(*question)
-    return question
-
-
-async def sync_bank(count: int) -> Tuple[int, int, int]:
-    """主人同步：直连 API 拉 count 题去重入库，返回 (新增, 重复, 失败)。"""
-    new = dup = fail = 0
-    sem = asyncio.Semaphore(4)
-
-    async def one() -> str:
-        async with sem:
-            q = await _fetch_api()
-        if q is None:
-            return "fail"
-        return "new" if _bank_add(*q) else "dup"
-
-    results = await asyncio.gather(*(one() for _ in range(max(1, count))))
-    for r in results:
-        if r == "new":
-            new += 1
-        elif r == "dup":
-            dup += 1
-        else:
-            fail += 1
-    return new, dup, fail
 
 
 def normalize(text: str) -> List[str]:
