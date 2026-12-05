@@ -438,6 +438,9 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         data=50,
         max_value=1000,
     ),
+    "dailyquiz_divider": GsDivider(title="每日一题", desc="代码输出选择题，移植自 Yunzai daily-question"),
+    "dailyquiz_enable": GsBoolConfig(title="启用每日一题", desc="关闭后命令不响应", data=True),
+    "dailyquiz_timeout": GsIntConfig(title="答题限时（秒）", desc="超时作废需重新出题", data=120, max_value=600),
     "chiral_divider": GsDivider(
         title="手性碳猜谜", desc="玩法移植自 koishi-plugin-chiral-carbon-verifier（MIT），只抄答题"
     ),

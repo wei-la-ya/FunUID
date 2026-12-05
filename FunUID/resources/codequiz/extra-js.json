@@ -1,0 +1,16 @@
+[
+  {"title": "slice 不改动原数组", "code": "const a = [${a}, ${b}, ${c}];\nconsole.log(a.slice(1));", "vars": {"a": {"type": "int", "min": 1, "max": 9}, "b": {"type": "int", "min": 1, "max": 9}, "c": {"type": "int", "min": 1, "max": 9}}, "wrongs": ["${a}, ${b}, ${c}", "${c}", "${b}"], "explanation": "slice(1) 返回下标 1 起的新数组，console.log 数组按逗号连接输出。"},
+  {"title": "at 负下标", "code": "const a = [${a}, ${b}, ${c}];\nconsole.log(a.at(-1));", "vars": {"a": {"type": "int", "min": 1, "max": 9}, "b": {"type": "int", "min": 1, "max": 9}, "c": {"type": "int", "min": 1, "max": 9}}, "wrongs": ["${a}", "${b}", "undefined"], "explanation": "at(-1) 取最后一个元素。"},
+  {"title": "filter 全通过", "code": "const a = [${a}, ${b}];\nconsole.log(a.filter(x => x > 0));", "vars": {"a": {"type": "int", "min": 6, "max": 9}, "b": {"type": "int", "min": 6, "max": 9}}, "wrongs": ["", "${a}", "undefined"], "explanation": "两个数都大于 0，filter 全部保留。"},
+  {"title": "join 自定义分隔", "code": "console.log([${a}, ${b}].join(\"-\"));", "vars": {"a": {"type": "int", "min": 1, "max": 9}, "b": {"type": "int", "min": 1, "max": 9}}, "wrongs": ["${a},${b}", "${a}${b}", "undefined"], "explanation": "join(\"-\") 用横杠连接，默认逗号被覆盖。"},
+  {"title": "展开运算符", "code": "console.log([...[${a}], ${b}]);", "vars": {"a": {"type": "int", "min": 1, "max": 9}, "b": {"type": "int", "min": 1, "max": 9}}, "wrongs": ["[${a}], ${b}", "${a}", "${b}"], "explanation": "... 把内层数组展开成元素，再拼上 ${b}。"},
+  {"title": "模板字符串插值", "code": "const n = \"${w}\";\nconsole.log(`hi ${n}`);", "vars": {"w": {"type": "str", "pool": ["cat", "dog", "fox"]}}, "wrongs": ["hi ${n}", "hi", "undefined"], "explanation": "反引号模板里 ${n} 会被变量值替换。"},
+  {"title": "typeof 数字", "code": "console.log(typeof ${a});", "vars": {"a": {"type": "int", "min": 1, "max": 9}}, "wrongs": ["string", "object", "undefined"], "explanation": "数字字面量的 typeof 是 \"number\"。"},
+  {"title": "严格相等不转类型", "code": "console.log(${a} === \"${a}\");", "vars": {"a": {"type": "int", "min": 1, "max": 9}}, "wrongs": ["true", "undefined", "Error"], "explanation": "=== 不做类型转换，number 与 string 不相等 → false。"},
+  {"title": "repeat 重复", "code": "console.log(\"${w}\".repeat(2));", "vars": {"w": {"type": "str", "pool": ["ha", "go", "ya"]}}, "wrongs": ["${w}", "${w}${w}${w}", "undefined"], "explanation": "repeat(2) 重复两次拼接。"},
+  {"title": "padStart 补零", "code": "console.log(\"${a}\".padStart(4, \"0\"));", "vars": {"a": {"type": "int", "min": 1, "max": 9}}, "wrongs": ["${a}", "00${a}", "0000"], "explanation": "一位数补到 4 位要补 3 个 0。"},
+  {"title": "Object.keys 顺序", "code": "console.log(Object.keys({x: ${a}, y: ${b}}));", "vars": {"a": {"type": "int", "min": 1, "max": 9}, "b": {"type": "int", "min": 1, "max": 9}}, "wrongs": ["${a}, ${b}", "x, y, undefined", "2"], "explanation": "Object.keys 返回键名数组，按插入顺序 x, y。"},
+  {"title": "parseInt 进制", "code": "console.log(parseInt(\"10\", 2));", "vars": {}, "wrongs": ["10", "NaN", "Error"], "explanation": "第二个参数是进制：二进制的 10 = 十进制 2。"},
+  {"title": "闭包计数器", "code": "function mk() {\n  let n = 0;\n  return () => ++n;\n}\nconst f = mk();\nf();\nconsole.log(f());", "vars": {}, "wrongs": ["1", "0", "undefined"], "explanation": "闭包保住 n：第一次 f() 得 1，第二次得 2。"},
+  {"title": "NaN 不等于自己", "code": "console.log(NaN === NaN);", "vars": {}, "wrongs": ["true", "undefined", "Error"], "explanation": "NaN 与任何值（包括自己）比较都为 false。"}
+]

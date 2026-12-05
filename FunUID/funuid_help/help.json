@@ -680,5 +680,24 @@
         "need_admin": false
       }
     ]
+  },
+  "每日一题": {
+    "desc": "JS/Python 代码输出四选一；#答A~#答D 作答",
+    "data": [
+      {
+        "name": "每日一题",
+        "eg": "#每日一题",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "答A~D",
+        "eg": "#答A",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
   }
 }

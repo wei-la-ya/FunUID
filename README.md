@@ -290,6 +290,16 @@ boost = 世界事件 × 鱼竿 × 鱼饵 × 抛竿券 × 渔汛符     # 全乘�
 `今日超能力` 的题库已并入 [special-ability](https://github.com/xiaotian2333/special-ability)
 的 71 条超能力（与随机副作用配对），题库总量 998 条。
 
+### 📚 每日一题（代码输出选择）
+
+移植自 Yunzai `example/daily-question.js`（原插件已从服务器删除）：JS/Python 模板 + 随机变量 →
+沙箱执行（node vm / python -I）得正确输出 → 与干扰项打乱成 A-D → `#答A`~`#答D` 作答，限时默认 120s。
+
+- 渲染改 PIL 纸感卡片（与排行榜同视觉语言），代码区随包 DejaVuSansMono 等宽字体保对齐；
+  语法高亮单遍 token 化，**无原版 HTML 标签泄漏缺陷**（原版顺序正则二次匹配撕坏 span）
+- 题库 = 原版 50+50 模板 + 新增各 14 个概念题（切片/闭包/进制/集合并集/zip/padStart 等）
+- 无 node 环境自动只出 Python 题；执行超时 8s 兜底 Error
+
 ### 🧪 手性碳猜谜
 
 玩法移植自 [koishi-plugin-chiral-carbon-verifier](https://gitee.com/vincent-zyu/koishi-plugin-chiral-carbon-verifier)（MIT），
