@@ -130,18 +130,14 @@ def judge(user: List[str], correct: Set[str], hard: bool) -> bool:
 
 
 def _prompt(region_count: int) -> str:
-    mode = "全部含有手性碳的区域" if cfg_bool("chiral_hard") else "其中任意一块包含手性碳的区域"
     lines = [
-        "## 🧪 手性碳猜谜",
-        "",
-        "> 上图中有一块或多块区域含有手性碳原子（连四个不同基团的碳）。",
-        f"> 在 **{_timeout_seconds()} 秒**内找出{mode}，",
-        "> 发 `#手性碳答 区域代号` 作答，多个用逗号隔开（如 `#手性碳答 B3,D3`）。",
-        "> 所有人可答，答对积分归作答者；进行中不能开新局。",
+        "上图中有一块或多块区域含有手性碳原子（连四个不同基团的碳）。",
+        "发 `#手性碳答 区域代号` 作答，多个用逗号隔开（如 `#手性碳答 B3,D3`）。",
     ]
     if cfg_bool("chiral_hint"):
-        lines.append(f"> 提示：本图共有 **{region_count}** 块手性碳区域。")
-    return "\n".join(lines)
+        lines.append(f"提示：本图共有 **{region_count}** 块手性碳区域。")
+    return "
+".join(lines)
 
 
 async def start(bot: Bot, bot_id: str, group_id: str, user_id: str) -> List[Message]:
@@ -169,7 +165,10 @@ async def start(bot: Bot, bot_id: str, group_id: str, user_id: str) -> List[Mess
     round_ = Round(regions=set(answer), image=image, bot=bot, started_at=time.monotonic())
     ROUNDS[key] = round_
     _schedule(_expire(key, round_))
-    return with_image(image, panel(_prompt(len(answer)), [[btn("娱乐菜单", "娱乐菜单")]]))
+    return with_image(
+        image,
+        panel(_prompt(len(answer)), [[btn("答", "手性碳答 ", action=2, enter=False)]]),
+    )
 
 
 async def _expire(key: Tuple[str, str, str], round_: Round) -> None:
