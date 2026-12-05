@@ -292,7 +292,7 @@
   "wrong_imgs": [
    "l14",
    "l15",
-   "l0"
+   "l16"
   ],
   "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
  },
@@ -303,7 +303,7 @@
   "wrong_imgs": [
    "l14",
    "l15",
-   "l0"
+   "l16"
   ],
   "explanation": "源码中的命令/环境唯一决定渲染结果。"
  },
@@ -313,8 +313,8 @@
   "img": "l14",
   "wrong_imgs": [
    "l15",
-   "l0",
-   "l1"
+   "l16",
+   "l17"
   ],
   "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
  },
@@ -324,6 +324,358 @@
   "img": "l14",
   "wrong_imgs": [
    "l15",
+   "l16",
+   "l17"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l15",
+  "wrong_imgs": [
+   "l16",
+   "l17",
+   "l18"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l15",
+  "wrong_imgs": [
+   "l16",
+   "l17",
+   "l18"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l16",
+  "wrong_imgs": [
+   "l17",
+   "l18",
+   "l19"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l16",
+  "wrong_imgs": [
+   "l17",
+   "l18",
+   "l19"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l17",
+  "wrong_imgs": [
+   "l18",
+   "l19",
+   "l20"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l17",
+  "wrong_imgs": [
+   "l18",
+   "l19",
+   "l20"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l18",
+  "wrong_imgs": [
+   "l19",
+   "l20",
+   "l21"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l18",
+  "wrong_imgs": [
+   "l19",
+   "l20",
+   "l21"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l19",
+  "wrong_imgs": [
+   "l20",
+   "l21",
+   "l22"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l19",
+  "wrong_imgs": [
+   "l20",
+   "l21",
+   "l22"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l20",
+  "wrong_imgs": [
+   "l21",
+   "l22",
+   "l23"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l20",
+  "wrong_imgs": [
+   "l21",
+   "l22",
+   "l23"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l21",
+  "wrong_imgs": [
+   "l22",
+   "l23",
+   "l24"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l21",
+  "wrong_imgs": [
+   "l22",
+   "l23",
+   "l24"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "easy",
+  "img": "l22",
+  "wrong_imgs": [
+   "l23",
+   "l24",
+   "l25"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "easy",
+  "img": "l22",
+  "wrong_imgs": [
+   "l23",
+   "l24",
+   "l25"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l23",
+  "wrong_imgs": [
+   "l24",
+   "l25",
+   "l26"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l23",
+  "wrong_imgs": [
+   "l24",
+   "l25",
+   "l26"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l24",
+  "wrong_imgs": [
+   "l25",
+   "l26",
+   "l27"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l24",
+  "wrong_imgs": [
+   "l25",
+   "l26",
+   "l27"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l25",
+  "wrong_imgs": [
+   "l26",
+   "l27",
+   "l28"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l25",
+  "wrong_imgs": [
+   "l26",
+   "l27",
+   "l28"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l26",
+  "wrong_imgs": [
+   "l27",
+   "l28",
+   "l29"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l26",
+  "wrong_imgs": [
+   "l27",
+   "l28",
+   "l29"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l27",
+  "wrong_imgs": [
+   "l28",
+   "l29",
+   "l30"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l27",
+  "wrong_imgs": [
+   "l28",
+   "l29",
+   "l30"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l28",
+  "wrong_imgs": [
+   "l29",
+   "l30",
+   "l31"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l28",
+  "wrong_imgs": [
+   "l29",
+   "l30",
+   "l31"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l29",
+  "wrong_imgs": [
+   "l30",
+   "l31",
+   "l0"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l29",
+  "wrong_imgs": [
+   "l30",
+   "l31",
+   "l0"
+  ],
+  "explanation": "源码中的命令/环境唯一决定渲染结果。"
+ },
+ {
+  "kind": "r2s",
+  "level": "hard",
+  "img": "l30",
+  "wrong_imgs": [
+   "l31",
+   "l0",
+   "l1"
+  ],
+  "explanation": "对照渲染图与源码：命令/环境决定排版形态。"
+ },
+ {
+  "kind": "s2r",
+  "level": "hard",
+  "img": "l30",
+  "wrong_imgs": [
+   "l31",
    "l0",
    "l1"
   ],
@@ -332,7 +684,7 @@
  {
   "kind": "r2s",
   "level": "hard",
-  "img": "l15",
+  "img": "l31",
   "wrong_imgs": [
    "l0",
    "l1",
@@ -343,7 +695,7 @@
  {
   "kind": "s2r",
   "level": "hard",
-  "img": "l15",
+  "img": "l31",
   "wrong_imgs": [
    "l0",
    "l1",

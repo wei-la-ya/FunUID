@@ -14,5 +14,21 @@
  "l12": "\\begin{cases} x & x>0 \\\\ -x & x<0 \\end{cases}",
  "l13": "\\underbrace{a+b}_{S}",
  "l14": "\\operatorname{sgn}(x)",
- "l15": "\\begin{aligned} x &= 1 \\\\ y &= 2 \\end{aligned}"
+ "l15": "\\begin{aligned} x &= 1 \\\\ y &= 2 \\end{aligned}",
+ "l16": "\\int_0^1 x\\,dx",
+ "l17": "\\lim_{x \\to 0} \\frac{\\sin x}{x}",
+ "l18": "\\vec{v}",
+ "l19": "\\overline{AB}",
+ "l20": "\\hat{a}",
+ "l21": "\\partial",
+ "l22": "\\infty",
+ "l23": "\\forall x \\exists y",
+ "l24": "\\subseteq",
+ "l25": "\\mathcal{L}",
+ "l26": "\\boxed{E=mc^2}",
+ "l27": "\\sqrt{x^2+1}",
+ "l28": "\\prod_{i=1}^{n} i",
+ "l29": "\\nabla f",
+ "l30": "\\overrightarrow{AB}",
+ "l31": "\\xrightarrow{f}"
 }
