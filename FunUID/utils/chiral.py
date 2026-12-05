@@ -204,7 +204,7 @@ async def answer(bot: Bot, bot_id: str, group_id: str, user_id: str, text: str) 
                     "## 🧪 答对了！",
                     "",
                     f"> 手性碳区域：**{'、'.join(sorted(round_.regions))}**",
-                    f"> 用时 **{elapsed} 秒**，第 **{round_.attempts}** 次作答",
+                    f"> 用时 **{elapsed} 秒**",
                     f"> 积分 **+{gain}**（当前 {total}）",
                 ]
             ),
