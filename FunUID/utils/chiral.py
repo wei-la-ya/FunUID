@@ -51,7 +51,8 @@ track_tasks("chiral", lambda: TASKS)
 
 
 def _key(bot_id: str, group_id: str, user_id: str) -> Tuple[str, str, str]:
-    return (bot_id, group_id, user_id)
+    """群聊一局制：同群共享一局（所有人可答）；私聊按人各一局。"""
+    return (bot_id, group_id, "") if group_id else (bot_id, "", user_id)
 
 
 def _retire(task: asyncio.Task) -> None:
@@ -136,6 +137,7 @@ def _prompt(region_count: int) -> str:
         "> 上图中有一块或多块区域含有手性碳原子（连四个不同基团的碳）。",
         f"> 在 **{_timeout_seconds()} 秒**内找出{mode}，",
         "> 发 `#手性碳答 区域代号` 作答，多个用逗号隔开（如 `#手性碳答 B3,D3`）。",
+        "> 所有人可答，答对积分归作答者；进行中不能开新局。",
     ]
     if cfg_bool("chiral_hint"):
         lines.append(f"> 提示：本图共有 **{region_count}** 块手性碳区域。")
@@ -157,9 +159,13 @@ async def start(bot: Bot, bot_id: str, group_id: str, user_id: str) -> List[Mess
     if len(ROUNDS) > _ROUNDS_MAX:
         for old_key in [k for k, r in ROUNDS.items() if r.done]:
             ROUNDS.pop(old_key, None)
-    old = ROUNDS.get(key)
-    if old is not None:
-        old.done = True  # 旧局作废，其定时器到点识别身份后自动 no-op
+    active = ROUNDS.get(key)
+    if active is not None and not active.done:
+        scope = "本群" if group_id else "你"
+        return tip(
+            f"{scope}已有一局手性碳进行中，答完或超时后才能开新局。",
+            [[btn("娱乐菜单", "娱乐菜单")]],
+        )
     round_ = Round(regions=set(answer), image=image, bot=bot, started_at=time.monotonic())
     ROUNDS[key] = round_
     _schedule(_expire(key, round_))
