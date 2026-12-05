@@ -1,0 +1,18 @@
+[
+  {"title": "渲染结果？", "mode": "preset", "level": "easy", "code": "\\textbf{粗体}", "answer": "加粗的「粗体」", "wrongs": ["斜体的「粗体」", "下划线「粗体」", "字面 \\textbf{粗体}"], "explanation": "\\textbf 切换粗体字族。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "easy", "code": "\\frac{1}{2}", "answer": "竖式分数 1/2", "wrongs": ["行内斜杠 1/2", "1 除以 2 的算式文本", "上标 1 下标 2"], "explanation": "\\frac{分子}{分母} 排竖式分数。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "easy", "code": "x^2", "answer": "x 带上标 2（平方）", "wrongs": ["x 带下标 2", "x2 连写", "x 的 2 倍"], "explanation": "^ 为上标。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "easy", "code": "\\alpha", "answer": "希腊字母 α", "wrongs": ["拉丁字母 a", "字面 \\alpha", "大写 Α"], "explanation": "\\alpha 排小写 α。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "easy", "code": "$$E=mc^2$$", "answer": "独立居中的行间公式", "wrongs": ["行内小公式", "左对齐文本", "带编号 (1) 的公式"], "explanation": "$$…$$ 为 display 数学模式，独立成行居中。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "hard", "code": "\\sum_{i=1}^{n} i", "answer": "求和号，下限 i=1 上限 n", "wrongs": ["求和号上下限都在右侧", "连加文本 i=1..n", "积分号"], "explanation": "display 模式下 \\sum 的上下限排在符号正上下方。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "hard", "code": "\\sqrt[3]{8}", "answer": "三次根号 8（左上小 3）", "wrongs": ["平方根号 8", "8 的 3 次方", "根号 3 乘 8"], "explanation": "\\sqrt[n]{x} 的可选参数是根指数。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "hard", "code": "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}", "answer": "圆括号包裹的 2×2 矩阵", "wrongs": ["方括号矩阵", "无括号矩阵", "行列式竖线"], "explanation": "pmatrix = parenthesis matrix；bmatrix 方括号、vmatrix 竖线。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "hard", "code": "\\left( \\frac{a}{b} \\right)", "answer": "随分数高度自适应的圆括号", "wrongs": ["固定小括号包分数", "方括号", "括号不显示"], "explanation": "\\left…\\right 让定界符随内容高度伸缩。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "hard", "code": "\\mathbb{R}", "answer": "黑板粗体 R（实数集）", "wrongs": ["普通斜体 R", "花体 R", "粗黑体 R"], "explanation": "\\mathbb 为 blackboard bold，常表数集。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "hard", "code": "\\binom{n}{k}", "answer": "圆括号竖排的组合数 n 选 k", "wrongs": ["分数 n/k", "二项式系数带方括号", "n 乘 k"], "explanation": "\\binom 排组合数（二项式系数）。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "hard", "code": "行内 $\\dfrac{1}{2}$", "answer": "行内也按 display 尺寸的大分数", "wrongs": ["行内小分数", "竖式但缩小", "斜杠 1/2"], "explanation": "\\dfrac 强制 display 风格分数，即使在行内。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "hard", "code": "\\begin{cases} x & x>0 \\\\ -x & x<0 \\end{cases}", "answer": "左大括号的分段函数", "wrongs": ["圆括号分段", "无括号两行", "矩阵"], "explanation": "cases 环境排左大括号分段定义。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "hard", "code": "\\underbrace{a+b}_{S}", "answer": "a+b 下方大括号标注 S", "wrongs": ["上方大括号标注 S", "下划线 S", "方框框住 a+b"], "explanation": "\\underbrace{…}_{标注} 在下方加大括号。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "hard", "code": "\\operatorname{sgn}(x)", "answer": "正体算子名 sgn 后接 (x)", "wrongs": ["斜体 s g n 连乘", "粗体 sgn", "字面 \\operatorname"], "explanation": "\\operatorname 把自定义函数名排成正体并留算子间距。"},
+  {"title": "渲染结果？", "mode": "preset", "level": "hard", "code": "\\begin{align} x &= 1 \\tag{1} \\end{align}", "answer": "该行公式编号为手动 (1)", "wrongs": ["自动递增编号", "无编号", "编号 1 不带括号"], "explanation": "\\tag{1} 覆盖自动编号为 (1)。"}
+]

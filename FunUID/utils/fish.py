@@ -516,10 +516,7 @@ async def do_cast(
     if used_charm:
         lines.extend(["", f"🎏 **渔汛符**生效：这竿稀有率再 ×{CHARM_RARE_BOOST:g}"])
     if boost > 1:
-        lines.append(
-            f"🎯 这一竿稀有率合计 **×{boost:g}**"
-            "（世界事件 × 鱼竿 × 鱼饵 × 券 × 符，全乘算）"
-        )
+        lines.append(f"🎯 这一竿稀有率合计 **×{boost:g}**")
     if rod_broken and rod is not None:
         lines.extend(["", f"💔 **{rod.name}鱼竿耐久耗尽，断了。** 去 `#商店 鱼竿` 换一根。"])
 
@@ -600,7 +597,6 @@ async def rod_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
         hr(),
         "> 每抛一竿扣 1 点耐久，扣光就断；耐久就是背包里的数量。",
         "> 多根竿可以同时持有，**自动用档位最高的那根**（有耐久的）。",
-        "> 稀有率与鱼饵、抛竿券、渔汛符、世界事件**乘算**。",
     ])
     return panel(content, [
         [btn("商店 鱼竿", "商店 鱼竿"), btn("抛一竿", "抛竿")],
@@ -1026,6 +1022,14 @@ async def fish_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     inventory = await _inventory(user_id, bot_id, group_id)
     water = stat.water if stat.water in WATERS else "pond"
     owned = sum(1 for row in dex if row.count > 0)
+    rare_now = multiplier_of("rare")
+    gain_now = merit_multiplier()
+    if rare_now > 1:
+        advice = "抛竿——稀有率正被放大"
+    elif gain_now > 1:
+        advice = "抛竿/敲木鱼——功德加成生效"
+    else:
+        advice = "加成很平，正好清清鱼饵"
 
     content = "\n".join([
         "## 🎣 钓鱼",
@@ -1049,7 +1053,8 @@ async def fish_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
             ["left", "right"],
         ),
         "",
-        f"> 稀有率加成是**乘算**：世界事件 × 券 × 符（最高 ×{RARE_BOOST_CAP:g}）。",
+        f"> 世界事件：稀有率 ×{rare_now:g}　功德 ×{gain_now:g}",
+        f"> 现在最划算：{advice}",
         hr(),
         f"> {event_line()}",
     ])

@@ -91,7 +91,7 @@ class Question:
 # _exec_js/_exec_py 仅作为离线 authored/核对工具保留，不在出题路径调用。
 EXEC_LANGS: Tuple[str, ...] = ()
 LANGS = (
-    "js", "python", "rust", "go", "java", "php", "c", "cpp", "csharp", "sql",
+    "js", "python", "rust", "go", "java", "php", "c", "cpp", "csharp", "sql", "latex",
     "chinese", "math", "advmath", "english", "history", "biology", "chemistry", "physics",
 )
 
