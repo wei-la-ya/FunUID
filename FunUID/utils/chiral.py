@@ -84,7 +84,7 @@ async def fetch_question() -> Optional[Tuple[bytes, List[str]]]:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(
                 f"{url}{API_PATH}",
-                json={"answer": True, "hint": False},
+                json={"answer": True, "hint": cfg_bool("chiral_hint")},
             )
         if resp.status_code != 200:
             logger.warning(f"[FunUID] 手性碳 API HTTP {resp.status_code}")
