@@ -313,3 +313,8 @@ def append_text(msgs: List[Message], tail: str) -> List[Message]:
 def hr() -> str:
     """分隔线。"""
     return "***"
+
+
+def inline(label: str, command: str) -> str:
+    """QQ 可交互文本：点了等于发送 command（%69 是 i 的转义，inlinecmd）。"""
+    return f"[{label}](mqqapi://aio/%69nlinecmd?reply=true&command={command})"
