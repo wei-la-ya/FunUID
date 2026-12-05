@@ -231,6 +231,18 @@ def degrade(messages: object) -> object:
 
     from .msg import NO_BTN_MARK
 
+    # 文案里已写明的命令，降级时不再重复列「可用命令」
+    blob_parts: List[str] = []
+    for item in messages:
+        if not isinstance(item, Message):
+            continue
+        if item.type == "markdown":
+            data = item.data
+            blob_parts.append(str(data.get("content", "") if isinstance(data, dict) else data))
+        elif item.type == "text" and isinstance(item.data, str):
+            blob_parts.append(item.data)
+    blob = "\n".join(blob_parts)
+
     out: List[object] = []
     for item in messages:
         if not isinstance(item, Message):
@@ -245,7 +257,19 @@ def degrade(messages: object) -> object:
                 out.append(Message(type="text", data=plain))
         elif item.type == "buttons":
             rows = item.data if isinstance(item.data, list) else []
-            hint = _buttons_to_text(rows)
+            kept = []
+            for row in rows:
+                row_kept = []
+                for button in row:
+                    fields = _button_fields(button)
+                    if fields is None:
+                        continue
+                    if fields[1] and fields[1] in blob:
+                        continue  # 文案已含该命令，不重复提示
+                    row_kept.append(button)
+                if row_kept:
+                    kept.append(row_kept)
+            hint = _buttons_to_text(kept)
             if hint:
                 out.append(Message(type="text", data=hint))
         elif item.type == "text" and isinstance(item.data, str):
