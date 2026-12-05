@@ -16,7 +16,6 @@ from pathlib import Path
 from dataclasses import dataclass
 
 from gsuid_core.logger import logger
-from gsuid_core.models import Message
 
 from ..funuid_config import cfg_int, cfg_bool
 
@@ -157,8 +156,12 @@ async def _exec_js(code: str) -> str:
     if node is None:
         return "Error"
     proc = await asyncio.create_subprocess_exec(
-        node, "-e", _JS_WRAPPER,
-        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        node,
+        "-e",
+        _JS_WRAPPER,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
     )
     try:
         out, _ = await asyncio.wait_for(proc.communicate(json.dumps({"code": code}).encode()), timeout=8)
@@ -170,8 +173,12 @@ async def _exec_js(code: str) -> str:
 
 async def _exec_py(code: str) -> str:
     proc = await asyncio.create_subprocess_exec(
-        sys.executable, "-I", "-c", code,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        sys.executable,
+        "-I",
+        "-c",
+        code,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
     )
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), timeout=8)
@@ -230,7 +237,7 @@ async def generate(lang: str) -> Optional[Question]:
 
 async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
     """出一题；返回 (卡片图, 消息列表)。消息艾特出题人。"""
-    from .msg import btn, tip, panel, at_tag
+    from .msg import btn, tip, panel, at_head
     from .adapter import is_rich
     from .codequiz_card import render_question
 
@@ -247,22 +254,19 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
     img = await asyncio.to_thread(render_question, q, _timeout_seconds())
     # 选项按钮不加 owner：多题并发时桥接按钮权限会被后一条消息覆盖，
     # 先出题的人反而点不了自己的按钮；作答按作答者会话路由，只能答自己的题
-    head = at_tag(user_id) + " " if is_rich(bot_id) else ""
     msgs = panel(
-        f"{head}发 `#答A` / `#答B` / `#答C` / `#答D` 选择答案（限时 {_timeout_seconds()} 秒）。",
+        f"发 `#答A` / `#答B` / `#答C` / `#答D` 选择答案（限时 {_timeout_seconds()} 秒）。",
         [
             [btn("A", "答A"), btn("B", "答B"), btn("C", "答C"), btn("D", "答D")],
             [btn("再来一题", "再来一题")],
         ],
     )
-    if not is_rich(bot_id):
-        msgs = [Message(type="at", data=user_id)] + msgs
-    return img, msgs
+    return img, at_head(user_id, is_rich(bot_id)) + msgs
 
 
 async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes], List]:
     """判答；返回 (结果卡片图, 消息列表)。消息艾特作答人。"""
-    from .msg import btn, tip, panel, at_tag
+    from .msg import btn, tip, panel, at_head
     from .adapter import is_rich
     from .codequiz_card import render_result
 
@@ -279,8 +283,5 @@ async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes
     correct = letter.upper() == q.answer
     img = await asyncio.to_thread(render_result, q, letter.upper(), correct)
     head = "✅ 回答正确！" if correct else f"❌ 回答错误！正确答案是 **{q.answer}**"
-    at = at_tag(user_id) + " " if is_rich(bot_id) else ""
-    msgs = panel(f"{at}{head}\n\n📖 解析见卡片。", [[btn("再来一题", "再来一题")]])
-    if not is_rich(bot_id):
-        msgs = [Message(type="at", data=user_id)] + msgs
-    return img, msgs
+    msgs = panel(f"{head}\n\n📖 解析见卡片。", [[btn("再来一题", "再来一题")]])
+    return img, at_head(user_id, is_rich(bot_id)) + msgs

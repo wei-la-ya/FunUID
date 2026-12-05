@@ -6,6 +6,7 @@
   QQ 官方 API 要求 ``{"content": str}`` 对象，否则发送失败。
 """
 
+import re
 from typing import Dict, List, Literal, Optional, Sequence
 from dataclasses import dataclass
 
@@ -28,6 +29,9 @@ class ActionResult:
 # QQBotfork（>= dd69927c80）支持按条关闭全局按钮：
 # 在 text / markdown 正文里放这个标记，适配器发送前会剥掉它并跳过全局按钮。
 NO_BTN_MARK = "[[NO_BTN]]"
+
+# 只含一个官方艾特标签的段（with_image 把它提到图片之前）
+_AT_ONLY_RE = re.compile(r'<qqbot-at-user id="[^"]*" />')
 
 
 def _small_button() -> bool:
@@ -202,11 +206,7 @@ def buttons_message(rows: Sequence[Sequence[Button]]) -> Message:
 
 def panel(content: str, rows: Sequence[Sequence[Button]]) -> List[Message]:
     """Markdown 面板 + 按钮行。"""
-    payload_rows = [
-        [_button_payload(button) for button in row]
-        for row in rows
-        if row
-    ]
+    payload_rows = [[_button_payload(button) for button in row] for row in rows if row]
     messages: List[Message] = [Message(type="markdown", data={"content": _with_no_btn(content)})]
     if payload_rows:
         messages.append(Message(type="buttons", data=payload_rows))
@@ -242,20 +242,38 @@ def tip(content: str, rows: Sequence[Sequence[Button]] = ()) -> List[Message]:
 
 
 def with_image(image: Optional[bytes], messages: Sequence[Message]) -> List[Message]:
-    """图 + 文案 + 按钮合成**一条**消息。
+    """图 + 文案 + 按钮合成**一条**消息，开头的艾特段排在图片之前。
 
     正文里的 ``markdown`` 段降级成 ``text`` 段：桥接端会把 text 段拼进同一条
     markdown，而 markdown 段和图片段混发时会被吞掉（小猪那边验证过）。
+    桥接按段序拼正文（图片也是内联进正文的），所以艾特要真在开头，
+    就得把开头的艾特段提到图片段前面。
     """
+    pending = list(messages)
     out: List[Message] = []
+    while pending and _is_at_head(pending[0]):
+        out.append(_as_text(pending.pop(0)))
     if image is not None:
         out.append(_image_msg(image))
-    for msg in messages:
-        if msg.type == "markdown" and isinstance(msg.data, dict):
-            out.append(Message(type="text", data=str(msg.data.get("content", ""))))
-        else:
-            out.append(msg)
+    out.extend(_as_text(m) for m in pending)
     return _finish(out)
+
+
+def _as_text(msg: Message) -> Message:
+    if msg.type == "markdown" and isinstance(msg.data, dict):
+        return Message(type="text", data=str(msg.data.get("content", "")))
+    return msg
+
+
+def _is_at_head(msg: Message) -> bool:
+    """是否是「只含一个艾特」的段（at 段或纯艾特标签的文本段）。"""
+    if msg.type == "at":
+        return True
+    if msg.type not in ("markdown", "text"):
+        return False
+    data = msg.data
+    text = data.get("content", "") if isinstance(data, dict) else data
+    return bool(_AT_ONLY_RE.fullmatch(str(text).strip()))
 
 
 GROUP_NAV_PREFIX = "本群"
@@ -332,3 +350,15 @@ def at_tag(user_id: str) -> str:
     旧 ``<@openid>`` / ``<@!openid>`` 已弃用（会被客户端吞掉），见官方文本交互文档。
     """
     return f'<qqbot-at-user id="{user_id}" />'
+
+
+def at_head(user_id: str, rich: bool) -> List[Message]:
+    """图文消息开头的艾特首段（配合 ``with_image``，排在图片之前）。
+
+    QQ 用 **text** 段而不是 markdown 段：桥接把 text 段按序拼进同一条 markdown，
+    独立 markdown 段会被拆成另一条消息。OneBot 用原生 at 段。
+    纯文本面板（无图）请直接把 ``at_tag`` 放在正文开头，别用这个。
+    """
+    if rich:
+        return [Message(type="text", data=at_tag(user_id))]
+    return [Message(type="at", data=user_id)]

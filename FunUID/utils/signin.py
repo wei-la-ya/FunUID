@@ -64,17 +64,13 @@ def next_milestone(streak: int) -> int:
     return 30  # 所有档位都配成 0 时的兜底文案
 
 
-async def sign_in(
-    user_id: str, bot_id: str, group_id: str, nickname: str = ""
-) -> List[Message]:
+async def sign_in(user_id: str, bot_id: str, group_id: str, nickname: str = "") -> List[Message]:
     """签到一次；同一天重复签到只提示、不重复发积分。"""
     today = today_key()
     yesterday = today_key(-1)
     name = nickname or short_uid(user_id, "施主")
 
-    row, fresh, streak = await FunSignIn.check_in(
-        user_id, bot_id, today, yesterday
-    )
+    row, fresh, streak = await FunSignIn.check_in(user_id, bot_id, today, yesterday)
 
     rich = is_rich(bot_id)
     at = at_tag(user_id) + " " if rich else ""
@@ -89,23 +85,24 @@ async def sign_in(
                 f"> 距下一个连签奖励还差 **{next_milestone(streak)}** 天。",
             ]
         )
-        msgs = panel(content, [
-            [btn("我的积分", "我的积分"), btn("娱乐菜单", "娱乐菜单")],
-        ])
+        msgs = panel(
+            content,
+            [
+                [btn("我的积分", "我的积分"), btn("娱乐菜单", "娱乐菜单")],
+            ],
+        )
         return msgs if rich else [Message(type="at", data=user_id)] + msgs
 
     base = _base_points()
     bonus = bonus_of(streak)
     total_gain = base + bonus
 
-    gain, total = await award_points(
-        user_id, bot_id, group_id, total_gain, nickname
-    )
+    gain, total = await award_points(user_id, bot_id, group_id, total_gain, nickname)
     point_row = await FunPoint.get_points(user_id, bot_id, group_id)
     current = point_row.score if point_row is not None else total
     seq = await FunSignIn.count_today(bot_id, today)
 
-    # 开头 at 用户 + 「成功签到！」（签到是可交互文本）；
+    # 正文开头 at 用户 + 「成功签到！」（签到是可交互文本）；
     # 下面整块是一个引用消息（连续 > 行，中间不空行），不带群名行。
     lines = [
         f"{at}成功{inline('签到', '#签到')}！",
@@ -116,10 +113,13 @@ async def sign_in(
     if bonus:
         lines.append(f"> 🎁 连签 **{streak}** 天奖励：额外 **+{bonus}** 积分")
 
-    messages = panel("\n".join(lines), [
-        [btn("我的积分", "我的积分"), btn("积分榜", "积分榜")],
-        [btn("敲木鱼", "木鱼"), btn("娱乐菜单", "娱乐菜单")],
-    ])
+    messages = panel(
+        "\n".join(lines),
+        [
+            [btn("我的积分", "我的积分"), btn("积分榜", "积分榜")],
+            [btn("敲木鱼", "木鱼"), btn("娱乐菜单", "娱乐菜单")],
+        ],
+    )
     return messages if rich else [Message(type="at", data=user_id)] + messages
 
 
@@ -170,8 +170,7 @@ async def rank_streak_view(bot_id: str, user_id: str = "") -> RankDelivery:
         )
     names = await profile_map(bot_id, [r.user_id for r in rows_db])
     rows = [
-        RankRow(r.user_id, names.get(r.user_id, ("", ""))[1] or short_uid(r.user_id, "施主"), r.streak)
-        for r in rows_db
+        RankRow(r.user_id, names.get(r.user_id, ("", ""))[1] or short_uid(r.user_id, "施主"), r.streak) for r in rows_db
     ]
     image = await rank_card("🔥 连续签到排行", f"当前连续 Top {len(rows)}", rows, bot_id, "天")
     my_rank = await FunSignIn.rank_streak_of(user_id, bot_id) if user_id else 0
