@@ -449,7 +449,7 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     "chiral_attempts": GsIntConfig(title="最大作答次数", desc="次数用完公布答案结算失败", data=3, max_value=10),
     "chiral_hard": GsBoolConfig(title="困难模式", desc="开启后需答出全部手性碳区域（默认答对任一即过）", data=False),
     "chiral_hint": GsBoolConfig(
-        title="手性碳作弊辅助", desc="开启后 API 图上标 * 并提示区域数量；默认关。自托管 API 同样支持", data=False
+        title="手性碳作弊辅助", desc="开启后 API 图上标 *；默认关。区域数量提示恒显示不受此开关影响", data=False
     ),
     "chiral_reward": GsIntConfig(title="答对积分", desc="答对一局给的积分", data=5, max_value=100),
     "misc_divider": GsDivider(title="其它", desc=""),

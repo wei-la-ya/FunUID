@@ -134,8 +134,7 @@ def _prompt(region_count: int) -> str:
         "上图中有一块或多块区域含有手性碳原子（连四个不同基团的碳）。",
         "发 `#手性碳答 区域代号` 作答，多个用逗号隔开（如 `#手性碳答 B3,D3`）。",
     ]
-    if cfg_bool("chiral_hint"):
-        lines.append(f"提示：本图共有 **{region_count}** 块手性碳区域。")
+    lines.append(f"提示：本图共有 **{region_count}** 块手性碳区域。")
     return "\n".join(lines)
 
 
