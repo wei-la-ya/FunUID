@@ -20,6 +20,7 @@ from gsuid_core.models import Message
 from .msg import btn, tip, panel, inline
 from .adapter import is_rich
 from .lifecycle import track_tasks
+from ..funuid_config import cfg_int
 
 SYS = "⚫"
 USR = "⚪"
@@ -32,9 +33,6 @@ _BLUNDER = 0.10
 
 # 多久没落子就取消这一局（秒）；每次真落子重新计时。
 _IDLE_TIMEOUT = 60.0
-
-# 每局冷却（秒）：一局结束（胜 / 负 / 平 / 超时取消）后要等这么久才能开新局。
-_COOLDOWN = 30.0
 
 # 同时保留的棋局上限，超了丢最旧的一盘（没人接着下的旧局不该一直占内存）。
 _GAMES_MAX = 500
@@ -105,11 +103,14 @@ def _arm(game: Game) -> None:
 
 
 def cooldown_left(key: Tuple[str, str]) -> float:
-    """距下一次能开新局还剩几秒（0 表示现在就能开）。"""
+    """距下一次能开新局还剩几秒（0 表示现在就能开）。
+
+    每局冷却秒数走配置 ``tictactoe_cooldown``；一局结束（胜 / 负 / 平 / 超时取消）时开始计时。
+    """
     last = LAST_END.get(key)
     if last is None:
         return 0.0
-    left = _COOLDOWN - (time.monotonic() - last)
+    left = max(0, cfg_int("tictactoe_cooldown")) - (time.monotonic() - last)
     return left if left > 0 else 0.0
 
 

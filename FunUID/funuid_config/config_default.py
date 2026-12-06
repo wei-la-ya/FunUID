@@ -455,6 +455,25 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         title="手性碳作弊辅助", desc="开启后 API 图上标 *；默认关。区域数量提示恒显示不受此开关影响", data=False
     ),
     "chiral_reward": GsIntConfig(title="答对积分", desc="答对一局给的积分", data=5, max_value=100),
+    "board_divider": GsDivider(title="棋类小游戏", desc="井字棋 / 五子棋 / 猜拳"),
+    "tictactoe_cooldown": GsIntConfig(
+        title="井字棋每局冷却（秒）",
+        desc="一局结束（胜 / 负 / 平 / 超时取消）后要等多久才能开新局；0 = 不冷却",
+        data=30,
+        max_value=3600,
+    ),
+    "gomoku_cooldown": GsIntConfig(
+        title="五子棋每局冷却（秒）",
+        desc="一局结束（胜 / 负 / 平 / 超时取消）后要等多久才能开新局；0 = 不冷却",
+        data=60,
+        max_value=3600,
+    ),
+    "rps_cooldown": GsIntConfig(
+        title="猜拳每局冷却（秒）",
+        desc="出完一局要等多久才能再出；0 = 不冷却",
+        data=10,
+        max_value=3600,
+    ),
     "misc_divider": GsDivider(title="其它", desc=""),
     "feature_scope": GsStrConfig(
         title="功能会话范围",

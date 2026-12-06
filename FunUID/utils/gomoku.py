@@ -24,6 +24,7 @@ from gsuid_core.utils.image.convert import convert_img
 from .msg import btn, tip, panel, with_image
 from .lifecycle import track_tasks
 from .rank_card import INK, MUTED, CARD_BG, CARD_EDGE, _paper_bg
+from ..funuid_config import cfg_int
 
 SIZE = 15
 TOTAL = SIZE * SIZE
@@ -39,9 +40,6 @@ _FIVE = 100000
 
 # 多久没落子就取消这一局（秒）；每次真落子重新计时。棋盘大，比井字棋给得久。
 _IDLE_TIMEOUT = 180.0
-
-# 每局冷却（秒）：一局结束（胜 / 负 / 平 / 超时取消）后要等这么久才能开新局。
-_COOLDOWN = 60.0
 
 # 同时保留的棋局上限，超了丢最旧的一盘。
 _GAMES_MAX = 500
@@ -308,11 +306,14 @@ def _arm(game: Game) -> None:
 
 
 def cooldown_left(key: Tuple[str, str]) -> float:
-    """距下一次能开新局还剩几秒（0 表示现在就能开）。"""
+    """距下一次能开新局还剩几秒（0 表示现在就能开）。
+
+    每局冷却秒数走配置 ``gomoku_cooldown``；一局结束（胜 / 负 / 平 / 超时取消）时开始计时。
+    """
     last = LAST_END.get(key)
     if last is None:
         return 0.0
-    left = _COOLDOWN - (time.monotonic() - last)
+    left = max(0, cfg_int("gomoku_cooldown")) - (time.monotonic() - last)
     return left if left > 0 else 0.0
 
 

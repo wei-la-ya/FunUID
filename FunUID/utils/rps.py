@@ -13,14 +13,13 @@ from gsuid_core.models import Message
 
 from .msg import btn, tip, panel
 from .points import award_points
+from ..funuid_config import cfg_int
 
 HANDS = ("剪刀", "石头", "布")
 EMOJI = {"剪刀": "✌️", "石头": "✊", "布": "✋"}
 # 系统该出哪只手才能赢用户：石头赢剪刀、布赢石头、剪刀赢布
 COUNTER = {"剪刀": "石头", "石头": "布", "布": "剪刀"}
 
-# 每局冷却（秒）：出完一局要等这么久才能再出
-_COOLDOWN = 10.0
 # 输一局给的积分（参考图口径：输了也有参与分）
 _REWARD = 2
 
@@ -29,11 +28,11 @@ _LAST_MAX = 5000
 
 
 def cooldown_left(bot_id: str, user_id: str) -> float:
-    """距下一次能出拳还剩几秒（0 表示现在就能出）。"""
+    """距下一次能出拳还剩几秒（0 表示现在就能出）。每局冷却秒数走配置 ``rps_cooldown``。"""
     last = _LAST.get((bot_id, user_id))
     if last is None:
         return 0.0
-    left = _COOLDOWN - (time.monotonic() - last)
+    left = max(0, cfg_int("rps_cooldown")) - (time.monotonic() - last)
     return left if left > 0 else 0.0
 
 
