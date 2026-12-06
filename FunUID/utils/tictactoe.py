@@ -1,6 +1,6 @@
-"""FunUID 井字棋：系统先手 ⚫、玩家后手 ⚪，棋盘用下划线 + | 拼成九宫格。
+"""FunUID 井字棋：系统先手 ⚫、玩家后手 ⚪，九宫格棋盘（参考图那种三行三格）。
 
-- 空格是 QQ 可交互文本（点了等于发 ``#井字棋N``），已落的子显示 ⚫ / ⚪；
+- 九格都是可交互文本（点了等于发 ``#井字棋N``），空格显示白色方格 ⬜；
 - 格子编号按阅读顺序 1~9（左上 → 右下），``#井字棋6`` 就是第二排第三个；
 - **每人一局**：群聊、私聊都一样，各自跟系统下，互不干扰；
 - **一分钟没落子就取消这一局**（每次真落子重新计时）；
@@ -46,9 +46,9 @@ _LINES = (
     (2, 4, 6),
 )
 
-# 每格自带的「地板」：全角下划线（不是 markdown 的 _，不会被解析成强调或分隔线）。
-# 空格的可点击内容就是它，棋子落在它上面，所以整行结构一致、竖线天然对齐。
-_FLOOR = "＿＿"
+# 空格的样子：白色方格。它和 ⚫ / ⚪ 同为 emoji，宽度一致；
+# 不用参考图那种白圆是因为玩家棋子就是 ⚪，两者会撞脸。
+EMPTY_MARK = "⬜"
 
 _FULLWIDTH = str.maketrans("０１２３４５６７８９", "0123456789")
 _FULLWIDTH_DIGITS = "０１２３４５６７８９"
@@ -194,28 +194,30 @@ def system_move(board: List[str]) -> int:
     return random.choice([index for score, index in scored if score == top])
 
 
-def _cell(board: List[str], index: int, rich: bool) -> str:
-    """一格的显示：棋子落在地板上；空格就是可点的地板（纯文本适配器给编号）。"""
+def _cell(board: List[str], index: int, rich: bool, live: bool) -> str:
+    """一格的显示。
+
+    九格**必须同一种元素**才会齐：进行中全部做成可交互文本（点了发 ``#井字棋N``），
+    已落子的格子点了只会回一句「这一格已经下过了」；终局后全部退回普通文字。
+    """
     mark = board[index]
-    if mark:
-        return f"{mark}{_FLOOR}"
     if rich:
-        return inline(_FLOOR, f"#井字棋{index + 1}")
-    # 没有可交互文本的适配器（OneBot 等）：显示全角编号（与棋子同宽），照着发命令
-    return f"{_FULLWIDTH_DIGITS[index + 1]}{_FLOOR}"
+        token = mark or EMPTY_MARK
+        return inline(token, f"#井字棋{index + 1}") if live else token
+    # 没有可交互文本的适配器（OneBot 等）：空格显示全角编号（与 emoji 同宽），照着发命令
+    return mark or _FULLWIDTH_DIGITS[index + 1]
 
 
-def board_text(board: List[str]) -> str:
-    """棋盘正文：三行，每行「格子 | 格子 | 格子」，格子自带下划线地板。
+def board_text(board: List[str], live: bool = True) -> str:
+    """棋盘正文：参考图那种九宫格——三行、每行三格，格子之间只用 ``|`` 分隔。
 
-    不单独画横线：横线里的竖线要和格子行的竖线跨行对齐，而 emoji 与全角字符
-    宽度未必一致，一错位就很显眼；每格自带地板就没有跨行对齐这件事。
+    不画横线，也不给格子加下划线：多一种字符就多一种宽度，竖线对不齐。
     """
     rich = is_rich()
     rows = []
     for row in range(3):
-        cells = [_cell(board, row * 3 + col, rich) for col in range(3)]
-        rows.append("|".join(cells))
+        cells = [_cell(board, row * 3 + col, rich, live) for col in range(3)]
+        rows.append("　|　".join(cells))
     return "\n".join(rows)
 
 
@@ -227,8 +229,11 @@ def _hint() -> str:
 
 
 def _view(board: List[str], note: str = "", again: bool = False) -> List[Message]:
-    """棋盘面板：标题 + 棋盘 + 一句结果/下一步；终局带「再来一局」。"""
-    content = f"## 井字棋（你 {USR} · 系统 {SYS}）\n{board_text(board)}"
+    """棋盘面板：标题 + 棋盘 + 一句结果/下一步；终局带「再来一局」。
+
+    终局后格子不再可点（``live=False``），整盘退回普通文字。
+    """
+    content = f"## 井字棋（你 {USR} · 系统 {SYS}）\n{board_text(board, live=not again)}"
     if note:
         content += f"\n{note}"
     rows = [[btn("再来一局", "井字棋")]] if again else []
