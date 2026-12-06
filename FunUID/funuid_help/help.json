@@ -718,5 +718,43 @@
         "need_admin": false
       }
     ]
+  },
+  "五子棋": {
+    "desc": "15×15 标准盘，你执黑先手、系统执白后手；发 #五子棋 H8 落子（A–O / 1–15）；每人一局，三分钟没落子自动取消",
+    "data": [
+      {
+        "name": "开局",
+        "eg": "#五子棋",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "落子",
+        "eg": "#五子棋 H8",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "猜拳": {
+    "desc": "点按钮出剪刀 / 石头 / 布，系统后手出一个能赢你的",
+    "data": [
+      {
+        "name": "出手面板",
+        "eg": "#猜拳",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "直接出手",
+        "eg": "#猜拳 石头",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
   }
 }
