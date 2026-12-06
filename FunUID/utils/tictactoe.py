@@ -46,10 +46,12 @@ _LINES = (
     (2, 4, 6),
 )
 
-# 横线：全角下划线（不是 markdown 的 _，不会被解析成强调或分隔线）+ 竖线
-_RULE = "＿＿＿|＿＿＿|＿＿＿"
+# 每格自带的「地板」：全角下划线（不是 markdown 的 _，不会被解析成强调或分隔线）。
+# 空格的可点击内容就是它，棋子落在它上面，所以整行结构一致、竖线天然对齐。
+_FLOOR = "＿＿"
 
 _FULLWIDTH = str.maketrans("０１２３４５６７８９", "0123456789")
+_FULLWIDTH_DIGITS = "０１２３４５６７８９"
 
 
 @dataclass
@@ -193,27 +195,28 @@ def system_move(board: List[str]) -> int:
 
 
 def _cell(board: List[str], index: int, rich: bool) -> str:
-    """一格的显示：已落子显示棋子，空格给可点击的占位（纯文本适配器给编号）。"""
+    """一格的显示：棋子落在地板上；空格就是可点的地板（纯文本适配器给编号）。"""
     mark = board[index]
     if mark:
-        return mark
+        return f"{mark}{_FLOOR}"
     if rich:
-        return inline("▫️", f"#井字棋{index + 1}")
-    # 没有可交互文本的适配器（OneBot 等）：显示编号，用户照着发命令
-    return str(index + 1)
+        return inline(_FLOOR, f"#井字棋{index + 1}")
+    # 没有可交互文本的适配器（OneBot 等）：显示全角编号（与棋子同宽），照着发命令
+    return f"{_FULLWIDTH_DIGITS[index + 1]}{_FLOOR}"
 
 
 def board_text(board: List[str]) -> str:
-    """棋盘正文：下划线 + | 拼出来的九宫格。
+    """棋盘正文：三行，每行「格子 | 格子 | 格子」，格子自带下划线地板。
 
-    格子两侧用全角空格垫：markdown 会把连续的半角空格压成一个，宽度就不可控了。
+    不单独画横线：横线里的竖线要和格子行的竖线跨行对齐，而 emoji 与全角字符
+    宽度未必一致，一错位就很显眼；每格自带地板就没有跨行对齐这件事。
     """
     rich = is_rich()
     rows = []
     for row in range(3):
         cells = [_cell(board, row * 3 + col, rich) for col in range(3)]
-        rows.append(f"　{cells[0]}　|　{cells[1]}　|　{cells[2]}　")
-    return "\n".join([_RULE, rows[0], _RULE, rows[1], _RULE, rows[2], _RULE])
+        rows.append("|".join(cells))
+    return "\n".join(rows)
 
 
 def _hint() -> str:
