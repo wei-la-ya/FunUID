@@ -11,7 +11,7 @@ from typing import Dict, List, Tuple
 
 from gsuid_core.models import Message
 
-from .msg import btn, tip, panel
+from .msg import btn, tip, panel, feedback_line
 from .points import award_points
 from ..funuid_config import cfg_int
 
@@ -61,6 +61,14 @@ async def play(bot_id: str, user_id: str, group_id: str, text: str) -> List[Mess
     if len(_LAST) > _LAST_MAX:
         _LAST.clear()
     gain, _total = await award_points(user_id, bot_id, group_id, _REWARD)
-    # 结算只给「再来一局」（点了回到出手面板），不再摆三个出拳按钮——冷却期内点了也出不了
-    content = f"你出：{arg}\n我出：{mine}\n你输了！ 获得{gain}积分。"
-    return panel(content, [[btn("再来一局", "猜拳")]])
+    # 结算不再摆三个出拳按钮（冷却期内点了也出不了）：给「再来一局」+ 其他玩法 + 娱乐菜单，
+    # 末尾按其他面板的写法补一行引用语法的使用反馈
+    content = (
+        f"你出：{arg}\n我出：{mine}\n你输了！ 获得{gain}积分。\n\n"
+        f"> {feedback_line()}"
+    )
+    rows = [
+        [btn("再来一局", "猜拳"), btn("井字棋", "井字棋"), btn("五子棋", "五子棋")],
+        [btn("娱乐菜单", "娱乐菜单")],
+    ]
+    return panel(content, rows)
