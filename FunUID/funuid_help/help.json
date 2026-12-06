@@ -699,5 +699,24 @@
         "need_admin": false
       }
     ]
+  },
+  "井字棋": {
+    "desc": "系统先手 ⚫、玩家后手 ⚪；点棋盘空格落子，或发 #井字棋1~9（1=左上，9=右下）；每人一局，一分钟没落子自动取消",
+    "data": [
+      {
+        "name": "开局",
+        "eg": "#井字棋",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "落子",
+        "eg": "#井字棋6",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
   }
 }

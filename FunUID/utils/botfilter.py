@@ -38,6 +38,7 @@ _FEATURE_OF_MODULE = {
     "funuid_xieyin": "抢答",
     "funuid_schulte": "舒尔特",
     "funuid_shore": "守岸人",
+    "funuid_tictactoe": "井字棋",
     "funuid_superpower": "超能力",
     "funuid_food": "菜谱",
     "funuid_daily": "每日密码",
