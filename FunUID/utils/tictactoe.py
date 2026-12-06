@@ -194,6 +194,12 @@ def system_move(board: List[str]) -> int:
     return random.choice([index for score, index in scored if score == top])
 
 
+# 格子之间的间隔：两个全角空格 + 竖线 + 两个全角空格（全角空格不会被 markdown 压掉）
+_CELL_GAP = "　　|　　"
+# 行与行之间空一行，上下间隔才撑得开
+_ROW_GAP = "\n\n"
+
+
 def _cell(board: List[str], index: int, rich: bool, live: bool) -> str:
     """一格的显示。
 
@@ -217,8 +223,8 @@ def board_text(board: List[str], live: bool = True) -> str:
     rows = []
     for row in range(3):
         cells = [_cell(board, row * 3 + col, rich, live) for col in range(3)]
-        rows.append("　|　".join(cells))
-    return "\n".join(rows)
+        rows.append(_CELL_GAP.join(cells))
+    return _ROW_GAP.join(rows)
 
 
 def _hint() -> str:
@@ -233,9 +239,9 @@ def _view(board: List[str], note: str = "", again: bool = False) -> List[Message
 
     终局后格子不再可点（``live=False``），整盘退回普通文字。
     """
-    content = f"## 井字棋（你 {USR} · 系统 {SYS}）\n{board_text(board, live=not again)}"
+    content = f"## 井字棋（你 {USR} · 系统 {SYS}）\n\n{board_text(board, live=not again)}"
     if note:
-        content += f"\n{note}"
+        content += f"\n\n{note}"
     rows = [[btn("再来一局", "井字棋")]] if again else []
     return panel(content, rows)
 
