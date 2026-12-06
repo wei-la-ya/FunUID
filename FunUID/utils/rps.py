@@ -37,7 +37,7 @@ def cooldown_left(bot_id: str, user_id: str) -> float:
 
 
 def _buttons() -> List[List]:
-    """三个出手按钮，点了等于发 ``#猜拳 剪刀`` 这种命令。"""
+    """出手面板的三个按钮，点了等于发 ``#猜拳 剪刀`` 这种命令。"""
     return [[btn(f"{EMOJI[hand]} {hand}", f"猜拳 {hand}") for hand in HANDS]]
 
 
@@ -61,5 +61,6 @@ async def play(bot_id: str, user_id: str, group_id: str, text: str) -> List[Mess
     if len(_LAST) > _LAST_MAX:
         _LAST.clear()
     gain, _total = await award_points(user_id, bot_id, group_id, _REWARD)
+    # 结算只给「再来一局」（点了回到出手面板），不再摆三个出拳按钮——冷却期内点了也出不了
     content = f"你出：{arg}\n我出：{mine}\n你输了！ 获得{gain}积分。"
-    return panel(content, _buttons())
+    return panel(content, [[btn("再来一局", "猜拳")]])
