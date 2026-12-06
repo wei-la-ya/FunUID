@@ -194,10 +194,11 @@ def system_move(board: List[str]) -> int:
     return random.choice([index for score, index in scored if score == top])
 
 
-# 格子之间的间隔：两个全角空格 + 竖线 + 两个全角空格（全角空格不会被 markdown 压掉）
-_CELL_GAP = "　　|　　"
-# 行与行之间空一行，上下间隔才撑得开
-_ROW_GAP = "\n\n"
+# 格子之间的间隔：一个全角空格 + 竖线 + 一个全角空格（全角空格不会被 markdown 压掉）
+_CELL_GAP = "　|　"
+# 行与行之间：先空一行（段落间距），再垫一行只含全角空格的空行（实打实多一行高度）。
+# markdown 会把连续空行压成一次段落间距，想把行距撑高只能靠这种「有内容的空行」。
+_ROW_GAP = "\n\n　\n"
 
 
 def _cell(board: List[str], index: int, rich: bool, live: bool) -> str:
