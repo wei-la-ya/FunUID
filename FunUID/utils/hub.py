@@ -173,9 +173,6 @@ async def open_box(
                     f"## 🎁 {tier.name}宝箱",
                     "",
                     f"> 你没有 **{tier.name}钥匙**。",
-                    "",
-                    "每天抛一竿或敲一下会掉碎片，碎片合成普通钥匙；"
-                    "`#合成钥匙` 能把低级钥匙升一级，`#买钥匙` 也能直接买。",
                 ]
             ),
             [[btn("买钥匙", "买钥匙"), btn("看钥匙", "钥匙")]],
@@ -210,7 +207,7 @@ async def open_box(
     )
 
     merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
-    reward_rows = [["💰 功德（保底返现）", f"**+{num(merit_gain)}**"], *loot_rows]
+    reward_rows = [["💰 功德", f"**+{num(merit_gain)}**"], *loot_rows]
     lines = [
         f"## 🎁 {tier.emoji} {tier.name}宝箱开启！",
         "",
@@ -220,14 +217,9 @@ async def open_box(
         "",
         hr(),
         f"剩余 {tier.name}钥匙 **{num(left)}** 把　当前功德 **{num(merit_row.merit if merit_row else 0)}**",
-        "",
-        "> 功德是保底返现（钥匙价的 30%~80%）；箱子里的东西是抽的，可能空手。",
     ]
-    if not loot:
-        lines.append(f"> {random.choice(CHEST_EMPTY_TAILS)}")
     if charm_used:
-        lines.append("> 🧭 探宝符生效：本次至少两件掉落（符已用掉）。")
-    lines.append(f"> {_chest_tail()}")
+        lines.append("> 🧭 探宝符生效：本次至少两件掉落。")
     lines.extend(
         achievement_lines(
             await check_achievements(user_id, bot_id, group_id)
@@ -263,15 +255,6 @@ CHEST_LOOT_POOL: tuple = (
     (14, "points", (10, 30)),
     (4, "key", (1,)),
     (2, "ticket_lower", (1,)),
-)
-
-# 空箱时的自嘲（功德返现照给，所以不至于真的一无所有）
-CHEST_EMPTY_TAILS = (
-    "箱子是空的，只有一层灰和箱底的碎银子。",
-    "你把手伸进去摸了半天，只摸到一根木刺。",
-    "箱底刻着一行小字：下次一定。",
-    "空的。连蜘蛛都搬走了。",
-    "有人先你一步，只留下两根草绳。",
 )
 
 
@@ -407,25 +390,11 @@ CHEST_INTRO: Dict[str, tuple] = {
     ),
 }
 
-CHEST_TAILS = (
-    "开完箱记得去抛一竿，券放着不会自己咬钩。",
-    "把钥匙花在这上面，值不值？你心里大概有数。",
-    "碎片还会再掉，一天一片，不着急。",
-    "有人在旁边看了一眼，然后默默也去开了箱。",
-    "赚了还是亏了，看你打算怎么用。",
-    "箱子盖扣回去，还能听见里面空空的回响。",
-)
-
 
 def _chest_intro(tier) -> str:
     """按宝箱等级随机挑一句开箱描写。"""
     pool = CHEST_INTRO.get(tier.key) or CHEST_INTRO["wood"]
     return random.choice(pool)
-
-
-def _chest_tail() -> str:
-    """开箱结尾那句小字。"""
-    return random.choice(CHEST_TAILS)
 
 
 def _key_unit_price(tier, currency: str = "point") -> int:
@@ -492,13 +461,10 @@ async def buy_key(
     total = await FunItem.add(
         user_id, bot_id, group_id, key_item(tier), count
     )
-    hints = [
-        f"> 发 `#开宝箱 {tier.name}` 就能用掉一把。",
-        "> 开箱的功德只按钥匙价的三到八成返还，图的是同档位的抛竿券。",
-    ]
+    hints = [f"> 发 `#开宝箱 {tier.name}` 就能用掉一把。"]
     merit_unit = _key_unit_price(tier, "merit")
     if merit_unit != unit:
-        hints.append(f"> 积分价 {unit}/把，功德价 {merit_unit}/把 —— 用积分买更划算。")
+        hints.append(f"> 积分价 {unit}/把，功德价 {merit_unit}/把。")
     return panel(
         "\n".join(
             [
@@ -593,7 +559,6 @@ async def event_panel() -> List[Message]:
         "## 🌍 世界事件",
         "",
         f"> 当前：**{now_event.name}**（{format_left(left)}）",
-        f"> 效果：{now_event.effect}",
         "",
         md_table(
             ["现在生效", "倍率"],
@@ -605,7 +570,7 @@ async def event_panel() -> List[Message]:
         ),
         "",
         hr(),
-        f"> 下一场：**{upcoming.name}**（{upcoming.effect}）",
+        f"> 下一场：**{upcoming.name}**",
         "",
         f"> 现在最划算：{advice}",
     ]

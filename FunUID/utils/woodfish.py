@@ -339,8 +339,6 @@ async def knock(user_id: str, bot_id: str, group_id: str, times: int, nickname: 
                         f"> {wish}",
                         "",
                         f"今天敲木鱼已经拿满 **{num(cap)}** 功德了，明天再来吧。",
-                        "",
-                        "> 钓鱼、开箱的功德不受这个上限影响。",
                     ]
                 ),
                 [[btn("去钓鱼", "抛竿"), btn("功德榜", "功德榜"), btn("回首页", "首页")]],
@@ -456,10 +454,9 @@ async def incense(
             "",
             "> 香炉是空的，灰都凉了。",
             "",
-            "上香要**先买香**：拿到香之后，烧一炷就算一次。",
-            f"每天免费送 **{free}** 支线香" + ("（今天已领）" if granted else "（今天还没领，发一次上香就补给你）"),
+            f"每天免费送 **{free}** 支线香" + ("（今天已领）" if granted else "（今天还没领）"),
             "",
-            f"商店价：{_incense_price_line()}（积分/功德同价）",
+            f"商店价：{_incense_price_line()}",
         ]
         return panel("\n".join(lines), [
             [btn("去商店", "商店"), btn("敲一下", "敲"), btn("回首页", "首页")],
@@ -549,8 +546,6 @@ async def rank_global(bot_id: str, limit: int = 10) -> List[Message]:
                 f"## 🏆 全服功德榜（Top {len(table)}）",
                 "",
                 md_table(["名次", "施主", "功德"], table, ["left", "left", "right"]),
-                "",
-                "> 跨群汇总，只统计功德 > 0 的人。",
             ]
         ),
         [[btn("本群功德榜", "功德榜"), btn("敲一下", "敲")]],
@@ -745,7 +740,7 @@ async def woodfish_panel(user_id: str, bot_id: str, group_id: str) -> List[Messa
             [
                 ["你的功德", f"**{num(merit)}**"],
                 ["今日获得", f"+{num(today_merit)}"],
-                ["今日敲击所得", f"{num(knock_today)} / {num(cap) if cap > 0 else '不限'}（只限敲木鱼）"],
+                ["今日敲击所得", f"{num(knock_today)} / {num(cap) if cap > 0 else '不限'}"],
                 ["敲击 / 上香", f"{num(knocks)} / {num(incense_count)}"],
                 ["香", incense_now],
                 ["香火值", f"{num(incense_value)}" + (f"（下一档 {num(nxt[0])}）" if nxt else "（已满）")],

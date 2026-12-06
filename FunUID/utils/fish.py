@@ -208,11 +208,6 @@ async def buy_bait(
                 "",
                 f"> 数量：**+{count}**　现有 **{stat.bait}** 个",
                 f"> 花费：**{price}** {'功德' if currency == 'merit' else '积分'}",
-                "",
-                f"> 每天免费送 **{daily_bait}** 个；积分和功德同价，"
-                f"一个 {_bait_price()}。",
-                "> 一竿期望卖价约 15~18 积分，买饵大致回本，不是印钞机（稀有鱼才是利润）。",
-                f"> 抛竿冷却 {max(0, cfg_int('fish_cooldown'))} 秒。",
             ]
         ),
         [
@@ -410,13 +405,9 @@ async def do_cast(
             used_parts.append(f"{miss_ticket.name}抛竿券")
         if miss_charm:
             used_parts.append("渔汛符")
+        miss_note = ""
         if used_parts:
-            miss_note = (
-                f"> 手动指定的 **{'、'.join(used_parts)}** 这一竿已经用掉，空军不退；"
-                "自动模式的空军才不吃券符。"
-            )
-        else:
-            miss_note = "> 空军只吃鱼饵、只磨鱼竿，不消耗稀有券和渔汛符。"
+            miss_note = f"\n> 手动指定的 **{'、'.join(used_parts)}** 这一竿已经用掉。"
         dex_owned = len(await FunFishRecord.get_dex(user_id, bot_id, group_id))
         lines = [
             "## 🎣 空军",
@@ -507,9 +498,7 @@ async def do_cast(
         f"功德 **+{gain}**　当前 **{num(merit_row.merit)}**",
     ]
     if capped:
-        lines.append(
-            f"🪷 今日钓鱼功德已到上限 **{merit_cap}**，超出部分不再发放（与木鱼上限分开计）。"
-        )
+        lines.append(f"🪷 今日钓鱼功德已到上限 **{merit_cap}**。")
 
     if used_ticket is not None:
         lines.extend(["", f"🎫 用掉一张 **{used_ticket.name}抛竿券**（稀有率 ×{used_ticket.ticket_boost:g}）"])
@@ -593,10 +582,6 @@ async def rod_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
             rows,
             ["left", "right", "right", "right", "right"],
         ),
-        "",
-        hr(),
-        "> 每抛一竿扣 1 点耐久，扣光就断；耐久就是背包里的数量。",
-        "> 多根竿可以同时持有，**自动用档位最高的那根**（有耐久的）。",
     ])
     return panel(content, [
         [btn("商店 鱼竿", "商店 鱼竿"), btn("抛一竿", "抛竿")],
@@ -606,17 +591,13 @@ async def rod_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
 
 async def achievement_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     """成就面板：拿到几个、还差什么。"""
-    from ..utils.achievements import ACHIEVEMENTS, achievement_panel as build
+    from ..utils.achievements import achievement_panel as build
 
     got, rows = await build(user_id, bot_id, group_id)
     content = "\n".join([
         f"## 🏅 成就（{got}）",
         "",
         md_table(["", "成就", "条件", "奖励"], rows, ["center", "left", "left", "right"]),
-        "",
-        hr(),
-        "> 达成时自动发奖，卡上会立刻提示，不用手动领。",
-        f"> 成就一共 {len(ACHIEVEMENTS)} 条，全部靠正常玩就能拿满。",
     ])
     return panel(content, [
         [btn("抛一竿", "抛竿"), btn("看图鉴", "图鉴")],
@@ -676,7 +657,6 @@ async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Mess
         f"> 可出售总价值 **{num(total_value)}** 积分",
         "",
         "`#出售 <名字> [数量]` 卖指定物品；`#出售 全部` 一键清仓。",
-        "> 图鉴收集记录不会因为出售而消失。",
     ])
     buttons = [
         [btn("抛竿", "抛竿"), btn("图鉴", "图鉴"), btn("鱼竿", "鱼竿")],
@@ -763,9 +743,6 @@ async def sell_items(
             "",
             f"> 卖出 **{total_sold}** 件，获得 **+{total_gain}** 积分",
             f"> 当前积分 **{num(total_points)}**",
-            "",
-            "> 卖价按稀有度：普通 10 / 稀有 30 / 史诗 90 / 传说 300 / 珍品 800 积分。",
-            f"> 一竿期望约 15~18 积分，买饵（{_bait_price()}/个）大致回本，不是印钞机。",
         ]),
         [[btn("仓库", "仓库"), btn("抛竿", "抛竿")], [btn("回首页", "首页")]],
     )
@@ -794,7 +771,7 @@ async def water_list(user_id: str, bot_id: str, group_id: str) -> List[Message]:
         "",
         md_table(["钓点", "进度", "说明"], rows, ["left", "center", "left"]),
         "",
-        f"> 当前功德 **{num(_merit_of(merit_row))}**；解锁一次买断，功德积分同价。",
+        f"> 当前功德 **{num(_merit_of(merit_row))}**",
     ])
 
     water_buttons = []
@@ -1108,8 +1085,8 @@ async def keybox_panel(user_id: str, bot_id: str, group_id: str) -> List[Message
     lines.extend(
         [
             "",
-            "**合成**：3 把低档钥匙 = 1 把上一档（`#合成钥匙 普通`）",
-            "**购买**：`#买钥匙 传说 2` 用积分，`#买钥匙 传说 2 功德` 用功德",
+            "**合成**：`#合成钥匙 普通`",
+            "**购买**：`#买钥匙 传说 2`（积分）/ `#买钥匙 传说 2 功德`",
         ]
     )
 

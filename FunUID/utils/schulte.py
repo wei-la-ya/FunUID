@@ -282,7 +282,6 @@ async def start(
             f"测试者：**{nickname or short_uid(user_id, '选手')}**",
             "",
             f"> 按 **1 → {TOTAL}** 的顺序点下面的数字按钮",
-            "> 点错立刻结束，计时从这条消息开始",
         ]
     )
     messages = panel(content, _grid_rows(session))
@@ -360,8 +359,6 @@ async def click(
                     "",
                     f"> 应点击：**{expected}**",
                     f"> 你点了：**{num}**",
-                    "",
-                    "点错即结束，重开一局试试手速。",
                 ]
             ),
             [[btn("再来一局", "开始训练"), btn("舒尔特排行", "舒尔特排行")]],

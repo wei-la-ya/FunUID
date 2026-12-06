@@ -519,7 +519,6 @@ async def roast_self(user_id: str, bot_id: str, group_id: str) -> PigDelivery:
     lines = [
         f"EX Lv.{level}（累计抽到 {collection.copies if collection else 0} 次）",
         look.description,
-        "烤猪加餐每天一次，重复抽到同一只猪也会涨 EX。",
     ]
     image = await roast_card(
         headline=headline,
@@ -744,8 +743,6 @@ async def pigsty(user_id: str, bot_id: str) -> PigDelivery:
         [
             f"> 已收集 **{owned} / {total}**（{_percent(owned, total)}%）",
             f"> 本命猪：【{favorite_name}】累计 {favorite.copies} 次",
-            "",
-            "重复抽到同一只猪会涨 EX，上限 Lv.5；达到差分等级会换立绘与文案。",
         ]
     )
     image = await catalog_card(entries, owned, total)

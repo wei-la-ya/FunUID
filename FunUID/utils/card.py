@@ -423,7 +423,7 @@ async def pig_card(
     analysis: str,
     growth: str,
     image_path: Optional[Path],
-    subtitle: str = "每天一只，抽过就不变",
+    subtitle: str = "",
 ) -> bytes:
     canvas = await asyncio.to_thread(
         _render_pig_card,
@@ -517,7 +517,7 @@ async def catalog_card(
         _render_catalog,
         list(entries),
         "🐷 我的猪圈",
-        "重复抽到同一只猪会涨 EX，上限 Lv.5",
+        "",
         ACCENT_CATALOG,
         owned,
         total,

@@ -712,7 +712,7 @@
       },
       {
         "name": "落子",
-        "eg": "#井字棋6",
+        "eg": "#井字棋 6",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false

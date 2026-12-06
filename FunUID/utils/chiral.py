@@ -226,7 +226,6 @@ async def answer(bot: Bot, bot_id: str, group_id: str, user_id: str, text: str) 
                     "## 🧪 次数用完了",
                     "",
                     f"> 正确答案：**{'、'.join(sorted(round_.regions))}**",
-                    "> 手性碳是连四个不同基团的碳，看图上 * 标记或数每个碳的四个基团。",
                 ]
             ),
             [[btn("再来一局", "手性碳"), btn("娱乐菜单", "娱乐菜单")]],

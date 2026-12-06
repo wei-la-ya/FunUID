@@ -190,8 +190,6 @@ async def rank_msgs(
                 f"## ⭐ {title}",
                 "",
                 md_table(["名次", "玩家", "积分"], table, ["left", "left", "right"]),
-                "",
-                "> 积分来自签到 / 谐音梗 / 舒尔特 / 找守岸人 / 今日小猪 / 卖鱼，与功德互不影响。",
             ]
         ),
         [[btn("我的积分", "我的积分"), btn("本群积分榜", "本群积分榜")]],
@@ -223,8 +221,6 @@ async def my_points(user_id: str, bot_id: str, group_id: str, nickname: str = ""
                     ],
                     ["left", "right"],
                 ),
-                "",
-                "> 积分与功德是两套独立账本；积分能买商店里的材料、钥匙、稀有券和香。",
             ]
         ),
         [
