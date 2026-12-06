@@ -353,7 +353,11 @@ async def _send_board(game: Game, note: str, again: bool = False) -> None:
         return
     image = await board_image(game.board, game.last)
     await _recall(bot, game.key)
-    rows = [[btn("再来一局", "五子棋")]] if again else []
+    if again:
+        rows = [[btn("再来一局", "五子棋")]]
+    else:
+        # enter=False：点了只把 `#五子棋 ` 填进输入框，坐标由玩家自己补
+        rows = [[btn("落子", "五子棋 ", enter=False)]]
     messages: List[Message] = with_image(
         image, panel(f"## 五子棋（你 ⚫ · 系统 ⚪）\n\n{note}", rows)
     )
