@@ -699,5 +699,31 @@
         "need_admin": false
       }
     ]
+  },
+  "塔罗牌": {
+    "desc": "78 张全库塔罗；#塔罗牌 三牌阵，#塔罗牌 单 / #塔罗牌 5 换牌阵，命令后面可直接跟问题",
+    "data": [
+      {
+        "name": "塔罗牌",
+        "eg": "#塔罗牌",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "单张日运",
+        "eg": "#塔罗牌 单",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "五牌阵",
+        "eg": "#塔罗牌 5",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
   }
 }
