@@ -49,7 +49,6 @@ ALL_FEATURES: Sequence[Feature] = (*ECONOMY, *DAILY, *SKILL, *ACCOUNT)
 EXTRA_LINKS: Sequence[Feature] = (
     ("手性碳", "#手性碳"),
     ("每日一题", "#每日一题"),
-    ("塔罗牌", "#塔罗牌"),
 )
 
 

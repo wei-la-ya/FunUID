@@ -45,7 +45,6 @@ _FEATURE_OF_MODULE = {
     "funuid_sign": "签到",
     "funuid_hub": "主页",
     "funuid_help": "菜单",
-    "funuid_tarot": "塔罗牌",
 }
 
 # 超能力审核：设计上固定私聊推送给主人，主人也能在群里审，
