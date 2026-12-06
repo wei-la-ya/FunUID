@@ -7,6 +7,7 @@
 - 纯娱乐：不产也不耗积分。
 """
 
+import time
 import random
 import asyncio
 from typing import Set, Dict, List, Tuple, Optional
@@ -31,6 +32,9 @@ _BLUNDER = 0.10
 
 # 多久没落子就取消这一局（秒）；每次真落子重新计时。
 _IDLE_TIMEOUT = 60.0
+
+# 每局冷却（秒）：一局结束（胜 / 负 / 平 / 超时取消）后要等这么久才能开新局。
+_COOLDOWN = 30.0
 
 # 同时保留的棋局上限，超了丢最旧的一盘（没人接着下的旧局不该一直占内存）。
 _GAMES_MAX = 500
@@ -66,6 +70,8 @@ class Game:
 
 
 GAMES: Dict[Tuple[str, str], Game] = {}
+# 每个人上一局结束的时刻（monotonic）：按局冷却用
+LAST_END: Dict[Tuple[str, str], float] = {}
 TASKS: Set[asyncio.Task] = set()
 track_tasks("tictactoe", lambda: TASKS)
 
@@ -98,9 +104,21 @@ def _arm(game: Game) -> None:
     task.add_done_callback(_retire)
 
 
+def cooldown_left(key: Tuple[str, str]) -> float:
+    """距下一次能开新局还剩几秒（0 表示现在就能开）。"""
+    last = LAST_END.get(key)
+    if last is None:
+        return 0.0
+    left = _COOLDOWN - (time.monotonic() - last)
+    return left if left > 0 else 0.0
+
+
 def _finish(game: Game) -> None:
-    """这一局结束（分出胜负 / 下满 / 重开）：撤定时器并从表里摘掉。"""
+    """这一局结束（分出胜负 / 下满）：撤定时器、记冷却起点，并从表里摘掉。"""
     _cancel(game)
+    LAST_END[game.key] = time.monotonic()
+    if len(LAST_END) > _GAMES_MAX:
+        LAST_END.clear()
     if GAMES.get(game.key) is game:
         GAMES.pop(game.key, None)
 
@@ -116,6 +134,7 @@ async def _expire(game: Game) -> None:
         return
     game.task = None
     GAMES.pop(game.key, None)
+    LAST_END[game.key] = time.monotonic()
     if game.bot is not None:
         await game.bot.send(
             tip("⏰ 一分钟没落子，这一局井字棋已取消。", [[btn("再来一局", "井字棋")]])
@@ -236,6 +255,14 @@ def _hint() -> str:
     return "发 #井字棋 加格子里的数字落子"
 
 
+def _cooldown_tip(left: float) -> List[Message]:
+    """按局冷却中的提示。"""
+    return tip(
+        f"⏳ 井字棋冷却中，还要等 {int(left) + 1} 秒。",
+        [[btn("娱乐菜单", "娱乐菜单")]],
+    )
+
+
 def _view(board: List[str], note: str = "", again: bool = False) -> List[Message]:
     """棋盘面板：标题 + 棋盘 + 一句结果/下一步；终局带「再来一局」。
 
@@ -282,6 +309,9 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str) -> List[Message]:
     arg = str(text or "").strip()
 
     if not arg:
+        left = cooldown_left(key)
+        if left > 0:
+            return _cooldown_tip(left)
         return _view(_start(key, bot).board, _hint())
 
     cell = parse_cell(arg)
@@ -291,6 +321,9 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str) -> List[Message]:
     game = GAMES.get(key)
     if game is None:
         # 没开局直接落子：先替玩家开一局（系统先落第一子）再落这一手
+        left = cooldown_left(key)
+        if left > 0:
+            return _cooldown_tip(left)
         game = _start(key, bot)
 
     index = cell - 1
