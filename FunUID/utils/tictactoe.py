@@ -225,13 +225,14 @@ _ROW_GAP = "\n\n　\n"
 def _cell(board: List[str], index: int, rich: bool, live: bool) -> str:
     """一格的显示。
 
-    九格**必须同一种元素**才会齐：进行中全部做成可交互文本（点了发 ``#井字棋N``），
-    已落子的格子点了只会回一句「这一格已经下过了」；终局后全部退回普通文字。
+    **已落子的格子就是普通文本 emoji**（不可点，点了也没意义）；
+    只有空格做成可交互文本（点了等于发 ``#井字棋N``），终局后整盘都退回普通文字。
     """
     mark = board[index]
     if rich:
-        token = mark or EMPTY_MARK
-        return inline(token, f"#井字棋{index + 1}") if live else token
+        if mark:
+            return mark
+        return inline(EMPTY_MARK, f"#井字棋{index + 1}") if live else EMPTY_MARK
     # 没有可交互文本的适配器（OneBot 等）：空格显示全角编号（与 emoji 同宽），照着发命令
     return mark or _FULLWIDTH_DIGITS[index + 1]
 
