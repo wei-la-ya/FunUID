@@ -317,7 +317,8 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str) -> List[Message]:
 
     cell = parse_cell(arg)
     if not cell:
-        return tip("格子编号是 1~9。", [[btn("开局", "井字棋")]])
+        # 不能给「开局」：点一下就把整盘丢了；enter=False 只把命令填进输入框
+        return tip("格子编号是 1~9。", [[btn("落子", "井字棋 ", enter=False)]])
 
     game = GAMES.get(key)
     if game is None:

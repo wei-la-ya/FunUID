@@ -18,6 +18,7 @@ from PIL import ImageDraw
 from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
+from gsuid_core.message_models import Button
 from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
@@ -363,6 +364,15 @@ def _cooldown_tip(left: float) -> List[Message]:
     )
 
 
+def _move_button() -> Button:
+    """落子按钮：``enter=False``，点了只把 ``#五子棋 `` 填进输入框，坐标自己补。
+
+    提示类消息（坐标写错 / 格子已有子）也用它：**不能给「重开」**，
+    玩家点一下就把整盘丢了。
+    """
+    return btn("落子", "五子棋 ", enter=False)
+
+
 async def _recall(bot: Optional[Bot], key: Tuple[str, str]) -> None:
     """撤回这个人上一张棋盘图；平台不支持撤回时只告警。"""
     ids = LAST_IDS.pop(key, [])
@@ -384,8 +394,7 @@ async def _send_board(game: Game, note: str, again: bool = False) -> None:
     if again:
         rows = [[btn("再来一局", "五子棋")]]
     else:
-        # enter=False：点了只把 `#五子棋 ` 填进输入框，坐标由玩家自己补
-        rows = [[btn("落子", "五子棋 ", enter=False)]]
+        rows = [[_move_button()]]
     messages: List[Message] = with_image(
         image, panel(f"## 五子棋（你 ⚫ · 系统 ⚪）\n\n{note}", rows)
     )
@@ -411,9 +420,7 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str) -> None:
 
     spot = parse_coord(arg)
     if spot is None:
-        await bot.send(
-            tip("坐标是 A1 ~ O15，例如 `#五子棋 H8`。", [[btn("开局", "五子棋")]])
-        )
+        await bot.send(tip("坐标是 A1 ~ O15，例如 `#五子棋 H8`。", [[_move_button()]]))
         return
 
     game = GAMES.get(key)
@@ -428,9 +435,7 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str) -> None:
     row, col = spot
     index = _idx(row, col)
     if game.board[index]:
-        await bot.send(
-            tip(f"{coord_name(row, col)} 已经有棋子了。", [[btn("重开", "五子棋")]])
-        )
+        await bot.send(tip(f"{coord_name(row, col)} 已经有棋子了。", [[_move_button()]]))
         return
 
     board = game.board
