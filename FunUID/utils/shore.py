@@ -125,6 +125,8 @@ ROUNDS: Dict[str, Round] = {}
 USER_INDEX: Dict[str, str] = {}
 TASKS: Set[asyncio.Task] = set()
 track_tasks("shore", lambda: TASKS)
+# 结算发出后多久再去撤回公告与方格（秒）：撤回排在结算之后，且不阻塞结算
+_RECALL_DELAY = 1.0
 # 静默超时的 sid -> (user_id, bot_id, 过期时刻)，用来给「迟到的点击」一句明确提示
 EXPIRED: Dict[str, Tuple[str, str, float]] = {}
 EXPIRED_TTL = 300.0
@@ -338,7 +340,7 @@ async def _reveal(bot: Bot, sid: str) -> None:
     round_ = ROUNDS.get(sid)
     if round_ is None or round_.done:
         # send 期间局已结束（结算时方格 id 还没拿到）：这里补撤回
-        await _recall(target)
+        _schedule(_recall_later(target))
         return
 
     round_.revealed = True
@@ -388,11 +390,17 @@ async def _timeout(bot: Bot, sid: str) -> None:
 # ---------------- 结算 ----------------
 
 
+async def _recall_later(round_: Round) -> None:
+    """等结算消息发出去之后再撤回公告与方格。"""
+    await asyncio.sleep(_RECALL_DELAY)
+    await _recall(round_)
+
+
 async def _settle(
     round_: Round, win: bool, elapsed: int, reason: str, wrong_name: str = ""
 ) -> Tuple[Optional[bytes], List[Message]]:
-    """写库、撤回公告与方格、生成结算文案（成功失败都只发文字）。"""
-    await _recall(round_)
+    """写库、生成结算文案（成功失败都只发文字）；撤回排在结算之后异步做。"""
+    _schedule(_recall_later(round_))
     row = await FunShoreScore.settle(
         round_.user_id,
         round_.bot_id,

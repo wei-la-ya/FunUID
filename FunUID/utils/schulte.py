@@ -44,6 +44,9 @@ from ..utils.database.models import FunSchulteRecord
 GRID = 5
 TOTAL = GRID * GRID
 
+# 结算发出后多久再去撤回方格（秒）：撤回排在结算之后，且不阻塞结算
+_RECALL_DELAY = 1.0
+
 
 @dataclass
 class Session:
@@ -154,10 +157,19 @@ async def _recall(session: Session) -> None:
         logger.warning(f"[FunUID] 舒尔特撤回失败: {exc}")
 
 
-async def _end(session: Session) -> None:
-    """结束一局：先撤回方格，再把对局摘掉。"""
+async def _recall_later(session: Session) -> None:
+    """等结算消息发出去之后再撤回方格。"""
+    await asyncio.sleep(_RECALL_DELAY)
     await _recall(session)
+
+
+def _end(session: Session) -> None:
+    """结束一局：把对局摘掉，并**异步**撤回方格。
+
+    撤回排在结算之后、单独一个任务里跑：撤回失败或卡住都不影响结算。
+    """
     _drop(session)
+    _schedule(_recall_later(session))
 
 
 def _fmt(ms: int) -> str:
@@ -221,7 +233,7 @@ async def _timeout(sid: str) -> None:
     session = SESSIONS.get(sid)
     if session is None:
         return
-    await _end(session)
+    _end(session)
     if session.bot is not None:
         await session.bot.send(
             panel(
@@ -271,7 +283,7 @@ async def start(
 
     running = _session_of(user_id, bot_id)
     if running is not None:
-        await _end(running)
+        _end(running)
 
     LAST_START[_user_key(bot_id, user_id)] = time.monotonic()
     if len(LAST_START) > 3000:
@@ -355,7 +367,7 @@ async def click(
         return None, []
 
     if _elapsed_ms(session) > _limit_ms():
-        await _end(session)
+        _end(session)
         return None, panel(
             f"⏰ 超过 {_limit_seconds()} 秒没点完，本局作废（不计入排行）。",
             [[btn("再来一局", "开始训练"), btn("排行榜", "舒尔特排行")]],
@@ -374,7 +386,7 @@ async def click(
 
     if num != session.next_num:
         expected = session.next_num
-        await _end(session)
+        _end(session)
         return None, panel(
             "\n".join(
                 [
@@ -392,7 +404,7 @@ async def click(
         # 中间步骤不回消息，避免刷屏；进度靠按钮本身推进
         return None, []
 
-    await _end(session)
+    _end(session)
     duration_ms = max(1, int((time.monotonic() - session.started_at) * 1000))
     await FunSchulteRecord.add_record(
         session.user_id,
@@ -448,7 +460,7 @@ async def stop(user_id: str, bot_id: str) -> List[Message]:
             "你现在没有正在进行的训练。",
             [[btn("开始训练", "开始训练"), btn("排行榜", "舒尔特排行")]],
         )
-    await _end(session)
+    _end(session)
     return panel(
         f"✅ 已结束当前训练（进度 {session.next_num - 1} / {TOTAL}）",
         [[btn("再来一局", "开始训练"), btn("排行榜", "舒尔特排行")]],
