@@ -8,7 +8,7 @@ OneBot 等没有按钮的适配器也能用，会自动降级成纯文本 + 命�
 ## 安装
 
 ```bash
-cd gsuid_core/plugins
+cd gsuid_core/gsuid_core/plugins
 git clone <本仓库> FunUID
 ```
 
@@ -21,7 +21,7 @@ git clone <本仓库> FunUID
 
 | 玩法 | 入口 | 说明 |
 | --- | --- | --- |
-| 钓鱼 | `#钓鱼` | 主玩法：7 个水域、1340 条图鉴、鱼竿/鱼饵/渔汛符 |
+| 钓鱼 | `#钓鱼` |  7 个水域、1340 条图鉴、鱼竿/鱼饵/渔汛符 |
 | 钥匙宝箱 | `#钥匙` | 碎片合钥匙，开箱给功德和掉落 |
 | 电子木鱼 | `#木鱼` | 一键一响，功德榜 |
 | 商店 | `#商店` | 积分 / 功德都能花 |
@@ -210,22 +210,6 @@ FunUID/
 └── funuid_help/     help.json（帮助图与命令清单）
 ```
 
-## 开发
-
-```bash
-# 测试（用 Core 的 venv 跑，test/ 与 tools/ 是本地自检脚本，不进版本库）
-E:\bot\gsuid_core\.venv\Scripts\python.exe test\test_logic.py
-E:\bot\gsuid_core\.venv\Scripts\python.exe test\test_db.py
-E:\bot\gsuid_core\.venv\Scripts\python.exe test\test_panels.py
-E:\bot\gsuid_core\.venv\Scripts\python.exe test\test_games.py
-E:\bot\gsuid_core\.venv\Scripts\python.exe test\test_triggers.py
-
-# 自检
-E:\bot\gsuid_core\.venv\Scripts\python.exe tools\check_modules.py            # 子模块能否按框架方式导入
-E:\bot\gsuid_core\.venv\Scripts\python.exe tools\check_trigger_conflicts.py  # 命令是否互相吃掉
-E:\bot\gsuid_core\.venv\Scripts\python.exe tools\check_button_targets.py     # 按钮是否都有落点
-
-uvx ruff@0.17.6 check FunUID
 ```
 
 ## 备注
