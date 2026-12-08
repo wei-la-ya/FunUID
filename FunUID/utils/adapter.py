@@ -24,7 +24,7 @@ RICH_BOT_IDS: Tuple[str, ...] = ("qqgroup", "qqguild", "qqchannel", "qqbot")
 
 # 纯按钮玩法：在无按钮适配器上直接不给玩，免得进去就卡死
 BUTTON_ONLY_TIP = (
-    "⚠️ 这个玩法要靠点按钮进行，当前适配器（OneBot 等）没有按钮引导。"
+    "⚠️ 这个玩法要靠点按钮进行，当前适配器没有按钮引导。"
     "发 #娱乐菜单 看全部文字版玩法。"
 )
 
