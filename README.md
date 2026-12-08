@@ -180,7 +180,7 @@ WebConsole → 插件配置 → FunUID，改完即时生效。常用的几项：
 | `grid_callback_button` | 格子按钮用回调按钮（关 = 命令按钮） | true |
 | `command_cooldowns` | 通用命令冷却，每行「命令=秒」 | 空 |
 | `feature_scope` | 功能会话范围，每行「功能=群聊/私聊」 | 空 |
-| `no_global_button` | 按条关掉适配器的全局按钮 | false |
+| `no_global_button` | 按条关掉适配器的全局按钮 | false |(不用管，默认是关闭的，此配置为本人方便使用的配置)
 
 主人（pm=0）不受任何冷却限制。
 
