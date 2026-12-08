@@ -42,7 +42,7 @@ from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
 from ..utils.adapter import is_rich, is_private_context
 from ..utils.cooldown import master_exempt
-from ..utils.lifecycle import track_tasks
+from ..utils.lifecycle import TaskGroup
 from ..utils.rank_card import (
     RANK_LIMIT,
     RankRow,
@@ -112,8 +112,7 @@ ROUNDS: Dict[str, Round] = {}
 # 群 key -> 上次出题时间（monotonic）
 COOLDOWN: Dict[str, float] = {}
 # 后台任务（超时公布）必须持有引用，否则可能被 GC
-TASKS: Set[asyncio.Task] = set()
-track_tasks("xieyin", lambda: TASKS)
+TASKS = TaskGroup("谐音梗")
 # 正在出题的群：同一秒内连点几次（或多个人同时发）时，靠它挡住第二次。
 # 冷却秒数可配成 0，所以不能只依赖 COOLDOWN。
 _PENDING: Set[str] = set()
@@ -391,21 +390,6 @@ def _normalize(text: str) -> str:
 _PUNCT = set("，。、；：！？「」『』（）()【】[]{}<>《》,.;:!?\"'`~…—-_·\\/|")
 
 
-def _retire(task: asyncio.Task) -> None:
-    """任务收尾：移出集合，并把异常标记成「已取出」，避免无人消费的告警。"""
-    TASKS.discard(task)
-    if not task.cancelled():
-        exc = task.exception()
-        if exc is not None:
-            logger.warning(f"[FunUID] 谐音梗后台任务异常: {exc!r}")
-
-
-def _schedule(coro) -> None:
-    task = asyncio.create_task(coro)
-    TASKS.add(task)
-    task.add_done_callback(_retire)
-
-
 def _remaining(running: Round) -> int:
     return max(0, _limit_seconds() - int(time.monotonic() - running.started_at))
 
@@ -655,7 +639,7 @@ async def _start_level(
     ROUNDS[key] = Round(level=level, started_at=now, bot=bot, starter_id=starter_id)
     COOLDOWN[key] = now
     if bot is not None:
-        _schedule(_announce_timeout(bot, key, ROUNDS[key]))
+        TASKS.schedule(_announce_timeout(bot, key, ROUNDS[key]))
 
     return Delivery(None, messages)
 

@@ -10,7 +10,7 @@ shutdown hook，所以重载与停机走同一条收尾路径。
 """
 
 import asyncio
-from typing import Dict, List, Callable, Iterable
+from typing import Set, Dict, List, Callable, Iterable, Optional
 
 from gsuid_core.logger import logger
 from gsuid_core.server import on_core_shutdown
@@ -35,3 +35,39 @@ async def cancel_background_tasks() -> None:
     _, pending = await asyncio.wait(tasks, timeout=5)
     if pending:
         logger.warning(f"[FunUID] {len(pending)} 个后台任务未在 5s 内退出，交给事件循环收尾")
+
+
+class TaskGroup:
+    """一组后台任务：登记到 lifecycle（停机 / 热重载集中取消），并统一收尾告警。
+
+    各玩法原本各写一套 ``TASKS`` + ``track_tasks`` + ``_retire`` + ``_schedule``，
+    这里收成一处：``TASKS = TaskGroup("名字")``，起任务用 ``TASKS.schedule(coro)``。
+    """
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self.tasks: Set[asyncio.Task] = set()
+        track_tasks(name, lambda: self.tasks)
+
+    def schedule(self, coro) -> asyncio.Task:
+        """起一个后台任务并登记；返回任务对象，要取消由调用方自己 ``cancel``。"""
+        task = asyncio.create_task(coro)
+        self.tasks.add(task)
+        task.add_done_callback(self._retire)
+        return task
+
+    def cancel(self, task: Optional[asyncio.Task]) -> None:
+        """取消一个已登记的任务（None / 已完成都安全）。"""
+        if task is not None and not task.done():
+            task.cancel()
+
+    def clear(self) -> None:
+        """测试用：清空登记（不取消任务）。"""
+        self.tasks.clear()
+
+    def _retire(self, task: asyncio.Task) -> None:
+        self.tasks.discard(task)
+        if not task.cancelled():
+            exc = task.exception()
+            if exc is not None:
+                logger.warning(f"[FunUID] {self.name} 后台任务异常: {exc!r}")

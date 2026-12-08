@@ -6,14 +6,13 @@
 - 纯娱乐向，不扣积分。
 """
 
-import time
-from typing import Dict, List, Tuple
+from typing import List
 
 from gsuid_core.models import Message
 
 from .msg import btn, tip, panel, feedback_line
 from .points import award_points
-from ..funuid_config import cfg_int
+from .cooldown import RoundCooldown
 
 HANDS = ("剪刀", "石头", "布")
 EMOJI = {"剪刀": "✌️", "石头": "✊", "布": "✋"}
@@ -23,17 +22,8 @@ COUNTER = {"剪刀": "石头", "石头": "布", "布": "剪刀"}
 # 输一局给的积分（参考图口径：输了也有参与分）
 _REWARD = 2
 
-_LAST: Dict[Tuple[str, str], float] = {}
-_LAST_MAX = 5000
-
-
-def cooldown_left(bot_id: str, user_id: str) -> float:
-    """距下一次能出拳还剩几秒（0 表示现在就能出）。每局冷却秒数走配置 ``rps_cooldown``。"""
-    last = _LAST.get((bot_id, user_id))
-    if last is None:
-        return 0.0
-    left = max(0, cfg_int("rps_cooldown")) - (time.monotonic() - last)
-    return left if left > 0 else 0.0
+# 按局冷却：秒数走配置 rps_cooldown（0 = 不冷却），主人不受限
+_COOLDOWN = RoundCooldown("rps_cooldown")
 
 
 def _buttons() -> List[List]:
@@ -43,7 +33,7 @@ def _buttons() -> List[List]:
 
 async def play(bot_id: str, user_id: str, group_id: str, text: str) -> List[Message]:
     """无参数 → 出手面板；给出剪刀/石头/布 → 结算并发积分。"""
-    left = cooldown_left(bot_id, user_id)
+    left = _COOLDOWN.left((bot_id, user_id))
     if left > 0:
         return tip(
             f"⏳ 猜拳冷却中，还要等 {int(left) + 1} 秒。",
@@ -57,9 +47,7 @@ async def play(bot_id: str, user_id: str, group_id: str, text: str) -> List[Mess
         return panel("只有 剪刀 / 石头 / 布", _buttons())
 
     mine = COUNTER[arg]
-    _LAST[(bot_id, user_id)] = time.monotonic()
-    if len(_LAST) > _LAST_MAX:
-        _LAST.clear()
+    _COOLDOWN.mark((bot_id, user_id))
     gain, _total = await award_points(user_id, bot_id, group_id, _REWARD)
     # 结算不再摆三个出拳按钮（冷却期内点了也出不了）：给「再来一局」+ 其他玩法 + 娱乐菜单，
     # 末尾按其他面板的写法补一行引用语法的使用反馈

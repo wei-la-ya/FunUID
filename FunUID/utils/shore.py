@@ -20,7 +20,7 @@ import time
 import random
 import asyncio
 import secrets
-from typing import Set, Dict, List, Tuple, Union, Literal, Optional
+from typing import Dict, List, Tuple, Union, Literal, Optional
 from dataclasses import field, dataclass
 
 from gsuid_core.bot import Bot
@@ -29,9 +29,10 @@ from gsuid_core.models import Message
 
 from ..utils.msg import btn, panel, text_msg, with_image
 from ..utils.points import point_line, award_points
+from ..utils.recall import recall
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.cooldown import master_exempt
-from ..utils.lifecycle import track_tasks
+from ..utils.lifecycle import TaskGroup
 from ..utils.rank_card import (
     RANK_LIMIT,
     RankRow,
@@ -123,8 +124,7 @@ class Round:
 
 ROUNDS: Dict[str, Round] = {}
 USER_INDEX: Dict[str, str] = {}
-TASKS: Set[asyncio.Task] = set()
-track_tasks("shore", lambda: TASKS)
+TASKS = TaskGroup("守岸人")
 # 结算发出后多久再去撤回公告与方格（秒）：撤回排在结算之后，且不阻塞结算
 _RECALL_DELAY = 1.0
 # 静默超时的 sid -> (user_id, bot_id, 过期时刻)，用来给「迟到的点击」一句明确提示
@@ -171,21 +171,6 @@ def _label(name: str, limit: int = 5) -> str:
 
 
 # ---------------- 状态 ----------------
-
-
-def _retire(task: asyncio.Task) -> None:
-    TASKS.discard(task)
-    if not task.cancelled():
-        exc = task.exception()
-        if exc is not None:
-            logger.warning(f"[FunUID] 守岸人后台任务异常: {exc!r}")
-
-
-def _schedule(coro) -> asyncio.Task:
-    task = asyncio.create_task(coro)
-    TASKS.add(task)
-    task.add_done_callback(_retire)
-    return task
 
 
 def _drop(round_: Round) -> None:
@@ -267,11 +252,8 @@ async def _recall(round_: Round) -> None:
     if not ids:
         logger.warning("[FunUID] 守岸人结算撤回跳过：适配器未返回消息 id 且出站历史无记录")
         return
-    try:
-        await bot.unsend(ids)
-    except Exception as exc:  # noqa: BLE001 - 平台不支持撤回时只告警
-        logger.warning(f"[FunUID] 守岸人撤回失败: {exc}")
     round_.message_ids.clear()
+    await recall(bot, ids, "守岸人")
 
 
 # 回调链路开销标定值（作者定案 1000ms）：实测回调段（QQ→adapter→Core）约 1.3-1.8s，
@@ -340,7 +322,7 @@ async def _reveal(bot: Bot, sid: str) -> None:
     round_ = ROUNDS.get(sid)
     if round_ is None or round_.done:
         # send 期间局已结束（结算时方格 id 还没拿到）：这里补撤回
-        _schedule(_recall_later(target))
+        TASKS.schedule(_recall_later(target))
         return
 
     round_.revealed = True
@@ -400,7 +382,7 @@ async def _settle(
     round_: Round, win: bool, elapsed: int, reason: str, wrong_name: str = ""
 ) -> Tuple[Optional[bytes], List[Message]]:
     """写库、生成结算文案（成功失败都只发文字）；撤回排在结算之后异步做。"""
-    _schedule(_recall_later(round_))
+    TASKS.schedule(_recall_later(round_))
     row = await FunShoreScore.settle(
         round_.user_id,
         round_.bot_id,
@@ -528,8 +510,8 @@ async def start(
     await FunShoreScore.mark_start(user_id, bot_id, nickname, int(time.time()))
 
     if bot is not None:
-        round_.tasks.append(_schedule(_reveal(bot, sid)))
-        round_.tasks.append(_schedule(_timeout(bot, sid)))
+        round_.tasks.append(TASKS.schedule(_reveal(bot, sid)))
+        round_.tasks.append(TASKS.schedule(_timeout(bot, sid)))
 
     # 公告照参考截图：一句普通文本气泡，不提前暴露本回合要求
     announcement = [

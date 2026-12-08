@@ -7,7 +7,6 @@
 - 纯娱乐：不产也不耗积分。
 """
 
-import time
 import random
 import asyncio
 from typing import Any, Set, Dict, List, Tuple, Optional
@@ -16,16 +15,16 @@ from dataclasses import dataclass
 from PIL import ImageDraw
 
 from gsuid_core.bot import Bot
-from gsuid_core.logger import logger
 from gsuid_core.models import Message
 from gsuid_core.message_models import Button
 from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
 from .msg import btn, tip, panel, with_image
-from .lifecycle import track_tasks
+from .recall import recall
+from .cooldown import RoundCooldown
+from .lifecycle import TaskGroup
 from .rank_card import INK, MUTED, CARD_BG, CARD_EDGE, _paper_bg
-from ..funuid_config import cfg_int
 
 SIZE = 15
 TOTAL = SIZE * SIZE
@@ -72,13 +71,12 @@ class Game:
 
 
 GAMES: Dict[Tuple[str, str], Game] = {}
-# 每个人上一局结束的时刻（monotonic）：按局冷却用
-LAST_END: Dict[Tuple[str, str], float] = {}
+# 按局冷却：秒数走配置 gomoku_cooldown（0 = 不冷却），主人不受限
+_COOLDOWN = RoundCooldown("gomoku_cooldown")
 # 每个人上一张棋盘图的消息 id：重开 / 终局后再开新局时，靠它把旧图撤掉。
 # 单独放一张表（而不是挂在 Game 上），是因为终局后 Game 已经从 GAMES 里摘掉了。
 LAST_IDS: Dict[Tuple[str, str], List[Any]] = {}
-TASKS: Set[asyncio.Task] = set()
-track_tasks("gomoku", lambda: TASKS)
+TASKS = TaskGroup("五子棋")
 
 
 # ---------------- 坐标 ----------------
@@ -283,47 +281,21 @@ async def board_image(board: List[int], last: int = -1) -> bytes:
 # ---------------- 对局状态 ----------------
 
 
-def _retire(task: asyncio.Task) -> None:
-    TASKS.discard(task)
-    if not task.cancelled():
-        exc = task.exception()
-        if exc is not None:
-            logger.warning(f"[FunUID] 五子棋后台任务异常: {exc!r}")
-
-
 def _cancel(game: Game) -> None:
-    if game.task is not None and not game.task.done():
-        game.task.cancel()
+    TASKS.cancel(game.task)
     game.task = None
 
 
 def _arm(game: Game) -> None:
     """挂上「3 分钟没落子就取消」的定时器（每次真落子都重挂）。"""
     _cancel(game)
-    task = asyncio.create_task(_expire(game))
-    game.task = task
-    TASKS.add(task)
-    task.add_done_callback(_retire)
-
-
-def cooldown_left(key: Tuple[str, str]) -> float:
-    """距下一次能开新局还剩几秒（0 表示现在就能开）。
-
-    每局冷却秒数走配置 ``gomoku_cooldown``；一局结束（胜 / 负 / 平 / 超时取消）时开始计时。
-    """
-    last = LAST_END.get(key)
-    if last is None:
-        return 0.0
-    left = max(0, cfg_int("gomoku_cooldown")) - (time.monotonic() - last)
-    return left if left > 0 else 0.0
+    game.task = TASKS.schedule(_expire(game))
 
 
 def _finish(game: Game) -> None:
     """这一局结束（分出胜负 / 下满）：撤定时器、记冷却起点，并从表里摘掉。"""
     _cancel(game)
-    LAST_END[game.key] = time.monotonic()
-    if len(LAST_END) > _GAMES_MAX:
-        LAST_END.clear()
+    _COOLDOWN.mark(game.key)
     if GAMES.get(game.key) is game:
         GAMES.pop(game.key, None)
 
@@ -335,7 +307,7 @@ async def _expire(game: Game) -> None:
         return
     game.task = None
     GAMES.pop(game.key, None)
-    LAST_END[game.key] = time.monotonic()
+    _COOLDOWN.mark(game.key)
     if game.bot is not None:
         await game.bot.send(
             tip("⏰ 三分钟没落子，这一局五子棋已取消。", [[btn("再来一局", "五子棋")]])
@@ -374,14 +346,8 @@ def _move_button() -> Button:
 
 
 async def _recall(bot: Optional[Bot], key: Tuple[str, str]) -> None:
-    """撤回这个人上一张棋盘图；平台不支持撤回时只告警。"""
-    ids = LAST_IDS.pop(key, [])
-    if bot is None or not ids:
-        return
-    try:
-        await bot.unsend(ids)
-    except Exception as exc:  # noqa: BLE001 - 撤回失败不影响对局
-        logger.warning(f"[FunUID] 五子棋撤回失败: {exc}")
+    """撤回这个人上一张棋盘图；失败只告警。"""
+    await recall(bot, LAST_IDS.pop(key, []), "五子棋")
 
 
 async def _send_board(game: Game, note: str, again: bool = False) -> None:
@@ -411,7 +377,7 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str) -> None:
     arg = str(text or "").strip()
 
     if not arg:
-        left = cooldown_left(key)
+        left = _COOLDOWN.left(key)
         if left > 0:
             await bot.send(_cooldown_tip(left))
             return
@@ -426,7 +392,7 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str) -> None:
     game = GAMES.get(key)
     if game is None:
         # 没开局直接落子：先替他开一局再落这一手
-        left = cooldown_left(key)
+        left = _COOLDOWN.left(key)
         if left > 0:
             await bot.send(_cooldown_tip(left))
             return

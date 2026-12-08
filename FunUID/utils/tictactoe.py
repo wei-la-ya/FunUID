@@ -7,20 +7,18 @@
 - 纯娱乐：不产也不耗积分。
 """
 
-import time
 import random
 import asyncio
-from typing import Set, Dict, List, Tuple, Optional
+from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass
 
 from gsuid_core.bot import Bot
-from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
 from .msg import btn, tip, panel, inline
 from .adapter import is_rich
-from .lifecycle import track_tasks
-from ..funuid_config import cfg_int
+from .cooldown import RoundCooldown
+from .lifecycle import TaskGroup
 
 SYS = "⚫"
 USR = "⚪"
@@ -68,58 +66,31 @@ class Game:
 
 
 GAMES: Dict[Tuple[str, str], Game] = {}
-# 每个人上一局结束的时刻（monotonic）：按局冷却用
-LAST_END: Dict[Tuple[str, str], float] = {}
-TASKS: Set[asyncio.Task] = set()
-track_tasks("tictactoe", lambda: TASKS)
+# 按局冷却：秒数走配置 tictactoe_cooldown（0 = 不冷却），主人不受限
+_COOLDOWN = RoundCooldown("tictactoe_cooldown")
+TASKS = TaskGroup("井字棋")
 
 # 局面分缓存：(棋盘, 轮到谁, 已走步数) -> 分值
 _CACHE: Dict[Tuple[Tuple[str, ...], str, int], int] = {}
 _CACHE_MAX = 50000
 
 
-def _retire(task: asyncio.Task) -> None:
-    TASKS.discard(task)
-    if not task.cancelled():
-        exc = task.exception()
-        if exc is not None:
-            logger.warning(f"[FunUID] 井字棋后台任务异常: {exc!r}")
-
-
 def _cancel(game: Game) -> None:
     """撤掉这一局挂着的超时定时器。"""
-    if game.task is not None and not game.task.done():
-        game.task.cancel()
+    TASKS.cancel(game.task)
     game.task = None
 
 
 def _arm(game: Game) -> None:
     """给这一局挂上「一分钟没落子就取消」的定时器（每次真落子都重挂）。"""
     _cancel(game)
-    task = asyncio.create_task(_expire(game))
-    game.task = task
-    TASKS.add(task)
-    task.add_done_callback(_retire)
-
-
-def cooldown_left(key: Tuple[str, str]) -> float:
-    """距下一次能开新局还剩几秒（0 表示现在就能开）。
-
-    每局冷却秒数走配置 ``tictactoe_cooldown``；一局结束（胜 / 负 / 平 / 超时取消）时开始计时。
-    """
-    last = LAST_END.get(key)
-    if last is None:
-        return 0.0
-    left = max(0, cfg_int("tictactoe_cooldown")) - (time.monotonic() - last)
-    return left if left > 0 else 0.0
+    game.task = TASKS.schedule(_expire(game))
 
 
 def _finish(game: Game) -> None:
     """这一局结束（分出胜负 / 下满）：撤定时器、记冷却起点，并从表里摘掉。"""
     _cancel(game)
-    LAST_END[game.key] = time.monotonic()
-    if len(LAST_END) > _GAMES_MAX:
-        LAST_END.clear()
+    _COOLDOWN.mark(game.key)
     if GAMES.get(game.key) is game:
         GAMES.pop(game.key, None)
 
@@ -135,7 +106,7 @@ async def _expire(game: Game) -> None:
         return
     game.task = None
     GAMES.pop(game.key, None)
-    LAST_END[game.key] = time.monotonic()
+    _COOLDOWN.mark(game.key)
     if game.bot is not None:
         await game.bot.send(
             tip("⏰ 一分钟没落子，这一局井字棋已取消。", [[btn("再来一局", "井字棋")]])
@@ -311,7 +282,7 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str) -> List[Message]:
     arg = str(text or "").strip()
 
     if not arg:
-        left = cooldown_left(key)
+        left = _COOLDOWN.left(key)
         if left > 0:
             return _cooldown_tip(left)
         return _view(_start(key, bot).board, _hint())
@@ -324,7 +295,7 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str) -> List[Message]:
     game = GAMES.get(key)
     if game is None:
         # 没开局直接落子：先替玩家开一局（系统先落第一子）再落这一手
-        left = cooldown_left(key)
+        left = _COOLDOWN.left(key)
         if left > 0:
             return _cooldown_tip(left)
         game = _start(key, bot)

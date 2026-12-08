@@ -41,6 +41,8 @@ _FEATURE_OF_MODULE = {
     "funuid_tictactoe": "井字棋",
     "funuid_gomoku": "五子棋",
     "funuid_rps": "猜拳",
+    "funuid_chiral": "手性碳",
+    "funuid_dailyquiz": "每日一题",
     "funuid_superpower": "超能力",
     "funuid_food": "菜谱",
     "funuid_daily": "每日密码",

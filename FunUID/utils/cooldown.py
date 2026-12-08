@@ -103,3 +103,40 @@ def clear() -> None:
 
 def commands() -> List[str]:
     return sorted(table())
+
+
+class RoundCooldown:
+    """按局冷却：一局结束记一次时间戳，冷却期内不能开新局。
+
+    - 秒数走插件配置（``config_key``），0 = 不冷却；
+    - 主人（pm=0）不受限，和通用命令冷却、各玩法自带冷却一个口径。
+
+    井字棋 / 五子棋 / 猜拳共用这一份，别再各写一套 ``LAST_END`` + ``cooldown_left``。
+    """
+
+    def __init__(self, config_key: str, max_entries: int = 500) -> None:
+        self.config_key = config_key
+        self._max = max_entries
+        self._last: Dict[Tuple[str, str], float] = {}
+
+    def mark(self, key: Tuple[str, str]) -> None:
+        """一局结束（胜 / 负 / 平 / 超时取消）时记一次。"""
+        self._last[key] = time.monotonic()
+        if len(self._last) > self._max:
+            self._last.clear()
+
+    def left(self, key: Tuple[str, str]) -> float:
+        """距能开新局还剩几秒（0 表示现在就能开）。"""
+        if master_exempt():
+            return 0.0
+        last = self._last.get(key)
+        if last is None:
+            return 0.0
+        from ..funuid_config import cfg_int
+
+        left = max(0, cfg_int(self.config_key)) - (time.monotonic() - last)
+        return left if left > 0 else 0.0
+
+    def clear(self) -> None:
+        """测试用：清空计时。"""
+        self._last.clear()

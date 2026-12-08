@@ -19,19 +19,19 @@
 import time
 import asyncio
 import secrets
-from typing import Any, Set, Dict, List, Tuple, Literal, Optional
+from typing import Any, Dict, List, Tuple, Literal, Optional
 from dataclasses import field, dataclass
 
 from gsuid_core.bot import Bot
-from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
 from ..utils.msg import btn, nav, tip, panel
 from ..utils.card import ACCENT_SCHULTE, result_card
 from ..utils.points import point_line, award_points
+from ..utils.recall import recall
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.cooldown import master_exempt
-from ..utils.lifecycle import track_tasks
+from ..utils.lifecycle import TaskGroup
 from ..utils.rank_card import (
     RankRow,
     RankDelivery,
@@ -77,29 +77,13 @@ USER_INDEX: Dict[str, str] = {}
 # "bot:user" -> 上次开局时刻（monotonic），用于频率限制
 LAST_START: Dict[str, float] = {}
 # 超时任务必须持有引用，否则可能被 GC（与 xieyin.TASKS 同一套做法）
-TASKS: Set[asyncio.Task] = set()
-track_tasks("schulte", lambda: TASKS)
+TASKS = TaskGroup("舒尔特")
 # 最近已结算的 sid -> 结算时刻（monotonic）。桥接端会把同一次点击投递两次，
 # 第二次到达时对局已 drop，靠它识别「重复投递」并静默忽略，而不是误回
 # 「这局已经结束了」。有界 + 短 TTL，只覆盖投递抖动的时间窗。
 DONE_SIDS: Dict[str, float] = {}
 _DONE_TTL = 60.0
 _DONE_MAX = 64
-
-
-def _retire(task: asyncio.Task) -> None:
-    """任务收尾：移出集合，并把异常标记成「已取出」，避免无人消费的告警。"""
-    TASKS.discard(task)
-    if not task.cancelled():
-        exc = task.exception()
-        if exc is not None:
-            logger.warning(f"[FunUID] 舒尔特后台任务异常: {exc!r}")
-
-
-def _schedule(coro) -> None:
-    task = asyncio.create_task(coro)
-    TASKS.add(task)
-    task.add_done_callback(_retire)
 
 
 def _remember_done(sid: str) -> None:
@@ -146,15 +130,9 @@ def _drop(session: Session) -> None:
 
 async def _recall(session: Session) -> None:
     """撤回方格消息：对局结束后按钮不该还能点。失败只告警，不影响结算。"""
-    bot = session.bot
     ids = list(session.message_ids)
     session.message_ids.clear()
-    if bot is None or not ids:
-        return
-    try:
-        await bot.unsend(ids)
-    except Exception as exc:  # noqa: BLE001 - 撤回失败不影响结算
-        logger.warning(f"[FunUID] 舒尔特撤回失败: {exc}")
+    await recall(session.bot, ids, "舒尔特")
 
 
 async def _recall_later(session: Session) -> None:
@@ -169,7 +147,7 @@ def _end(session: Session) -> None:
     撤回排在结算之后、单独一个任务里跑：撤回失败或卡住都不影响结算。
     """
     _drop(session)
-    _schedule(_recall_later(session))
+    TASKS.schedule(_recall_later(session))
 
 
 def _fmt(ms: int) -> str:
@@ -332,7 +310,7 @@ async def start(
     if ids:
         session.message_ids.extend(ids)
     session.started_at = time.monotonic()
-    _schedule(_timeout(session.sid))
+    TASKS.schedule(_timeout(session.sid))
     return []
 
 

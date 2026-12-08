@@ -22,7 +22,7 @@ from gsuid_core.models import Message
 
 from .msg import btn, tip, panel, with_image
 from .points import award_points
-from .lifecycle import track_tasks
+from .lifecycle import TaskGroup
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
 
 DEFAULT_API = "https://carbon.crystelf.top"
@@ -46,27 +46,12 @@ class Round:
 # (bot_id, group_id, user_id) -> 对局；与原作 guild_user 会话同粒度
 ROUNDS: Dict[Tuple[str, str, str], Round] = {}
 _ROUNDS_MAX = 500
-TASKS: Set[asyncio.Task] = set()
-track_tasks("chiral", lambda: TASKS)
+TASKS = TaskGroup("手性碳")
 
 
 def _key(bot_id: str, group_id: str, user_id: str) -> Tuple[str, str, str]:
     """群聊一局制：同群共享一局（所有人可答）；私聊按人各一局。"""
     return (bot_id, group_id, "") if group_id else (bot_id, "", user_id)
-
-
-def _retire(task: asyncio.Task) -> None:
-    TASKS.discard(task)
-    if not task.cancelled():
-        exc = task.exception()
-        if exc is not None:
-            logger.warning(f"[FunUID] 手性碳后台任务异常: {exc!r}")
-
-
-def _schedule(coro) -> None:
-    task = asyncio.create_task(coro)
-    TASKS.add(task)
-    task.add_done_callback(_retire)
 
 
 def _timeout_seconds() -> int:
@@ -165,7 +150,7 @@ async def start(bot: Bot, bot_id: str, group_id: str, user_id: str) -> List[Mess
         )
     round_ = Round(regions=set(answer), image=image, bot=bot, started_at=time.monotonic())
     ROUNDS[key] = round_
-    _schedule(_expire(key, round_))
+    TASKS.schedule(_expire(key, round_))
     return with_image(
         image,
         panel(_prompt(len(answer)), [[btn("答", "手性碳答 ", action=2, enter=False)]]),
