@@ -180,7 +180,9 @@ WebConsole → 插件配置 → FunUID，改完即时生效。常用的几项：
 | `grid_callback_button` | 格子按钮用回调按钮（关 = 命令按钮） | true |
 | `command_cooldowns` | 通用命令冷却，每行「命令=秒」 | 空 |
 | `feature_scope` | 功能会话范围，每行「功能=群聊/私聊」 | 空 |
-| `no_global_button` | 按条关掉适配器的全局按钮 | false |(不用管，默认是关闭的，此配置为本人方便使用的配置)
+| `no_global_button` | 按条关掉适配器的全局按钮 | false |
+
+## `no_global_button` 不用管，默认是关闭的，此配置为本人方便使用的配置
 
 主人（pm=0）不受任何冷却限制。
 
@@ -214,10 +216,6 @@ FunUID/
 
 ```
 
-## 备注
+## 此插件为全AI开发，有Bug可提issue或发邮件，会尽快修复，对bug进行了修复或有新想法也可提pr
 
-- 舒尔特 / 守岸人的格子用回调按钮，**桥接端必须把回调按钮的 `once` 关掉**，否则一条消息点过一次后
-  再点就全是「操作失败」。
-- 撤回（格子类玩法结束后撤回方格）走的是 `bot.unsend()`，**桥接端要处理 `excute_delete_message`**，
-  不处理的话撤回请求会被丢掉。
-- 设计上的取舍见 [DESIGN.md](./DESIGN.md)。
+
