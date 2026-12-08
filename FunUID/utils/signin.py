@@ -140,7 +140,9 @@ async def rank_total_view(bot_id: str, user_id: str = "") -> RankDelivery:
         RankRow(r.user_id, names.get(r.user_id, ("", ""))[1] or short_uid(r.user_id, "施主"), r.total_days)
         for r in rows_db
     ]
-    image = await rank_card("📅 签到排行", f"累计天数 Top {len(rows)}", rows, bot_id, "天")
+    image = await rank_card(
+        "📅 签到排行", f"全服 Top {len(rows)}（按累计天数）", rows, bot_id, "天"
+    )
     my_rank = await FunSignIn.rank_total_of(user_id, bot_id) if user_id else 0
     my_row = await FunSignIn.get_row(user_id, bot_id) if user_id else None
     my_value = my_row.total_days if my_row is not None else 0
@@ -173,7 +175,9 @@ async def rank_streak_view(bot_id: str, user_id: str = "") -> RankDelivery:
     rows = [
         RankRow(r.user_id, names.get(r.user_id, ("", ""))[1] or short_uid(r.user_id, "施主"), r.streak) for r in rows_db
     ]
-    image = await rank_card("🔥 连续签到排行", f"当前连续 Top {len(rows)}", rows, bot_id, "天")
+    image = await rank_card(
+        "🔥 连续签到排行", f"全服 Top {len(rows)}（按当前连续）", rows, bot_id, "天"
+    )
     my_rank = await FunSignIn.rank_streak_of(user_id, bot_id) if user_id else 0
     my_row = await FunSignIn.get_row(user_id, bot_id) if user_id else None
     my_value = my_row.streak if my_row is not None else 0

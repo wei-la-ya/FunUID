@@ -196,7 +196,10 @@ async def pig_rank(bot: Bot, ev: Event) -> None:
     await _send(
         bot,
         await group_rank(
-            str(ev.bot_id), gid(ev), group_label=group_name(ev)
+            str(ev.bot_id),
+            gid(ev),
+            group_label=group_name(ev),
+            user_id=str(ev.user_id),
         ),
     )
 

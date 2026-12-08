@@ -579,9 +579,7 @@ async def rank_view(
             return RankDelivery(
                 image,
                 panel(
-                    my_rank_line(
-                        my_rank, my_value, "功德", with_di=False, comma=False
-                    ),
+                    my_rank_line(my_rank, my_value, "功德"),
                     nav(
                         [
                             [btn("敲一下", "敲"), btn("全服功德榜", "功德全服榜")],
@@ -604,7 +602,9 @@ async def rank_view(
         for item in rows_db
     ]
     title = f"🏆 {group_label}功德榜" if group_label else "🏆 功德榜"
-    image = await rank_card(title, f"本群 Top {len(rows)}", rows, bot_id, unit="功德")
+    image = await rank_card(
+        title, f"本群 Top {len(rows)}（按功德）", rows, bot_id, unit="功德"
+    )
 
     my_rank = await FunMerit.rank_of(user_id, bot_id, group_id)
     # 数值统一用全局余额：同一个人的功德在哪看都一样
@@ -612,7 +612,7 @@ async def rank_view(
     return RankDelivery(
         image,
         panel(
-            my_rank_line(my_rank, my_value, "功德", with_di=False, comma=False),
+            my_rank_line(my_rank, my_value, "功德"),
             nav(
                 [
                     [btn("敲一下", "敲"), btn("全服功德榜", "功德全服榜")],
@@ -645,7 +645,7 @@ async def rank_global_view(bot_id: str, user_id: str = "") -> RankDelivery:
     return RankDelivery(
         image,
         panel(
-            my_rank_line(my_rank, my_value, "功德", with_di=False, comma=False),
+            my_rank_line(my_rank, my_value, "功德"),
             nav(
                 [
                     [btn("本群功德榜", "功德榜"), btn("敲一下", "敲")],

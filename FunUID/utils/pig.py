@@ -39,9 +39,10 @@ from ..utils.card import (
     yesterday_card,
     random_pig_card,
 )
-from ..utils.logic import md_table, today_key
+from ..utils.logic import today_key
 from ..utils.points import award_points
 from ..funuid_config import cfg_int, cfg_bool
+from ..utils.rank_card import RANK_LIMIT, RankRow, rank_card, my_rank_line
 from ..utils.event_fields import short_uid
 from ..utils.pig_resource import Pig, pig_of, catalog, appearance, image_path
 from ..utils.database.models import (
@@ -756,9 +757,9 @@ async def pigsty(user_id: str, bot_id: str) -> PigDelivery:
 
 
 async def group_rank(
-    bot_id: str, group_id: str, group_label: str = ""
+    bot_id: str, group_id: str, group_label: str = "", user_id: str = ""
 ) -> PigDelivery:
-    """本群今日：抽猪人数 + 被烤榜。私聊没有群维度，只提示回群看。"""
+    """本群今日：抽猪人数 + 被烤榜（出图，与其它排行同一套）。私聊没有群维度。"""
     if not cfg_bool("pig_enable"):
         return PigDelivery(None, tip("小猪功能未开启。", [[btn("娱乐菜单", "娱乐菜单"), btn("回首页", "首页")]]))
     if not group_id:
@@ -781,25 +782,45 @@ async def group_rank(
         counts[item.target_id] = counts.get(item.target_id, 0) + 1
         names[item.target_id] = item.target_name or short_uid(item.target_id, "群友")
 
-    lines = [
-        f"## 🏆 {group_label}小猪排行" if group_label else "## 🏆 本群小猪排行",
-        "",
-        f"- 本群今日已抽猪：**{len(daily_rows)}** 人",
-        f"- 本群今日开火：**{len(fired)}** 次",
-        "",
+    title = f"🏆 {group_label}小猪排行" if group_label else "🏆 本群小猪排行"
+    stats = [
+        f"> 本群今日已抽猪：**{len(daily_rows)}** 人",
+        f"> 本群今日开火：**{len(fired)}** 次",
     ]
+    buttons = [[btn("今日小猪", "今日小猪"), btn("烤群友", "烤群友")]]
 
-    if counts:
-        ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:10]
-        table_rows = [
-            [str(index + 1), names.get(target_id, target_id), str(count)]
-            for index, (target_id, count) in enumerate(ranked)
-        ]
-        lines.append(md_table(["名次", "被烤", "次数"], table_rows, ["center", "left", "right"]))
-    else:
-        lines.append("今天还没人开火，炉子冷着。")
+    if not counts:
+        return PigDelivery(
+            None,
+            panel(
+                "\n".join([f"## {title}", "", *stats, "", "今天还没人开火，炉子冷着。"]),
+                buttons,
+            ),
+        )
+
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    rows = [
+        RankRow(target_id, names.get(target_id, target_id), count)
+        for target_id, count in ranked[:RANK_LIMIT]
+    ]
+    image = await rank_card(
+        title,
+        f"本群今日被烤 Top {len(rows)}（按被烤次数）",
+        rows,
+        bot_id,
+        "次",
+    )
+
+    my_rank, my_value = 0, 0
+    if user_id and user_id in counts:
+        my_value = counts[user_id]
+        my_rank = next(
+            index + 1
+            for index, (target_id, _) in enumerate(ranked)
+            if target_id == user_id
+        )
 
     return PigDelivery(
-        None,
-        panel("\n".join(lines), [[btn("今日小猪", "今日小猪"), btn("烤群友", "烤群友")]]),
+        image,
+        panel("\n".join([*stats, my_rank_line(my_rank, my_value, "次")]), buttons),
     )

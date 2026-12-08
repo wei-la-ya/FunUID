@@ -33,6 +33,7 @@ from ..utils.adapter import is_rich
 from ..utils.cooldown import master_exempt
 from ..utils.lifecycle import TaskGroup
 from ..utils.rank_card import (
+    RANK_LIMIT,
     RankRow,
     RankDelivery,
     rank_card,
@@ -187,10 +188,6 @@ def _grid_rows(session: Session) -> List[List]:
             )
         rows.append(row)
     return rows
-
-
-def _rank_limit() -> int:
-    return max(3, min(20, cfg_int("schulte_rank_limit") or 10))
 
 
 def _at_head(user_id: str, group: bool) -> Tuple[str, List[Message]]:
@@ -412,7 +409,7 @@ async def click(
     )
 
     best = await FunSchulteRecord.best_of(session.user_id, bot_id)
-    top = await FunSchulteRecord.top(bot_id, _rank_limit())
+    top = await FunSchulteRecord.top(bot_id, RANK_LIMIT)
     place = next(
         (index + 1 for index, row in enumerate(top) if row.user_id == session.user_id),
         0,
@@ -457,11 +454,11 @@ async def rank_view(
 ) -> RankDelivery:
     """舒尔特排行（出图）：``group_id`` 为空 = 全服，否则本群。"""
     if group_id:
-        rows_db = await FunSchulteRecord.top_group(bot_id, group_id, _rank_limit())
+        rows_db = await FunSchulteRecord.top_group(bot_id, group_id, RANK_LIMIT)
         title = "🏆 本群舒尔特排行"
         subtitle = f"本群 Top {len(rows_db)}（按最快用时）"
     else:
-        rows_db = await FunSchulteRecord.top(bot_id, _rank_limit())
+        rows_db = await FunSchulteRecord.top(bot_id, RANK_LIMIT)
         title = "🏆 舒尔特全服排行"
         subtitle = f"全服 Top {len(rows_db)}（按最快用时）"
 
@@ -485,7 +482,7 @@ async def rank_view(
             ),
         )
 
-    image = await rank_card(title, subtitle, rows, bot_id)
+    image = await rank_card(title, subtitle, rows, bot_id, "ms")
     # 名次按全量算，图片只是固定前 50
     my_value = 0
     my_rank = 0

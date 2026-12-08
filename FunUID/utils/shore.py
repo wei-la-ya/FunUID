@@ -667,7 +667,7 @@ async def rank_view(
         my_value = int(mine.success) if mine is not None else 0
         my_best = int(mine.best_ms) if mine is not None else 0
 
-    caption = my_rank_line(my_rank, my_value, "次", with_di=False, comma=False)
+    caption = my_rank_line(my_rank, my_value, "次")
     if my_best:
         caption = f"{caption}\n> 我的最快用时：**{_fmt_ms(my_best)}**"
 

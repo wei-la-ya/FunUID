@@ -353,12 +353,6 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         data=100,
         max_value=600,
     ),
-    "schulte_rank_limit": GsIntConfig(
-        title="排行榜人数",
-        desc="舒尔特排行显示前几名（3～20）",
-        data=10,
-        max_value=20,
-    ),
     "shore_divider": GsDivider(title="找守岸人", desc="按参考截图做的反应力小游戏"),
     "shore_enable": GsBoolConfig(title="启用找守岸人", desc="", data=True),
     "shore_cooldown": GsIntConfig(
