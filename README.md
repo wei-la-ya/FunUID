@@ -214,7 +214,6 @@ FunUID/
 └── funuid_help/     help.json（帮助图与命令清单）
 ```
 
-```
 
 ## 此插件为全AI开发，有Bug可提issue或发邮件，会尽快修复，对bug进行了修复或有新想法也可提pr
 
