@@ -19,7 +19,7 @@
 import time
 import asyncio
 import secrets
-from typing import Set, Dict, List, Tuple, Literal, Optional
+from typing import Any, Set, Dict, List, Tuple, Literal, Optional
 from dataclasses import field, dataclass
 
 from gsuid_core.bot import Bot
@@ -63,6 +63,8 @@ class Session:
     started_at: float = 0.0
     # 一次性 nonce：拼进按钮 data，防止有人手打 `st|sid|数字` 冒充点击
     nonce: str = ""
+    # 方格消息 id（wait_recall 回执）：对局结束就撤回，免得按钮还能接着点
+    message_ids: List[Any] = field(default_factory=list)
 
 
 # sid -> 对局（点击回调只带 sid，所以按 sid 索引）
@@ -139,6 +141,25 @@ def _drop(session: Session) -> None:
     _remember_done(session.sid)
 
 
+async def _recall(session: Session) -> None:
+    """撤回方格消息：对局结束后按钮不该还能点。失败只告警，不影响结算。"""
+    bot = session.bot
+    ids = list(session.message_ids)
+    session.message_ids.clear()
+    if bot is None or not ids:
+        return
+    try:
+        await bot.unsend(ids)
+    except Exception as exc:  # noqa: BLE001 - 撤回失败不影响结算
+        logger.warning(f"[FunUID] 舒尔特撤回失败: {exc}")
+
+
+async def _end(session: Session) -> None:
+    """结束一局：先撤回方格，再把对局摘掉。"""
+    await _recall(session)
+    _drop(session)
+
+
 def _fmt(ms: int) -> str:
     return f"{ms / 1000:.2f} 秒"
 
@@ -200,7 +221,7 @@ async def _timeout(sid: str) -> None:
     session = SESSIONS.get(sid)
     if session is None:
         return
-    _drop(session)
+    await _end(session)
     if session.bot is not None:
         await session.bot.send(
             panel(
@@ -250,7 +271,7 @@ async def start(
 
     running = _session_of(user_id, bot_id)
     if running is not None:
-        _drop(running)
+        await _end(running)
 
     LAST_START[_user_key(bot_id, user_id)] = time.monotonic()
     if len(LAST_START) > 3000:
@@ -292,10 +313,12 @@ async def start(
     # 计时起点 = 消息**发送完成**后，网络延迟不计入成绩。
     # 发送失败要把已登记的 session 清掉，不能留一局点不了的死局。
     try:
-        await bot.send(messages)
+        ids = await bot.send(messages, wait_recall=True)
     except BaseException:
         _drop(session)
         raise
+    if ids:
+        session.message_ids.extend(ids)
     session.started_at = time.monotonic()
     _schedule(_timeout(session.sid))
     return []
@@ -332,7 +355,7 @@ async def click(
         return None, []
 
     if _elapsed_ms(session) > _limit_ms():
-        _drop(session)
+        await _end(session)
         return None, panel(
             f"⏰ 超过 {_limit_seconds()} 秒没点完，本局作废（不计入排行）。",
             [[btn("再来一局", "开始训练"), btn("排行榜", "舒尔特排行")]],
@@ -351,7 +374,7 @@ async def click(
 
     if num != session.next_num:
         expected = session.next_num
-        _drop(session)
+        await _end(session)
         return None, panel(
             "\n".join(
                 [
@@ -369,7 +392,7 @@ async def click(
         # 中间步骤不回消息，避免刷屏；进度靠按钮本身推进
         return None, []
 
-    _drop(session)
+    await _end(session)
     duration_ms = max(1, int((time.monotonic() - session.started_at) * 1000))
     await FunSchulteRecord.add_record(
         session.user_id,
@@ -425,7 +448,7 @@ async def stop(user_id: str, bot_id: str) -> List[Message]:
             "你现在没有正在进行的训练。",
             [[btn("开始训练", "开始训练"), btn("排行榜", "舒尔特排行")]],
         )
-    _drop(session)
+    await _end(session)
     return panel(
         f"✅ 已结束当前训练（进度 {session.next_num - 1} / {TOTAL}）",
         [[btn("再来一局", "开始训练"), btn("排行榜", "舒尔特排行")]],
