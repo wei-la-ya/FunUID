@@ -219,12 +219,7 @@ def _grid_action() -> Literal[1, 2]:
 
 def _grid_rows(round_: Round) -> List[List]:
     action = _grid_action()
-    # 群聊才带「指定用户」参数；私聊不加。开关关掉后不带，由插件自己拦别人的点击
-    owner = (
-        round_.user_id
-        if round_.group_chat and cfg_bool("grid_button_owner")
-        else ""
-    )
+    owner = round_.user_id if round_.group_chat else ""
     rows: List[List] = []
     for row_index in range(GRID):
         rows.append(
