@@ -44,6 +44,22 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         "只作用于列出的命令，各玩法自带冷却不受影响",
         data="",
     ),
+    "feedback_divider": GsDivider(title="使用反馈", desc="默认关闭，按需开启"),
+    "feedback_enable": GsBoolConfig(
+        title="启用使用反馈入口",
+        desc="开启后在面板 / 提示末尾附一行使用反馈超链接；默认关闭",
+        data=False,
+    ),
+    "feedback_text": GsStrConfig(
+        title="反馈文案",
+        desc="超链接上显示的文字",
+        data="使用反馈",
+    ),
+    "feedback_url": GsStrConfig(
+        title="反馈链接",
+        desc="点开跳转的地址；留空则不显示",
+        data="https://pd.qq.com/s/ebsqfd5e5?b=9",
+    ),
     "hub_divider": GsDivider(title="系统主页", desc=""),
     "hub_show_event": GsBoolConfig(
         title="主页显示世界事件",

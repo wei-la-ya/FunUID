@@ -50,11 +50,11 @@ async def play(bot_id: str, user_id: str, group_id: str, text: str) -> List[Mess
     _COOLDOWN.mark((bot_id, user_id))
     gain, _total = await award_points(user_id, bot_id, group_id, _REWARD)
     # 结算不再摆三个出拳按钮（冷却期内点了也出不了）：给「再来一局」+ 其他玩法 + 娱乐菜单，
-    # 末尾按其他面板的写法补一行引用语法的使用反馈
-    content = (
-        f"你出：{arg}\n我出：{mine}\n你输了！ 获得{gain}积分。\n\n"
-        f"> {feedback_line()}"
-    )
+    # 使用反馈按配置来（默认关）
+    content = f"你出：{arg}\n我出：{mine}\n你输了！ 获得{gain}积分。"
+    line = feedback_line()
+    if line:
+        content += f"\n\n> {line}"
     rows = [
         [btn("再来一局", "猜拳"), btn("井字棋", "井字棋"), btn("五子棋", "五子棋")],
         [btn("娱乐菜单", "娱乐菜单")],

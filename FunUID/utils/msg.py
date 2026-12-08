@@ -213,23 +213,35 @@ def panel(content: str, rows: Sequence[Sequence[Button]]) -> List[Message]:
     return _finish(messages)
 
 
-# 使用反馈入口：菜单和短回复都带上，方便用户反馈
+# 使用反馈入口：**默认关闭**，按需开（配置 feedback_enable）；文案与链接可改
+FEEDBACK_TEXT = "使用反馈"
 FEEDBACK_URL = "https://pd.qq.com/s/ebsqfd5e5?b=9"
 
 
 def feedback_line() -> str:
     """反馈入口：md 超链接一行（原生 md 支持超链接，同一条消息内可点）。
 
+    默认关闭：``feedback_enable`` 打开才有；文案走 ``feedback_text``、链接走
+    ``feedback_url``，链接留空也不显示。关闭时返回空串，调用方按需判断。
     桥接端 md-flase 已保护超链接不被抽成单独链接消息，这里保持超链接语法。
     """
-    return f"[使用反馈]({FEEDBACK_URL})"
+    from ..funuid_config import cfg_str, cfg_bool
+
+    if not cfg_bool("feedback_enable"):
+        return ""
+    url = cfg_str("feedback_url").strip()
+    if not url:
+        return ""
+    text = cfg_str("feedback_text").strip() or FEEDBACK_TEXT
+    return f"[{text}]({url})"
 
 
 def with_feedback(content: str) -> str:
-    """给文案补上反馈入口（已经有就不重复加）。"""
-    if FEEDBACK_URL in content:
+    """给文案补上反馈入口（关闭 / 链接为空 / 已经有，都原样返回）。"""
+    line = feedback_line()
+    if not line or line in content:
         return content
-    return f"{content}\n{feedback_line()}"
+    return f"{content}\n{line}"
 
 
 def tip(content: str, rows: Sequence[Sequence[Button]] = ()) -> List[Message]:
