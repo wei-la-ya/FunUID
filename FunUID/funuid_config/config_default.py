@@ -382,6 +382,12 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         "关=action=2 命令按钮（每次点击发一条 data 文本）。格子类玩法共用",
         data=True,
     ),
+    "grid_button_owner": GsBoolConfig(
+        title="格子按钮限定开局人可点",
+        desc="开=群聊里格子按钮带「指定用户」参数（只有开局人能点，私聊不带）；"
+        "关=不带该参数，改由插件自己拦别人的点击。格子类玩法共用",
+        data=True,
+    ),
     "point_divider": GsDivider(title="积分系统", desc="移植玩法的独立积分，与功德互不兑换"),
     "point_xieyin": GsIntConfig(
         title="谐音梗答对积分",

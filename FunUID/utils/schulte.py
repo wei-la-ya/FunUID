@@ -160,7 +160,12 @@ def _grid_rows(session: Session) -> List[List]:
     由客户端直接拦住别人的点击；私聊不加这个限制。
     """
     action = _grid_action()
-    owner = session.user_id if session.group_chat else ""
+    # 群聊才带「指定用户」参数；私聊不加。开关关掉后不带，由插件自己拦别人的点击
+    owner = (
+        session.user_id
+        if session.group_chat and cfg_bool("grid_button_owner")
+        else ""
+    )
     rows: List[List] = []
     for row_index in range(GRID):
         row = []
