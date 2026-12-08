@@ -9,13 +9,15 @@ OneBot 等没有按钮的适配器也能用，会自动降级成纯文本 + 命�
 
 ```bash
 cd gsuid_core/gsuid_core/plugins
-git clone <本仓库> FunUID
+git clone https://github.com/wei-la-ya/FunUID
 ```
 
 重启 Core 即可。依赖只有 `aiofiles`，Core 一般已自带。
 
 命令统一带 `#` 或 `/` 前缀（`#钓鱼`、`/抛竿`），不带前缀不响应。
 按钮点了等于发同一条 `#命令`。
+
+### 此插件帮助的命令为 ` #娱乐菜单 `
 
 ## 玩法
 
