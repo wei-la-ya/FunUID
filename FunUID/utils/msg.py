@@ -181,11 +181,17 @@ def _button_payload(button: Button) -> Dict[str, object]:
 
     ``permisson`` 是 GsCore 模型里的字段名（少个 s，历史拼写），官方 API 叫
     ``permission``。这里两个都发一份，桥接端读哪个都能拿到「指定用户」权限。
+
+    ``once``：桥接端把回调按钮默认当成一次性（一条消息点过一次之后，再点任何按钮都
+    ``reply(1)``，客户端弹「操作失败」）。舒尔特 / 守岸人的格子要连点，所以回调按钮
+    显式带 ``once: false``（要桥接端 ``toGSButton`` 透传才生效）。
     """
     payload: Dict[str, object] = dict(msgspec.to_builtins(button))
     override = payload.pop("enter_override", None)
     payload["enter"] = (button.action == 2) if override is None else bool(override)
     payload["permission"] = int(button.permisson)
+    if button.action == 1:
+        payload["once"] = False
     if _small_button():
         payload["small"] = True
     return payload
