@@ -25,11 +25,11 @@ from dataclasses import field, dataclass
 from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, nav, tip, panel
-from ..utils.card import ACCENT_SCHULTE, result_card
+from ..utils.msg import btn, nav, tip, panel, at_tag
 from ..utils.points import point_line, award_points
 from ..utils.recall import recall
 from ..funuid_config import cfg_int, cfg_bool
+from ..utils.adapter import is_rich
 from ..utils.cooldown import master_exempt
 from ..utils.lifecycle import TaskGroup
 from ..utils.rank_card import (
@@ -193,6 +193,19 @@ def _rank_limit() -> int:
     return max(3, min(20, cfg_int("schulte_rank_limit") or 10))
 
 
+def _at_head(user_id: str, group: bool) -> Tuple[str, List[Message]]:
+    """跟签到一致的艾特写法。
+
+    富适配器群聊：官方 at 标签放正文开头（单独一行）；
+    非富适配器群聊：另起一个原生 at 段；私聊不艾特。
+    """
+    if not group:
+        return "", []
+    if is_rich():
+        return at_tag(user_id) + "\n", []
+    return "", [Message(type="at", data=user_id)]
+
+
 def _limit_seconds() -> int:
     return max(10, cfg_int("schulte_timeout") or 100)
 
@@ -213,9 +226,11 @@ async def _timeout(sid: str) -> None:
         return
     _end(session)
     if session.bot is not None:
+        at, at_msgs = _at_head(session.user_id, session.group_chat)
         await session.bot.send(
-            panel(
-                f"⏰ {_limit_seconds()} 秒到，本局作废（不计入排行）。",
+            at_msgs
+            + panel(
+                f"{at}## ⏰ 测试作废\n\n> {_limit_seconds()} 秒到，本局作废（不计入排行）。",
                 [[btn("再来一局", "开始训练"), btn("排行榜", "舒尔特排行")]],
             )
         )
@@ -286,16 +301,18 @@ async def start(
     SESSIONS[session.sid] = session
     USER_INDEX[_user_key(bot_id, user_id)] = session.sid
 
-    content = "\n".join(
-        [
-            "## 🎯 舒尔特方格训练",
-            "",
-            f"测试者：**{nickname or short_uid(user_id, '选手')}**",
-            "",
-            f"> 按 **1 → {TOTAL}** 的顺序点下面的数字按钮",
-        ]
+    at, at_msgs = _at_head(user_id, group_chat)
+    # 有艾特就不重复昵称
+    tester = (
+        ""
+        if at or at_msgs
+        else f"测试者：**{nickname or short_uid(user_id, '选手')}**\n\n"
     )
-    messages = panel(content, _grid_rows(session))
+    content = (
+        f"{at}## 🎯 舒尔特方格训练\n\n"
+        f"{tester}> 按 **1 → {TOTAL}** 的顺序点下面的数字按钮"
+    )
+    messages = at_msgs + panel(content, _grid_rows(session))
     if bot is None:
         # 没有 bot（测试 / 旧调用）：维持原接口，由调用方自己发送
         return messages
@@ -346,8 +363,9 @@ async def click(
 
     if _elapsed_ms(session) > _limit_ms():
         _end(session)
-        return None, panel(
-            f"⏰ 超过 {_limit_seconds()} 秒没点完，本局作废（不计入排行）。",
+        at, at_msgs = _at_head(session.user_id, session.group_chat)
+        return None, at_msgs + panel(
+            f"{at}## ⏰ 测试作废\n\n> 超过 {_limit_seconds()} 秒没点完，本局作废（不计入排行）。",
             [[btn("再来一局", "开始训练"), btn("排行榜", "舒尔特排行")]],
         )
 
@@ -365,15 +383,9 @@ async def click(
     if num != session.next_num:
         expected = session.next_num
         _end(session)
-        return None, panel(
-            "\n".join(
-                [
-                    "## 💥 测试结束",
-                    "",
-                    f"> 应点击：**{expected}**",
-                    f"> 你点了：**{num}**",
-                ]
-            ),
+        at, at_msgs = _at_head(session.user_id, session.group_chat)
+        return None, at_msgs + panel(
+            f"{at}## 💥 测试结束\n\n> 应点击：**{expected}**\n> 你点了：**{num}**",
             [[btn("再来一局", "开始训练"), btn("舒尔特排行", "舒尔特排行")]],
         )
 
@@ -408,24 +420,18 @@ async def click(
     played = await FunSchulteRecord.count_of(session.user_id, bot_id)
 
     lines = [
-        f"本次用时：**{_fmt(duration_ms)}**",
-        point_line(point_gain, point_total),
-        f"个人最佳：**{_fmt(best.duration_ms) if best else _fmt(duration_ms)}**",
-        f"完成次数：{played} 次",
+        f"> 本次用时：**{_fmt(duration_ms)}**",
+        f"> {point_line(point_gain, point_total)}",
+        f"> 个人最佳：**{_fmt(best.duration_ms) if best else _fmt(duration_ms)}**",
+        f"> 完成次数：{played} 次",
     ]
     if place:
-        lines.append(f"全服名次：第 **{place}** 名")
+        lines.append(f"> 全服名次：第 **{place}** 名")
 
-    image = await result_card(
-        "🎯 舒尔特方格",
-        f"恭喜完成 {GRID}×{GRID} 训练！",
-        lines,
-        ACCENT_SCHULTE,
-        subtitle="按 1 → 25 顺序点击",
-    )
-    return image, panel(
-        f"> 用时 **{_fmt(duration_ms)}**　个人最佳 **{_fmt(best.duration_ms) if best else _fmt(duration_ms)}**"
-        f"\n> {point_line(point_gain, point_total)}",
+    # 结算不出图：标题 + 引用行，和「测试结束」同一套排版
+    at, at_msgs = _at_head(session.user_id, session.group_chat)
+    return None, at_msgs + panel(
+        f"{at}## 🎯 测试完成\n\n" + "\n".join(lines),
         [[btn("再来一局", "开始训练"), btn("舒尔特排行", "舒尔特排行")]],
     )
 
@@ -439,8 +445,9 @@ async def stop(user_id: str, bot_id: str) -> List[Message]:
             [[btn("开始训练", "开始训练"), btn("排行榜", "舒尔特排行")]],
         )
     _end(session)
-    return panel(
-        f"✅ 已结束当前训练（进度 {session.next_num - 1} / {TOTAL}）",
+    at, at_msgs = _at_head(session.user_id, session.group_chat)
+    return at_msgs + panel(
+        f"{at}## ✅ 已结束训练\n\n> 进度 **{session.next_num - 1} / {TOTAL}**",
         [[btn("再来一局", "开始训练"), btn("排行榜", "舒尔特排行")]],
     )
 
