@@ -132,6 +132,12 @@ def _build(raw: str) -> None:
     ]
 
 
+def _load_and_build() -> None:
+    """读词库 + 建索引（同步，整体放工作线程，避免首次加载卡事件循环）。"""
+    raw = IDIOMS_PATH.read_text(encoding="utf-8")
+    _build(raw)
+
+
 async def idioms() -> Dict[str, Tuple[str, str]]:
     """读词库（首次调用加载，之后走内存）；坏词库不炸开局。"""
     global _LOADED
@@ -143,11 +149,10 @@ async def idioms() -> Dict[str, Tuple[str, str]]:
         logger.warning(f"[FunUID] 成语接龙词库缺失: {IDIOMS_PATH}")
         return _WORDS
     try:
-        raw = await asyncio.to_thread(IDIOMS_PATH.read_text, encoding="utf-8")
+        await asyncio.to_thread(_load_and_build)
     except OSError as exc:
         logger.warning(f"[FunUID] 成语接龙词库加载失败: {exc}")
         return _WORDS
-    _build(raw)
     return _WORDS
 
 

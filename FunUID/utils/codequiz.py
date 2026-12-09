@@ -305,8 +305,8 @@ def _generate_latex(tpl: Dict) -> Optional[Question]:
     )
 
 
-async def generate(lang: str) -> Optional[Question]:
-    """出一题。**全部预置答案**：运行时不执行/编译任何代码（含 js/python）。
+def _generate(lang: str) -> Optional[Question]:
+    """出一题（同步，供工作线程调用）。**全部预置答案**：运行时不执行/编译任何代码。
 
     题库在离线 authored 时已用真实解释器/编译器逐题核对并烘焙成 preset；
     缺预置答案的模板视为坏模板直接丢弃，绝不降级去运行。
@@ -338,6 +338,11 @@ async def generate(lang: str) -> Optional[Question]:
     )
 
 
+async def generate(lang: str) -> Optional[Question]:
+    """出一题：读题库 / 渲染 / latex 读取都是同步重活，整体放工作线程不卡循环。"""
+    return await asyncio.to_thread(_generate, lang)
+
+
 async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
     """出一题；返回 (卡片图, 消息列表)。消息艾特出题人。"""
     from .msg import btn, tip, panel, at_head, at_panel_head
@@ -347,7 +352,7 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
     at, at_msgs = at_panel_head(user_id, not is_private_context())
     if not cfg_bool("dailyquiz_enable"):
         return None, at_msgs + tip(f"{at}每日一题未开启。", [[btn("娱乐菜单", "娱乐菜单")]])
-    bank = load_templates()
+    bank = await asyncio.to_thread(load_templates)
     langs = [lg for lg in LANGS if bank.get(lg)]
     if not langs:
         return None, at_msgs + tip(f"{at}题库加载失败，稍后再试。", [[btn("娱乐菜单", "娱乐菜单")]])

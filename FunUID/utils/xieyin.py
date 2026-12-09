@@ -290,7 +290,7 @@ async def remote_pair(level_id: int) -> Optional[Dict[int, Path]]:
     if not cfg_bool("xieyin_remote_image"):
         return None
 
-    urls = image_urls().get(level_id)
+    urls = (await asyncio.to_thread(image_urls)).get(level_id)
     if urls is None:
         return None
 
@@ -317,7 +317,7 @@ async def sync_images(limit: int = 0) -> tuple[int, int, int]:
 
     返回 ``(已缓存, 新下载, 失败)``。``limit > 0`` 时只处理前 N 道题。
     """
-    urls = image_urls()
+    urls = await asyncio.to_thread(image_urls)
     levels_ = (await levels())[: limit if limit > 0 else len(await levels())]
     cached = downloaded = failed = 0
 
@@ -575,7 +575,7 @@ async def _pick_level() -> Optional[Level]:
 
     available = set(await image_map())
     if cfg_bool("xieyin_remote_image"):
-        available |= set(image_urls())
+        available |= set(await asyncio.to_thread(image_urls))
     if available:
         usable = [level for level in pool if level["id"] in available]
         if usable:
@@ -612,7 +612,7 @@ async def _announce_timeout(bot: Bot, key: str, running: Round) -> None:
     )
     await bot.send(
         with_image(
-            _banner("answer_reveal"),
+            await asyncio.to_thread(_banner, "answer_reveal"),
             panel(
                 content,
                 [[btn("再来一局", "谐音梗挑战"), btn("排行榜", "谐音梗排行榜")]],
@@ -815,7 +815,7 @@ async def guess(
     )
 
     # 横幅随插件发布（resources/xieyin_banner），读不到就只发文字
-    card = _banner("answer_correct")
+    card = await asyncio.to_thread(_banner, "answer_correct")
 
     result = panel(
         "\n".join(
@@ -897,7 +897,7 @@ async def reveal(
             [btn("本群排行", "本群谐音梗排行"), btn("回首页", "首页")],
         ],
     )
-    return [Delivery(_banner("answer_reveal"), result)]
+    return [Delivery(await asyncio.to_thread(_banner, "answer_reveal"), result)]
 
 
 async def end_challenge(

@@ -12,7 +12,7 @@ import asyncio
 from typing import Any, Set, Dict, List, Tuple, Optional
 from dataclasses import dataclass
 
-from PIL import ImageDraw
+from PIL import Image, ImageDraw
 
 from gsuid_core.bot import Bot
 from gsuid_core.models import Message
@@ -232,8 +232,8 @@ def _stone(draw: ImageDraw.ImageDraw, cx: int, cy: int, stone: int) -> None:
         draw.ellipse(box, fill=WHITE_FILL, outline=INK, width=2)
 
 
-async def board_image(board: List[int], last: int = -1) -> bytes:
-    """棋盘图：网格 + 星位 + 坐标轴 + 棋子，最后一手点一个红点。"""
+def _render_board(board: List[int], last: int = -1) -> Image.Image:
+    """画棋盘（同步，供工作线程调用）：网格 + 星位 + 坐标轴 + 棋子，最后一手红点。"""
     canvas = _paper_bg((W, H))
     draw = ImageDraw.Draw(canvas)
     draw.rounded_rectangle(
@@ -277,6 +277,12 @@ async def board_image(board: List[int], last: int = -1) -> bytes:
         cx, cy = OX + col * CELL, OY + row * CELL
         draw.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=LAST_MARK)
 
+    return canvas
+
+
+async def board_image(board: List[int], last: int = -1) -> bytes:
+    """棋盘图字节：渲染挪进工作线程，再转成发送用的图片格式（不卡事件循环）。"""
+    canvas = await asyncio.to_thread(_render_board, board, last)
     return await convert_img(canvas)
 
 
