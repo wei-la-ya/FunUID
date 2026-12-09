@@ -756,5 +756,158 @@
         "need_admin": false
       }
     ]
+  },
+  "2048": {
+    "desc": "4×4 出图棋盘，点上下左右按钮滑动合并，凑出 2048；每人一局，按本局最高方块折算积分，每局冷却 30 秒",
+    "data": [
+      {
+        "name": "开局 / 重开",
+        "eg": "#2048",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "移动",
+        "eg": "#2048 上",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "排行",
+        "eg": "#2048排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "本群排行",
+        "eg": "#本群2048排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "扫雷": {
+    "desc": "9×9 出图棋盘、10 颗雷；发 #扫雷 E5 翻开、#标旗 E5 标旗；首翻必安全，翻开全部非雷格通关；每人一局，按用时排行，每局冷却 30 秒",
+    "data": [
+      {
+        "name": "开局",
+        "eg": "#扫雷",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "翻开",
+        "eg": "#扫雷 E5",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "标旗",
+        "eg": "#标旗 E5",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "排行",
+        "eg": "#扫雷排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "本群排行",
+        "eg": "#本群扫雷排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "24点": {
+    "desc": "群聊限时抢答：出 4 个数，用加减乘除各用一次算出 24，发 #24点答 算式；先答对者得分，每题限时 100 秒",
+    "data": [
+      {
+        "name": "出题",
+        "eg": "#24点",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "抢答",
+        "eg": "#24点答 (1+2)*3*4",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "排行",
+        "eg": "#24点排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "本群排行",
+        "eg": "#本群24点排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "成语接龙": {
+    "desc": "群聊多人接龙，内置近 5 万条词库；末字接首字，默认允许同音（忽略声调）；每接上一个给积分，60 秒没人接上本轮结束",
+    "data": [
+      {
+        "name": "开局",
+        "eg": "#成语接龙",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "接龙",
+        "eg": "#接龙 一心一意",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "提示",
+        "eg": "#接龙提示",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "结束本轮",
+        "eg": "#结束接龙",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "排行",
+        "eg": "#成语接龙排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "本群排行",
+        "eg": "#本群成语接龙排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
   }
 }

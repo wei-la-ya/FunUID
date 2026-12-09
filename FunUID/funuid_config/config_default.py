@@ -484,12 +484,58 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         data=10,
         max_value=3600,
     ),
+    "g2048_divider": GsDivider(title="2048", desc="4×4 出图 + 上下左右按钮，每人一局"),
+    "g2048_enable": GsBoolConfig(title="启用 2048", desc="关闭后 2048 命令不响应", data=True),
+    "g2048_cooldown": GsIntConfig(
+        title="每局冷却（秒）",
+        desc="一局结束（无路可走/达成 2048）后要等多久才能开新局；0 = 不冷却",
+        data=30, max_value=3600,
+    ),
+    "g2048_timeout": GsIntConfig(title="闲置取消（秒）", desc="这么久没移动自动取消本局", data=300, max_value=1800),
+    "point_g2048": GsIntConfig(
+        title="2048 积分基准",
+        desc="按本局最高方块折算积分（最高方块/256 × 基准，最低 1）",
+        data=6, max_value=100,
+    ),
+    "mine_divider": GsDivider(title="扫雷", desc="出图棋盘 + 坐标翻开/标旗，每人一局"),
+    "mine_enable": GsBoolConfig(title="启用扫雷", desc="关闭后扫雷命令不响应", data=True),
+    "mine_size": GsIntConfig(title="棋盘边长", desc="N×N 格（默认 9）", data=9, max_value=16),
+    "mine_count": GsIntConfig(title="雷数", desc="默认 10；自动限制在 1 ~ 格数-9 之间", data=10, max_value=200),
+    "mine_cooldown": GsIntConfig(
+        title="每局冷却（秒）",
+        desc="一局结束（踩雷/通关/超时）后要等多久才能开新局；0 = 不冷却",
+        data=30, max_value=3600,
+    ),
+    "mine_timeout": GsIntConfig(title="闲置取消（秒）", desc="这么久没操作自动取消本局", data=300, max_value=1800),
+    "point_mine": GsIntConfig(
+        title="扫雷通关积分", desc="通关给多少积分（越快额外越多，最低这个值）", data=8, max_value=100,
+    ),
+    "point24_divider": GsDivider(title="24点", desc="群聊限时抢答：4 个数算 24"),
+    "point24_enable": GsBoolConfig(title="启用 24点", desc="关闭后 24点命令不响应", data=True),
+    "point24_expire": GsIntConfig(title="每题时限（秒）", desc="到点自动公布答案", data=100, max_value=3600),
+    "point24_cooldown": GsIntConfig(
+        title="出题冷却（秒）", desc="同一群两次出题的最小间隔；0 = 不冷却", data=0, max_value=600,
+    ),
+    "point_point24": GsIntConfig(title="24点答对积分", desc="抢答成功一次给多少积分", data=10, max_value=100),
+    "idiom_divider": GsDivider(title="成语接龙", desc="群聊多人接龙，内置近 5 万条词库"),
+    "idiom_enable": GsBoolConfig(title="启用成语接龙", desc="关闭后成语接龙命令不响应", data=True),
+    "idiom_homophone": GsBoolConfig(
+        title="允许同音接龙",
+        desc="开（默认）：末字与下一个成语首字同音（忽略声调）即可接；关：必须同字",
+        data=True,
+    ),
+    "idiom_timeout": GsIntConfig(title="断链超时（秒）", desc="这么久没人接上，本轮结束并结算", data=60, max_value=600),
+    "idiom_cooldown": GsIntConfig(
+        title="开局冷却（秒）", desc="同一群两次开局的最小间隔；0 = 不冷却", data=0, max_value=600,
+    ),
+    "point_idiom": GsIntConfig(title="接龙成功积分", desc="每接上一个成语给多少积分", data=2, max_value=100),
     "misc_divider": GsDivider(title="其它", desc=""),
     "feature_scope": GsStrConfig(
         title="功能会话范围",
         desc="每行「功能=群聊」或「功能=私聊」，限制单个功能只能在群聊/私聊用；"
         "没列出的功能两边都能用。功能名：钓鱼/木鱼/小猪/抢答/舒尔特/守岸人/"
-        "超能力/菜谱/每日密码/商店/签到/主页/菜单/井字棋/五子棋/猜拳/手性碳/每日一题。例如 抢答=群聊",
+        "超能力/菜谱/每日密码/商店/签到/主页/菜单/井字棋/五子棋/猜拳/手性碳/每日一题/"
+        "2048/扫雷/24点/成语接龙。例如 抢答=群聊",
         data="",
     ),
     "prefix_hint": GsStrConfig(

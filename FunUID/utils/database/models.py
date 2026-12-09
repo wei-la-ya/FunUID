@@ -2403,6 +2403,495 @@ class FunSchulteRecord(BaseModel, table=True):
         return int((await session.execute(higher)).scalar() or 0) + 1
 
 
+class Fun2048Record(BaseModel, table=True):
+    """2048 成绩（一行 = 一局结束的分数），排行取每人最高分。"""
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    nickname: str = Field(default="", title="昵称快照")
+    score: int = Field(default=0, title="本局得分")
+    created_at: int = Field(default=0, title="时间戳（秒）")
+
+    @classmethod
+    @with_session
+    async def add_record(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str,
+        nickname: str, score: int, created_at: int,
+    ) -> "Fun2048Record":
+        row = cls(
+            user_id=user_id, bot_id=bot_id, group_id=group_id,
+            nickname=nickname, score=score, created_at=created_at,
+        )
+        session.add(row)
+        return row
+
+    @classmethod
+    @with_read_session
+    async def best_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str
+    ) -> Optional["Fun2048Record"]:
+        stmt = (
+            select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+            .where(cls.score > 0).order_by(desc(col(cls.score))).limit(1)
+        )
+        return (await session.execute(stmt)).scalar_one_or_none()
+
+    @classmethod
+    @with_read_session
+    async def top(
+        cls, session: AsyncSession, bot_id: str, limit: int = 10
+    ) -> List["Fun2048Record"]:
+        best = (
+            select(cls.user_id, func.max(cls.score).label("best"), func.max(cls.nickname).label("nickname"))
+            .where(cls.bot_id == bot_id).where(cls.score > 0).group_by(cls.user_id).subquery()
+        )
+        stmt = (
+            select(best.c.user_id, best.c.nickname, best.c.best)
+            .order_by(desc(best.c.best), asc(best.c.user_id)).limit(limit)
+        )
+        return [
+            cls(user_id=r[0], bot_id=bot_id, nickname=r[1] or "", score=int(r[2]))
+            for r in (await session.execute(stmt)).all()
+        ]
+
+    @classmethod
+    @with_read_session
+    async def top_group(
+        cls, session: AsyncSession, bot_id: str, group_id: str, limit: int = 10
+    ) -> List["Fun2048Record"]:
+        best = (
+            select(cls.user_id, func.max(cls.score).label("best"), func.max(cls.nickname).label("nickname"))
+            .where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+            .where(cls.score > 0).group_by(cls.user_id).subquery()
+        )
+        stmt = (
+            select(best.c.user_id, best.c.nickname, best.c.best)
+            .order_by(desc(best.c.best), asc(best.c.user_id)).limit(limit)
+        )
+        return [
+            cls(user_id=r[0], bot_id=bot_id, group_id=group_id, nickname=r[1] or "", score=int(r[2]))
+            for r in (await session.execute(stmt)).all()
+        ]
+
+    @classmethod
+    @with_read_session
+    async def group_best_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> Optional["Fun2048Record"]:
+        if not group_id:
+            return None
+        stmt = (
+            select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id).where(cls.score > 0)
+            .order_by(desc(col(cls.score))).limit(1)
+        )
+        return (await session.execute(stmt)).scalar_one_or_none()
+
+    @classmethod
+    @with_read_session
+    async def count_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        stmt = (
+            select(func.count()).select_from(cls)
+            .where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        )
+        return int((await session.execute(stmt)).scalar() or 0)
+
+    @classmethod
+    @with_read_session
+    async def rank_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        best = (
+            select(cls.user_id, func.max(cls.score).label("best"))
+            .where(cls.bot_id == bot_id).where(cls.score > 0).group_by(cls.user_id).subquery()
+        )
+        mine = (
+            await session.execute(select(best.c.best).where(best.c.user_id == user_id))
+        ).scalar_one_or_none()
+        if mine is None:
+            return 0
+        higher = select(func.count()).select_from(best).where(best.c.best > mine)
+        return int((await session.execute(higher)).scalar() or 0) + 1
+
+    @classmethod
+    @with_read_session
+    async def rank_group_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> int:
+        if not group_id:
+            return 0
+        best = (
+            select(cls.user_id, func.max(cls.score).label("best"))
+            .where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+            .where(cls.score > 0).group_by(cls.user_id).subquery()
+        )
+        mine = (
+            await session.execute(select(best.c.best).where(best.c.user_id == user_id))
+        ).scalar_one_or_none()
+        if mine is None:
+            return 0
+        higher = select(func.count()).select_from(best).where(best.c.best > mine)
+        return int((await session.execute(higher)).scalar() or 0) + 1
+
+
+class FunMineRecord(BaseModel, table=True):
+    """扫雷成绩（一行 = 一次通关），排行取每人最快用时。"""
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    nickname: str = Field(default="", title="昵称快照")
+    duration_ms: int = Field(default=0, title="用时（毫秒）")
+    created_at: int = Field(default=0, title="完成时间戳（秒）")
+
+    @classmethod
+    @with_session
+    async def add_record(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str,
+        nickname: str, duration_ms: int, created_at: int,
+    ) -> "FunMineRecord":
+        row = cls(
+            user_id=user_id, bot_id=bot_id, group_id=group_id,
+            nickname=nickname, duration_ms=duration_ms, created_at=created_at,
+        )
+        session.add(row)
+        return row
+
+    @classmethod
+    @with_read_session
+    async def best_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str
+    ) -> Optional["FunMineRecord"]:
+        stmt = (
+            select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+            .where(cls.duration_ms > 0).order_by(asc(col(cls.duration_ms))).limit(1)
+        )
+        return (await session.execute(stmt)).scalar_one_or_none()
+
+    @classmethod
+    @with_read_session
+    async def top(
+        cls, session: AsyncSession, bot_id: str, limit: int = 10
+    ) -> List["FunMineRecord"]:
+        best = (
+            select(cls.user_id, func.min(cls.duration_ms).label("best"), func.max(cls.nickname).label("nickname"))
+            .where(cls.bot_id == bot_id).where(cls.duration_ms > 0).group_by(cls.user_id).subquery()
+        )
+        stmt = (
+            select(best.c.user_id, best.c.nickname, best.c.best)
+            .order_by(asc(best.c.best), asc(best.c.user_id)).limit(limit)
+        )
+        return [
+            cls(user_id=r[0], bot_id=bot_id, nickname=r[1] or "", duration_ms=int(r[2]))
+            for r in (await session.execute(stmt)).all()
+        ]
+
+    @classmethod
+    @with_read_session
+    async def top_group(
+        cls, session: AsyncSession, bot_id: str, group_id: str, limit: int = 10
+    ) -> List["FunMineRecord"]:
+        best = (
+            select(cls.user_id, func.min(cls.duration_ms).label("best"), func.max(cls.nickname).label("nickname"))
+            .where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+            .where(cls.duration_ms > 0).group_by(cls.user_id).subquery()
+        )
+        stmt = (
+            select(best.c.user_id, best.c.nickname, best.c.best)
+            .order_by(asc(best.c.best), asc(best.c.user_id)).limit(limit)
+        )
+        return [
+            cls(user_id=r[0], bot_id=bot_id, group_id=group_id, nickname=r[1] or "", duration_ms=int(r[2]))
+            for r in (await session.execute(stmt)).all()
+        ]
+
+    @classmethod
+    @with_read_session
+    async def group_best_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> Optional["FunMineRecord"]:
+        if not group_id:
+            return None
+        stmt = (
+            select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id).where(cls.duration_ms > 0)
+            .order_by(asc(col(cls.duration_ms))).limit(1)
+        )
+        return (await session.execute(stmt)).scalar_one_or_none()
+
+    @classmethod
+    @with_read_session
+    async def count_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        stmt = (
+            select(func.count()).select_from(cls)
+            .where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        )
+        return int((await session.execute(stmt)).scalar() or 0)
+
+    @classmethod
+    @with_read_session
+    async def rank_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        best = (
+            select(cls.user_id, func.min(cls.duration_ms).label("best"))
+            .where(cls.bot_id == bot_id).where(cls.duration_ms > 0).group_by(cls.user_id).subquery()
+        )
+        mine = (
+            await session.execute(select(best.c.best).where(best.c.user_id == user_id))
+        ).scalar_one_or_none()
+        if mine is None:
+            return 0
+        higher = select(func.count()).select_from(best).where(best.c.best < mine)
+        return int((await session.execute(higher)).scalar() or 0) + 1
+
+    @classmethod
+    @with_read_session
+    async def rank_group_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> int:
+        if not group_id:
+            return 0
+        best = (
+            select(cls.user_id, func.min(cls.duration_ms).label("best"))
+            .where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+            .where(cls.duration_ms > 0).group_by(cls.user_id).subquery()
+        )
+        mine = (
+            await session.execute(select(best.c.best).where(best.c.user_id == user_id))
+        ).scalar_one_or_none()
+        if mine is None:
+            return 0
+        higher = select(func.count()).select_from(best).where(best.c.best < mine)
+        return int((await session.execute(higher)).scalar() or 0) + 1
+
+
+class Fun24Score(BaseModel, table=True):
+    """24点战绩（一行 = 某人在某群），抢答答对计 score，答错计 failed。"""
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    nickname: str = Field(default="", title="昵称快照")
+    score: int = Field(default=0, title="答对次数")
+    failed: int = Field(default=0, title="答错次数")
+
+    @classmethod
+    async def _get_or_create(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str = ""
+    ) -> "Fun24Score":
+        stmt = (
+            select(cls).where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+        )
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        if row is not None:
+            if nickname:
+                row.nickname = nickname
+            return row
+        row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id, nickname=nickname)
+        session.add(row)
+        return row
+
+    @classmethod
+    @with_session
+    async def add_correct(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str = ""
+    ) -> "Fun24Score":
+        row = await cls._get_or_create(session, user_id, bot_id, group_id, nickname)
+        row.score += 1
+        return row
+
+    @classmethod
+    @with_session
+    async def add_failed(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str = ""
+    ) -> "Fun24Score":
+        row = await cls._get_or_create(session, user_id, bot_id, group_id, nickname)
+        row.failed += 1
+        return row
+
+    @classmethod
+    @with_read_session
+    async def get_score(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> Optional["Fun24Score"]:
+        stmt = (
+            select(cls).where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+        )
+        return (await session.execute(stmt)).scalar_one_or_none()
+
+    @classmethod
+    @with_read_session
+    async def top(
+        cls, session: AsyncSession, bot_id: str, limit: int = 10
+    ) -> List[Tuple[str, str, int]]:
+        totals = (
+            select(cls.user_id, func.sum(cls.score).label("score"), func.max(cls.nickname).label("nickname"))
+            .where(cls.bot_id == bot_id).where(cls.score > 0).group_by(cls.user_id).subquery()
+        )
+        stmt = (
+            select(totals.c.user_id, totals.c.nickname, totals.c.score)
+            .order_by(desc(totals.c.score), asc(totals.c.user_id)).limit(limit)
+        )
+        return [(r[0], r[1] or "", int(r[2] or 0)) for r in (await session.execute(stmt)).all()]
+
+    @classmethod
+    @with_read_session
+    async def top_group(
+        cls, session: AsyncSession, bot_id: str, group_id: str, limit: int = 10
+    ) -> List["Fun24Score"]:
+        stmt = (
+            select(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+            .where(cls.score > 0).order_by(desc(col(cls.score)), asc(col(cls.user_id))).limit(limit)
+        )
+        return list((await session.execute(stmt)).scalars().all())
+
+    @classmethod
+    @with_read_session
+    async def rank_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        totals = (
+            select(cls.user_id, func.sum(cls.score).label("total"))
+            .where(cls.bot_id == bot_id).group_by(cls.user_id).subquery()
+        )
+        mine = (
+            await session.execute(select(totals.c.total).where(totals.c.user_id == user_id))
+        ).scalar_one_or_none()
+        if not mine:
+            return 0
+        higher = select(func.count()).select_from(totals).where(totals.c.total > mine)
+        return int((await session.execute(higher)).scalar() or 0) + 1
+
+    @classmethod
+    @with_read_session
+    async def rank_group_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> int:
+        if not group_id:
+            return 0
+        stmt = (
+            select(cls).where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+        )
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        if row is None or row.score <= 0:
+            return 0
+        higher = (
+            select(func.count()).select_from(cls).where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id).where(cls.score > row.score)
+        )
+        return int((await session.execute(higher)).scalar() or 0) + 1
+
+
+class FunIdiomScore(BaseModel, table=True):
+    """成语接龙战绩（一行 = 某人在某群），接龙成功计 score。"""
+
+    __table_args__ = {"extend_existing": True}
+
+    group_id: str = Field(default="", title="群号")
+    nickname: str = Field(default="", title="昵称快照")
+    score: int = Field(default=0, title="接龙成功次数")
+    longest: int = Field(default=0, title="参与过的最长链长度")
+
+    @classmethod
+    async def _get_or_create(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str = ""
+    ) -> "FunIdiomScore":
+        stmt = (
+            select(cls).where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+        )
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        if row is not None:
+            if nickname:
+                row.nickname = nickname
+            return row
+        row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id, nickname=nickname)
+        session.add(row)
+        return row
+
+    @classmethod
+    @with_session
+    async def add_success(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str,
+        chain_len: int, nickname: str = "",
+    ) -> "FunIdiomScore":
+        row = await cls._get_or_create(session, user_id, bot_id, group_id, nickname)
+        row.score += 1
+        row.longest = max(row.longest, chain_len)
+        return row
+
+    @classmethod
+    @with_read_session
+    async def get_score(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> Optional["FunIdiomScore"]:
+        stmt = (
+            select(cls).where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+        )
+        return (await session.execute(stmt)).scalar_one_or_none()
+
+    @classmethod
+    @with_read_session
+    async def top(
+        cls, session: AsyncSession, bot_id: str, limit: int = 10
+    ) -> List[Tuple[str, str, int]]:
+        totals = (
+            select(cls.user_id, func.sum(cls.score).label("score"), func.max(cls.nickname).label("nickname"))
+            .where(cls.bot_id == bot_id).where(cls.score > 0).group_by(cls.user_id).subquery()
+        )
+        stmt = (
+            select(totals.c.user_id, totals.c.nickname, totals.c.score)
+            .order_by(desc(totals.c.score), asc(totals.c.user_id)).limit(limit)
+        )
+        return [(r[0], r[1] or "", int(r[2] or 0)) for r in (await session.execute(stmt)).all()]
+
+    @classmethod
+    @with_read_session
+    async def top_group(
+        cls, session: AsyncSession, bot_id: str, group_id: str, limit: int = 10
+    ) -> List["FunIdiomScore"]:
+        stmt = (
+            select(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+            .where(cls.score > 0).order_by(desc(col(cls.score)), asc(col(cls.user_id))).limit(limit)
+        )
+        return list((await session.execute(stmt)).scalars().all())
+
+    @classmethod
+    @with_read_session
+    async def rank_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        totals = (
+            select(cls.user_id, func.sum(cls.score).label("total"))
+            .where(cls.bot_id == bot_id).group_by(cls.user_id).subquery()
+        )
+        mine = (
+            await session.execute(select(totals.c.total).where(totals.c.user_id == user_id))
+        ).scalar_one_or_none()
+        if not mine:
+            return 0
+        higher = select(func.count()).select_from(totals).where(totals.c.total > mine)
+        return int((await session.execute(higher)).scalar() or 0) + 1
+
+    @classmethod
+    @with_read_session
+    async def rank_group_of(
+        cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str
+    ) -> int:
+        if not group_id:
+            return 0
+        stmt = (
+            select(cls).where(cls.user_id == user_id)
+            .where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+        )
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        if row is None or row.score <= 0:
+            return 0
+        higher = (
+            select(func.count()).select_from(cls).where(cls.bot_id == bot_id)
+            .where(cls.group_id == group_id).where(cls.score > row.score)
+        )
+        return int((await session.execute(higher)).scalar() or 0) + 1
+
+
 class FunPoint(BaseModel, table=True):
     """群内积分累计（一行 = 某人在某群的积分），只用于本群排行。
 
@@ -3308,6 +3797,34 @@ class FunPigChargeAdmin(GsAdminModel):
     model = FunPigCharge
 
 
+@site.register_admin
+class Fun2048RecordAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 2048 成绩", icon="fa fa-th")  # type: ignore
+    model = Fun2048Record
+
+
+@site.register_admin
+class FunMineRecordAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 扫雷成绩", icon="fa fa-bomb")  # type: ignore
+    model = FunMineRecord
+
+
+@site.register_admin
+class Fun24ScoreAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 24点战绩", icon="fa fa-calculator")  # type: ignore
+    model = Fun24Score
+
+
+@site.register_admin
+class FunIdiomScoreAdmin(GsAdminModel):
+    pk_name = "id"
+    page_schema = PageSchema(label="FunUID 成语接龙战绩", icon="fa fa-link")  # type: ignore
+    model = FunIdiomScore
+
+
 # ---- Schema 迁移 ----
 # 已部署的库不会自动加列，这里在 on_core_start_before 阶段补齐。
 # 列已存在时 ALTER 会失败，框架捕获后继续，不影响启动。
@@ -3335,6 +3852,14 @@ exec_list.extend(
         "CREATE INDEX IF NOT EXISTS idx_funshorescore_rank ON FunShoreScore (bot_id, success)",
         "CREATE INDEX IF NOT EXISTS idx_funxieyin_rank ON FunXieyinScore (bot_id, user_id, score)",
         "CREATE INDEX IF NOT EXISTS idx_funschulte_rank ON FunSchulteRecord (bot_id, user_id, duration_ms)",
+        "CREATE INDEX IF NOT EXISTS idx_fun2048_bot_group ON Fun2048Record (bot_id, group_id)",
+        "CREATE INDEX IF NOT EXISTS idx_fun2048_rank ON Fun2048Record (bot_id, user_id, score)",
+        "CREATE INDEX IF NOT EXISTS idx_funmine_bot_group ON FunMineRecord (bot_id, group_id)",
+        "CREATE INDEX IF NOT EXISTS idx_funmine_rank ON FunMineRecord (bot_id, user_id, duration_ms)",
+        "CREATE INDEX IF NOT EXISTS idx_fun24_bot_group ON Fun24Score (bot_id, group_id)",
+        "CREATE INDEX IF NOT EXISTS idx_fun24_rank ON Fun24Score (bot_id, user_id, score)",
+        "CREATE INDEX IF NOT EXISTS idx_funidiom_bot_group ON FunIdiomScore (bot_id, group_id)",
+        "CREATE INDEX IF NOT EXISTS idx_funidiom_rank ON FunIdiomScore (bot_id, user_id, score)",
         "DELETE FROM FunMerit WHERE id NOT IN (SELECT MIN(id) FROM FunMerit GROUP BY user_id, bot_id, group_id)",
         "DELETE FROM FunPoint WHERE id NOT IN (SELECT MIN(id) FROM FunPoint GROUP BY user_id, bot_id, group_id)",
         "CREATE UNIQUE INDEX IF NOT EXISTS uq_funmerit_member ON FunMerit (user_id, bot_id, group_id)",
