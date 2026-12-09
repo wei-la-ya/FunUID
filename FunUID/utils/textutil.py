@@ -14,7 +14,6 @@
 """
 
 import re
-from typing import Any
 
 _EMOJI_RE = re.compile(
     "["
@@ -38,7 +37,7 @@ _KEEP_SYMBOLS = set("★☆✓✔✗✘✚✱✳✴✵✶✷✸✹")
 _PICTO_LOW, _PICTO_HIGH = 0x2600, 0x27BF
 
 
-def strip_emoji(text: Any) -> str:
+def strip_emoji(text: object) -> str:
     """去掉 emoji（保留文字、数字、★☆✓ 与箭头）。"""
     raw = "" if text is None else str(text)
     raw = _EMOJI_RE.sub("", raw)

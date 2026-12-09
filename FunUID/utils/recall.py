@@ -4,13 +4,16 @@
 失败（平台不支持 / 没权限 / 网络）只告警，**不能影响结算**。
 """
 
-from typing import Any, List, Optional
+from typing import List, Union, Optional
 
 from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 
+# 消息 id：QQ 官方返回 str，OneBot 等返回 int，统一用具体联合类型而非 Any
+MsgId = Union[str, int]
 
-async def recall(bot: Optional[Bot], ids: List[Any], name: str = "") -> None:
+
+async def recall(bot: Optional[Bot], ids: List[MsgId], name: str = "") -> None:
     """撤回这些消息 id；``bot`` 为空或 ``ids`` 为空时静默跳过。
 
     :param name: 玩法名，只用于日志定位（如「舒尔特」「守岸人」）

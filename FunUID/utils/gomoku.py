@@ -9,7 +9,7 @@
 
 import random
 import asyncio
-from typing import Any, Set, Dict, List, Tuple, Optional
+from typing import Set, Dict, List, Tuple, Optional
 from dataclasses import dataclass
 
 from PIL import Image, ImageDraw
@@ -21,7 +21,7 @@ from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
 from .msg import btn, tip, panel, at_head, with_image, at_panel_head
-from .recall import recall
+from .recall import MsgId, recall
 from .adapter import is_rich
 from .cooldown import RoundCooldown
 from .lifecycle import TaskGroup
@@ -77,7 +77,7 @@ GAMES: Dict[Tuple[str, str], Game] = {}
 _COOLDOWN = RoundCooldown("gomoku_cooldown")
 # 每个人上一张棋盘图的消息 id：重开 / 终局后再开新局时，靠它把旧图撤掉。
 # 单独放一张表（而不是挂在 Game 上），是因为终局后 Game 已经从 GAMES 里摘掉了。
-LAST_IDS: Dict[Tuple[str, str], List[Any]] = {}
+LAST_IDS: Dict[Tuple[str, str], List[MsgId]] = {}
 TASKS = TaskGroup("五子棋")
 
 

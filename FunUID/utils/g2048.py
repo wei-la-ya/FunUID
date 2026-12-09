@@ -11,7 +11,7 @@
 import time
 import random
 import asyncio
-from typing import Any, Dict, List, Tuple, Optional
+from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass
 
 from gsuid_core.bot import Bot
@@ -20,7 +20,7 @@ from gsuid_core.message_models import Button
 
 from .msg import btn, nav, tip, panel, at_head, with_image, at_panel_head
 from .points import point_line, award_points
-from .recall import recall
+from .recall import MsgId, recall
 from .adapter import is_rich
 from .cooldown import RoundCooldown
 from .lifecycle import TaskGroup
@@ -74,7 +74,7 @@ GAMES: Dict[Tuple[str, str], Game] = {}
 # 按局冷却：秒数走配置 g2048_cooldown（0 = 不冷却），主人不受限
 _COOLDOWN = RoundCooldown("g2048_cooldown")
 # 每个人上一张棋盘图的消息 id：重开 / 终局后再开新局时，靠它把旧图撤掉。
-LAST_IDS: Dict[Tuple[str, str], List[Any]] = {}
+LAST_IDS: Dict[Tuple[str, str], List[MsgId]] = {}
 TASKS = TaskGroup("2048")
 
 

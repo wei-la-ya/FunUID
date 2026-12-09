@@ -18,7 +18,8 @@ from typing import Dict, List, Tuple, Optional
 from sqlmodel import Field, SQLModel, col
 from sqlalchemy import asc, case, desc, func, text, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.engine import Engine, CursorResult
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from gsuid_core.logger import logger
 from gsuid_core.server import on_core_start
@@ -280,7 +281,7 @@ class FunMerit(BaseModel, table=True):
             .where(FunMeritWallet.merit >= price)
             .values(merit=FunMeritWallet.merit - price)
         )
-        if not result.rowcount:
+        if not _rowcount(result):
             return 0
         await cls._bump_group(session, user_id, bot_id, group_id, -price)
         return price
@@ -938,7 +939,7 @@ class FunItem(BaseModel, table=True):
 @site.register_admin
 class FunItemAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 背包", icon="fa fa-suitcase")  # type: ignore
+    page_schema = PageSchema(label="FunUID 背包", icon="fa fa-suitcase")
     model = FunItem
 
 
@@ -3585,7 +3586,7 @@ class FunSignIn(BaseModel, table=True):
         )
         row = (await session.execute(select(cls).where(*where))).scalars().first()
         # rowcount>0 只说明 UPDATE 命中过；SELECT 前若被并发删行，row 可能是 None
-        if result.rowcount and row is not None:
+        if _rowcount(result) and row is not None:
             return row, True, row.streak
         if row is not None:
             return row, False, row.streak
@@ -3702,126 +3703,126 @@ class FunSignIn(BaseModel, table=True):
 @site.register_admin
 class FunSignInAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 签到", icon="fa fa-calendar-check-o")  # type: ignore
+    page_schema = PageSchema(label="FunUID 签到", icon="fa fa-calendar-check-o")
     model = FunSignIn
 
 
 @site.register_admin
 class FunUserProfileAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 用户档案", icon="fa fa-id-card")  # type: ignore
+    page_schema = PageSchema(label="FunUID 用户档案", icon="fa fa-id-card")
     model = FunUserProfile
 
 
 @site.register_admin
 class FunMeritAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 功德账本", icon="fa fa-hand-o-up")  # type: ignore
+    page_schema = PageSchema(label="FunUID 功德账本", icon="fa fa-hand-o-up")
     model = FunMerit
 
 
 @site.register_admin
 class FunFishRecordAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 钓鱼图鉴", icon="fa fa-book")  # type: ignore
+    page_schema = PageSchema(label="FunUID 钓鱼图鉴", icon="fa fa-book")
     model = FunFishRecord
 
 
 @site.register_admin
 class FunKeyboxAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 钥匙宝箱", icon="fa fa-key")  # type: ignore
+    page_schema = PageSchema(label="FunUID 钥匙宝箱", icon="fa fa-key")
     model = FunKeybox
 
 
 @site.register_admin
 class FunSuperpowerCommentAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 超能力评论", icon="fa fa-comments")  # type: ignore
+    page_schema = PageSchema(label="FunUID 超能力评论", icon="fa fa-comments")
     model = FunSuperpowerComment
 
 
 @site.register_admin
 class FunPointAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 积分", icon="fa fa-star")  # type: ignore
+    page_schema = PageSchema(label="FunUID 积分", icon="fa fa-star")
     model = FunPoint
 
 
 @site.register_admin
 class FunShoreScoreAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 找守岸人", icon="fa fa-eye")  # type: ignore
+    page_schema = PageSchema(label="FunUID 找守岸人", icon="fa fa-eye")
     model = FunShoreScore
 
 
 @site.register_admin
 class FunSchulteRecordAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 舒尔特成绩", icon="fa fa-clock-o")  # type: ignore
+    page_schema = PageSchema(label="FunUID 舒尔特成绩", icon="fa fa-clock-o")
     model = FunSchulteRecord
 
 
 @site.register_admin
 class FunXieyinScoreAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 谐音梗积分", icon="fa fa-trophy")  # type: ignore
+    page_schema = PageSchema(label="FunUID 谐音梗积分", icon="fa fa-trophy")
     model = FunXieyinScore
 
 
 @site.register_admin
 class FunPigDailyAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 今日小猪", icon="fa fa-calendar-check-o")  # type: ignore
+    page_schema = PageSchema(label="FunUID 今日小猪", icon="fa fa-calendar-check-o")
     model = FunPigDaily
 
 
 @site.register_admin
 class FunPigCollectionAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 猪圈图鉴", icon="fa fa-paw")  # type: ignore
+    page_schema = PageSchema(label="FunUID 猪圈图鉴", icon="fa fa-paw")
     model = FunPigCollection
 
 
 @site.register_admin
 class FunPigRoastAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 烤猪流水", icon="fa fa-fire")  # type: ignore
+    page_schema = PageSchema(label="FunUID 烤猪流水", icon="fa fa-fire")
     model = FunPigRoast
 
 
 @site.register_admin
 class FunPigChargeAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 烤群友配额", icon="fa fa-battery-half")  # type: ignore
+    page_schema = PageSchema(label="FunUID 烤群友配额", icon="fa fa-battery-half")
     model = FunPigCharge
 
 
 @site.register_admin
 class Fun2048RecordAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 2048 成绩", icon="fa fa-th")  # type: ignore
+    page_schema = PageSchema(label="FunUID 2048 成绩", icon="fa fa-th")
     model = Fun2048Record
 
 
 @site.register_admin
 class FunMineRecordAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 扫雷成绩", icon="fa fa-bomb")  # type: ignore
+    page_schema = PageSchema(label="FunUID 扫雷成绩", icon="fa fa-bomb")
     model = FunMineRecord
 
 
 @site.register_admin
 class Fun24ScoreAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 24点战绩", icon="fa fa-calculator")  # type: ignore
+    page_schema = PageSchema(label="FunUID 24点战绩", icon="fa fa-calculator")
     model = Fun24Score
 
 
 @site.register_admin
 class FunIdiomScoreAdmin(GsAdminModel):
     pk_name = "id"
-    page_schema = PageSchema(label="FunUID 成语接龙战绩", icon="fa fa-link")  # type: ignore
+    page_schema = PageSchema(label="FunUID 成语接龙战绩", icon="fa fa-link")
     model = FunIdiomScore
 
 
@@ -3910,8 +3911,16 @@ _MERGE_PLAN: List[Tuple[str, Tuple[str, ...], Tuple[str, ...]]] = [
 
 
 def _dialect_name() -> str:
-    dialect = getattr(engine, "dialect", None)
-    return getattr(dialect, "name", "sqlite")
+    """数据库方言名；engine 未初始化（测试/启动前是 str 占位）时回落 sqlite。"""
+    eng: object = engine
+    if isinstance(eng, (AsyncEngine, Engine)):
+        return eng.dialect.name
+    return "sqlite"
+
+
+def _rowcount(result: object) -> int:
+    """UPDATE/DELETE 命中行数；非 CursorResult（如返回 Row 的结果）按 0 计。"""
+    return result.rowcount if isinstance(result, CursorResult) else 0
 
 
 def _insert_ignore(table: str, cols: str, select_sql: str) -> str:
@@ -3974,7 +3983,7 @@ async def _merge_group_rows(
                 text(f"DELETE FROM {table} WHERE {where} AND id != :keep_id"),
                 {**params, "keep_id": keep_id},
             )
-            merged += int(result.rowcount or 0)
+            merged += _rowcount(result)
         await session.commit()
         return merged
 
@@ -4080,7 +4089,7 @@ async def _seed_wallets() -> None:
         for index, statement in enumerate(statements):
             result = await session.execute(_text(statement))
             if index >= 4:
-                seeded += int(result.rowcount or 0)
+                seeded += _rowcount(result)
         await session.commit()
         if seeded:
             logger.info(f"[FunUID] 钱包补齐 {seeded} 条（历史账本 → 按人余额）")
@@ -4114,7 +4123,7 @@ async def _cleanup_fake_groups() -> None:
             result = await session.execute(
                 delete(model).where(model.group_id.in_(("None", "")))
             )
-            removed += int(result.rowcount or 0)
+            removed += _rowcount(result)
         await session.commit()
         if removed:
             logger.info(f"[FunUID] 清理假群记录 {removed} 条（'None' / 空群号）")
@@ -4152,7 +4161,7 @@ async def _seed_membership() -> None:
         seeded = 0
         for statement in statements:
             result = await session.execute(_text(statement))
-            seeded += int(result.rowcount or 0)
+            seeded += _rowcount(result)
         await session.commit()
         if seeded:
             logger.info(f"[FunUID] 本群名册补齐 {seeded} 条（来自用户档案）")

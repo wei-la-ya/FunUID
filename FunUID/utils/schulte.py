@@ -19,7 +19,7 @@
 import time
 import asyncio
 import secrets
-from typing import Any, Dict, List, Tuple, Literal, Optional
+from typing import Dict, List, Tuple, Literal, Optional
 from dataclasses import field, dataclass
 
 from gsuid_core.bot import Bot
@@ -27,7 +27,7 @@ from gsuid_core.models import Message
 
 from ..utils.msg import btn, nav, tip, panel, at_panel_head as _at_head
 from ..utils.points import point_line, award_points
-from ..utils.recall import recall
+from ..utils.recall import MsgId, recall
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.cooldown import master_exempt
 from ..utils.lifecycle import TaskGroup
@@ -67,7 +67,7 @@ class Session:
     # 一次性 nonce：拼进按钮 data，防止有人手打 `st|sid|数字` 冒充点击
     nonce: str = ""
     # 方格消息 id（wait_recall 回执）：对局结束就撤回，免得按钮还能接着点
-    message_ids: List[Any] = field(default_factory=list)
+    message_ids: List[MsgId] = field(default_factory=list)
 
 
 # sid -> 对局（点击回调只带 sid，所以按 sid 索引）
