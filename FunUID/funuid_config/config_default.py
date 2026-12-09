@@ -307,6 +307,18 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         "（来源 xyg-plugin 题库；图与本地图包字节一致）",
         data=True,
     ),
+    "xieyin_pack_repo": GsStrConfig(
+        title="谐音梗外置资源库 git 地址",
+        desc="CNB 公开资源库（题图分桶 + 题库/URL 表）。启动/同步时浅克隆或增量 pull "
+        "到 resources/xieyin_images，不带 git 历史、无需解压。留空则关闭外置拉取",
+        data="https://cnb.cool/weila.icu/xieyingeng-image.git",
+    ),
+    "xieyin_auto_download": GsBoolConfig(
+        title="启动时补齐缺失资源",
+        desc="开（默认）：启动后台检查本地缺哪些分桶图/题库，只下载缺失的；"
+        "关：不自动下载，靠 #同步谐音梗图 手动拉",
+        data=True,
+    ),
     "pig_divider": GsDivider(title="今日小猪", desc="移植自 nonebot-plugin-rollpig-plus"),
     "pig_enable": GsBoolConfig(
         title="启用今日小猪",

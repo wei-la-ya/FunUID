@@ -25,6 +25,7 @@ import json
 import time
 import base64
 import random
+import shutil
 import asyncio
 import unicodedata
 from typing import Set, Dict, List, Tuple, Optional, TypedDict
@@ -36,6 +37,7 @@ import httpx
 from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
+from gsuid_core.server import on_core_start
 
 from ..utils.msg import btn, nav, tip, panel, at_head, text_msg, with_image, buttons_message
 from ..utils.points import point_line, award_points
@@ -340,6 +342,95 @@ async def sync_images(limit: int = 0) -> tuple[int, int, int]:
             continue
 
     return cached, downloaded, failed
+
+
+# ---------------- 外置资源（CNB git 浅克隆）：缺失才拉 ----------------
+
+
+def _pack_repo() -> str:
+    return cfg_str("xieyin_pack_repo").strip()
+
+
+async def _git(*args: str) -> Tuple[int, str]:
+    """跑 git 子进程（异步，不阻塞事件循环）；返回 (returncode, 输出)。"""
+    proc = await asyncio.create_subprocess_exec(
+        "git", *args,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+    )
+    out, _ = await proc.communicate()
+    return proc.returncode or 0, out.decode("utf-8", "replace")
+
+
+def _count_images(base: Path) -> int:
+    """数分桶里的题图（只扫 bucket，不碰 .git）。"""
+    total = 0
+    for bucket in IMAGE_BUCKETS:
+        folder = base / bucket
+        if folder.is_dir():
+            total += sum(
+                1 for p in folder.iterdir()
+                if p.name.startswith("w") and p.suffix.lower() in IMAGE_SUFFIXES
+            )
+    return total
+
+
+async def ensure_assets(force: bool = False) -> Tuple[int, int, int]:
+    """git 浅克隆 / 增量 pull 外置题图到 ``resources/xieyin_images``（位置不变、无解压）。
+
+    - 本地无图：``clone --depth 1``（只拉当前快照，不带历史）；
+    - 已有 ``.git``：``fetch --depth 1`` 仅拉增量，远端没变就不动（**不是每次启动都下载**）；
+    - 旧安装（纯文件无 ``.git``）：默认跳过，``force`` 时才接管为浅克隆。
+
+    返回 ``(是否更新, 本地图片数, 失败数)``。未配置/离线时静默，不影响本地已有图。
+    """
+    repo = _pack_repo()
+    if not repo:
+        return 0, 0, 0
+    target = DEFAULT_IMAGE_DIR
+    changed = failed = 0
+    if (target / ".git").is_dir():
+        code, _ = await _git("-C", str(target), "fetch", "--depth", "1", "origin", "main")
+        if code != 0:
+            return 0, 0, 1
+        _, local = await _git("-C", str(target), "rev-parse", "HEAD")
+        _, remote = await _git("-C", str(target), "rev-parse", "FETCH_HEAD")
+        if force or local.strip() != remote.strip():
+            code, _ = await _git("-C", str(target), "reset", "--hard", "FETCH_HEAD")
+            changed = 1 if code == 0 else 0
+            failed = 0 if code == 0 else 1
+    elif not target.exists() or not any(target.iterdir()):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        code, _ = await _git("clone", "--depth", "1", repo, str(target))
+        if code != 0:
+            return 0, 0, 1
+        changed = 1
+    elif force:
+        await _git("-C", str(target), "init", "-q")
+        await _git("-C", str(target), "remote", "add", "origin", repo)
+        code, _ = await _git("-C", str(target), "fetch", "--depth", "1", "origin", "main")
+        if code == 0:
+            code, _ = await _git("-C", str(target), "reset", "--hard", "FETCH_HEAD")
+            changed = 1 if code == 0 else 0
+            failed = 0 if code == 0 else 1
+    else:
+        return 0, await asyncio.to_thread(_count_images, target), 0
+    # 题库 / URL 表从克隆拷回 resources 根（位置跟现在一致）
+    for name, dest in (("xieyin_levels.json", LEVELS_PATH), ("xieyin_image_urls.json", URLS_PATH)):
+        src = target / name
+        if src.exists() and (force or not dest.exists()):
+            await asyncio.to_thread(shutil.copyfile, src, dest)
+    global _IMAGES_LOADED, _LEVELS_LOADED, _URLS_LOADED
+    _IMAGES_LOADED = False
+    _LEVELS_LOADED = False
+    _URLS_LOADED = False
+    return changed, await asyncio.to_thread(_count_images, target), failed
+
+
+@on_core_start(priority=-50)
+async def _startup_assets() -> None:
+    """启动后台补齐缺失资源（不阻塞 Core 启动；本地齐全时几乎零开销）。"""
+    if cfg_bool("xieyin_auto_download"):
+        TASKS.schedule(ensure_assets())
 
 
 # ---------------- 工具 ----------------

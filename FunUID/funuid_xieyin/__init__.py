@@ -29,9 +29,9 @@ from ..utils.xieyin import (
     my_stats,
     rank_view,
     has_running,
-    sync_images,
     new_question,
     end_challenge,
+    ensure_assets,
 )
 from ..utils.botfilter import FunSV
 from ..utils.rank_card import send_rank
@@ -167,13 +167,13 @@ async def xieyin_stats(bot: Bot, ev: Event) -> None:
     )
 
 
-@sv_xieyin_admin.on_fullmatch(("同步谐音梗图", "同步谐音梗图片"), block=True)
+@sv_xieyin_admin.on_fullmatch(("同步谐音梗图", "同步谐音梗图片", "同步谐音梗资源"), block=True)
 async def xieyin_sync_images(bot: Bot, ev: Event) -> None:
-    """主人专用：把题库配图批量缓存到本地（仓库里不带图，首次需要拉一次）。"""
+    """主人专用：从外置资源库强制刷新题图 + 题库（仓库不带图，本地缺失时启动也会自动补）。"""
     if ev.user_pm != 0:
         await bot.send(
             tip(
-                "只有主人可以同步谐音梗图片。",
+                "只有主人可以同步谐音梗资源。",
                 [[btn("谐音梗挑战", "谐音梗挑战"), btn("谐音梗排行榜", "谐音梗排行榜")], [btn("回首页", "首页")]],
             )
         )
@@ -181,20 +181,20 @@ async def xieyin_sync_images(bot: Bot, ev: Event) -> None:
 
     await bot.send(
         tip(
-            "开始同步谐音梗配图，请稍等……",
+            "开始从外置资源库同步谐音梗题图与题库，请稍等……",
             [[btn("谐音梗挑战", "谐音梗挑战"), btn("谐音梗排行榜", "谐音梗排行榜")], [btn("回首页", "首页")]],
         )
     )
-    cached, downloaded, failed = await sync_images()
+    changed, images, failed = await ensure_assets(force=True)
     await bot.send(
         panel(
             "\n".join(
                 [
-                    "## 🖼️ 谐音梗配图同步",
+                    "## 🖼️ 谐音梗资源同步",
                     "",
-                    f"> 已缓存 **{cached}** 张　新下载 **{downloaded}** 张　失败 **{failed}** 张",
+                    f"> 本次更新 **{changed}** 次　本地图片 **{images}** 张　失败 **{failed}**",
                     "",
-                    "> 之后再出题会优先用本地图，不用每次联网。",
+                    "> 题库与图片 URL 表一并刷新；之后再出题优先用本地图，不用每次联网。",
                 ]
             ),
             [[btn("谐音梗挑战", "谐音梗挑战"), btn("回首页", "首页")]],
