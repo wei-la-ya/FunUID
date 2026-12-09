@@ -12,7 +12,3 @@ tools/
 # 像素素材的中间产物（模型原图，可用 tools/gen_sprites.py 重新生成）
 resources/fish_sprites/_sheets/
 
-# 谐音梗题图外置到 CNB 资源库（weila.icu/xieyingeng-image），启动/同步时浅克隆拉取，
-# 不随插件仓库提交（127MB + 历史膨胀）；本地目录是资源库的浅克隆
-resources/xieyin_images/
-

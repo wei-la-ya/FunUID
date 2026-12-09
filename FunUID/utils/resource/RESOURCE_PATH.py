@@ -15,6 +15,25 @@ CONFIG_PATH: Path = MAIN_PATH / "config.json"
 # data/FunUID/superpower.json —— 超能力题库（抽牌状态）
 SUPERPOWER_PATH: Path = MAIN_PATH / "superpower.json"
 
+# 谐音梗外置题图：CNB 资源库浅克隆到这里（运行时下载素材，不进插件包目录）
+XIEYIN_IMAGE_PATH: Path = MAIN_PATH / "xieyin_images"
+XIEYIN_IMAGE_PATH.mkdir(parents=True, exist_ok=True)
+
+
+def _register_backup_hints() -> None:
+    """告诉框架 data/ 下哪些是可重新下载的资源（WebConsole 备份建议）。"""
+    try:
+        from gsuid_core.utils.backup.hints import register_backup_path
+    except ImportError:
+        return  # 旧 Core 没有该模块，跳过
+    register_backup_path(
+        "FunUID", "FunUID/xieyin_images", "regenerable",
+        "谐音梗题图，可用 #同步谐音梗图 从 CNB 重新拉取",
+    )
+
+
+_register_backup_hints()
+
 # 插件自带的题库种子（随插件发布，只读）
 # 本文件通常在 <仓库根>/FunUID/utils/resource/ 下，往上 3 层是 <仓库根>；
 # resources 目录就在仓库根（与 FunUID 包同级）。布局变了（少/多一层目录）

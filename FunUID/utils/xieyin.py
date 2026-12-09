@@ -50,7 +50,7 @@ from ..utils.rank_card import (
 )
 from ..utils.event_fields import short_uid
 from ..utils.database.models import FunXieyinScore
-from ..utils.resource.RESOURCE_PATH import PLUGIN_ROOT
+from ..utils.resource.RESOURCE_PATH import PLUGIN_ROOT, XIEYIN_IMAGE_PATH
 
 
 class Level(TypedDict):
@@ -86,7 +86,7 @@ class Delivery:
 
 
 LEVELS_PATH: Path = PLUGIN_ROOT / "resources" / "xieyin_levels.json"
-DEFAULT_IMAGE_DIR: Path = PLUGIN_ROOT / "resources" / "xieyin_images"
+DEFAULT_IMAGE_DIR: Path = XIEYIN_IMAGE_PATH
 # 题面配的横幅（回答正确 / 答案揭晓），随插件发布
 BANNER_DIR: Path = PLUGIN_ROOT / "resources" / "xieyin_banner"
 USER_AGENT = "FunUID (+gsuid_core plugin)"

@@ -297,14 +297,14 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     ),
     "xieyin_image_dir": GsStrConfig(
         title="谐音梗图片目录",
-        desc="原插件 resources/images 的路径；留空则用 resources/xieyin_images，"
+        desc="自定义题图目录；留空则用 data/FunUID/xieyin_images（CNB 浅克隆），"
         "没有图片时退化成纯文字题面",
         data="",
     ),
     "xieyin_pack_repo": GsStrConfig(
         title="谐音梗外置资源库 git 地址",
-        desc="CNB 公开资源库（题图分桶 + 题库/URL 表）。启动/同步时浅克隆或增量 pull "
-        "到 resources/xieyin_images，不带 git 历史、无需解压。留空则关闭外置拉取",
+        desc="CNB 公开资源库（仅题图分桶）。启动/同步时浅克隆或增量 pull "
+        "到 data/FunUID/xieyin_images（数据目录，不进插件包），不带 git 历史、无需解压。留空则关闭外置拉取",
         data="https://cnb.cool/weila.icu/xieyingeng-image.git",
     ),
     "xieyin_auto_download": GsBoolConfig(
