@@ -244,9 +244,11 @@ def _count_images(base: Path) -> int:
 async def ensure_assets(force: bool = False) -> Tuple[int, int, int]:
     """git 浅克隆外置题图到 ``resources/xieyin_images``（位置不变、无解压）。
 
-    - **本地已有图且非 force：直接返回，不执行任何 git 命令**（启动零开销、不联网）；
-    - 本地无图：``clone --depth 1``（只拉当前快照，不带历史）；
-    - force（``#同步谐音梗图``）：已有 ``.git`` 走 fetch+reset；纯文件先接管为浅克隆再 reset。
+    缺失检测借 git 自己的索引（无需维护任何清单）：启动跑一条**纯本地、不联网**的
+    ``git ls-files --deleted``——输出空=齐全，直接返回；有输出=有文件缺失，自动补齐。
+    - 已是浅克隆且齐全：仅那条本地查询，不 fetch/clone、不联网；
+    - 有缺失 / force：fetch+reset 对齐远端；
+    - 无 ``.git`` 的旧安装：一次性接管为浅克隆；目录不存在：clone --depth 1。
 
     返回 ``(是否更新, 本地图片数, 失败数)``。未配置时静默。
     """
@@ -255,10 +257,13 @@ async def ensure_assets(force: bool = False) -> Tuple[int, int, int]:
         return 0, 0, 0
     target = DEFAULT_IMAGE_DIR
     present = target.is_dir() and any(target.iterdir())
-    if present and not force:
-        return 0, await asyncio.to_thread(_count_images, target), 0
+    has_git = (target / ".git").is_dir()
+    if not force and has_git:
+        code, out = await _git("-C", str(target), "ls-files", "--deleted")
+        if code == 0 and not out.strip():
+            return 0, await asyncio.to_thread(_count_images, target), 0
     changed = failed = 0
-    if (target / ".git").is_dir():
+    if has_git:
         code, _ = await _git("-C", str(target), "fetch", "--depth", "1", "origin", "main")
         if code != 0:
             return 0, 0, 1
