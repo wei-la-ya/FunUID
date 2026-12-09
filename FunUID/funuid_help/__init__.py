@@ -22,10 +22,11 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 from gsuid_core.help.model import PluginHelp
 from gsuid_core.help.utils import register_help
+from gsuid_core.status.plugin_status import register_status
 from gsuid_core.help.draw_new_plugin_help import get_new_help
 
 from ..version import FunUID_version
-from ..utils.menu import menu_messages
+from ..utils.menu import EXTRA_LINKS, ALL_FEATURES, menu_messages
 from ..utils.adapter import is_rich
 from ..utils.botfilter import FunSV
 
@@ -74,9 +75,30 @@ async def funuid_menu(bot: Bot, ev: Event) -> None:
     await bot.send(await help_image(int(ev.user_pm)))
 
 
+async def _status_version() -> str:
+    return f"v{FunUID_version}"
+
+
+async def _status_features() -> int:
+    return len(ALL_FEATURES) + len(EXTRA_LINKS)
+
+
+async def _status_help_groups() -> int:
+    return len(await get_help_data())
+
+
 def register() -> None:
     icon = Image.open(ICON_PATH) if ICON_PATH.exists() else Image.new("RGB", (64, 64))
     register_help("FunUID", HELP_KEYWORDS[0], icon)
+    register_status(
+        icon,
+        "FunUID",
+        {
+            "版本": _status_version,
+            "玩法入口": _status_features,
+            "帮助分组": _status_help_groups,
+        },
+    )
 
 
 register()
