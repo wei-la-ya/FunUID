@@ -487,8 +487,9 @@ frag_tip = await maybe_drop_fragment(...)   # 拼到消息末尾
 裸 `抢答` = 手速赛，`抢答 答案` = 谐音梗；面板里也不放「抢答」按钮，避免点下去进错玩法。
 
 题库：`xieyin-plugin` 的 1935 道题 + 1271 张双格图；`xyg-plugin` 的 1271 道题
-与之逐条重合（id / 答案 / 谐音字全一致），唯一增量是每题图片 URL，
-已导出成 `resources/xieyin_image_urls.json`。
+与之逐条重合（id / 答案 / 谐音字全一致）。题图外置到 CNB 资源库
+`weila.icu/xieyingeng-image`（公开、单提交），插件浅克隆/增量 pull 到
+`resources/xieyin_images`，不再随插件仓库提交、也不走外部 URL 兜底。
 
 **题面排版按原版**（不再自己合成图）：
 
@@ -503,10 +504,9 @@ frag_tip = await maybe_drop_fragment(...)   # 拼到消息末尾
 [buttons] 查看答案 / 排行榜 / 我的战绩 / 结束挑战
 ```
 
-图片走**本地图包**（`resources/xieyin_images`），以消息段形式发出；桥接端
-（ws-plugin → QQBotfork 的 md 模式）会把它上传并内嵌进同一条 Markdown，
-所以观感和原版一致。本地缺图时才退回 `xieyin_image_urls.json` 的远程地址，
-两处都没有就只发文字（664 道无图题就是这样）。
+图片走**本地图包**（`resources/xieyin_images`，由 CNB 资源库浅克隆补齐），以消息段
+形式发出；桥接端（ws-plugin → QQBotfork 的 md 模式）会把它上传并内嵌进同一条
+Markdown，所以观感和原版一致。本地没图就只发文字（664 道无图题就是这样）。
 
 ### 8.2 今日小猪 ← Felis2026/nonebot-plugin-rollpig-plus（NoneBot）
 
@@ -760,10 +760,9 @@ core 侧不会把它写进 `CoreGroup.group_name`，所以 WebConsole 群列表�
    如果客户端不渲染，需要在 `msg.py` 加开关回退到列表。
 8. **谐音梗的题目状态不落库**——进程重启会丢掉进行中的那一题（原版靠 Redis 保留），
    积分不受影响；要保留的话把 `ROUNDS` 换成表即可。
-9. **谐音梗图片优先用本地图包**——`resources/xieyin_images/` 已拷入原插件的 2582 张图
-   （441 MB，1271 道题有双图），被 `.gitignore` 排除；丢了也能跑：
-   配置 `xieyin_remote_image` 打开时，按 `resources/xieyin_image_urls.json`
-   （来自 xyg-plugin 题库）逐题下载并缓存到 `data/FunUID/xieyin_remote/`。
+9. **谐音梗图片外置 CNB 资源库**——`resources/xieyin_images/` 被 `.gitignore` 排除，
+   启动/`#同步谐音梗图` 时从 `weila.icu/xieyingeng-image` 浅克隆（`--depth 1`）或增量
+   pull，**只在缺失时拉**、无解压；图为 200×114 高清重切（原始 588×400 cover+裁切+锐化）。
    只剩 664 道无图题永远只有文字题面（两个题库都没有它们的图）。
 10. **小猪玩法只移植了单机版**——预约烤猪、聚众烤猪、烤箱续火、强行点火、
     猪圈日报卡、PigHub 找猪、Cloud 多实例同步都没搬；它们依赖原版的 Cloud 后端、

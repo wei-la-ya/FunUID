@@ -16,11 +16,10 @@
 
 - 局内状态（题目 / 参与者 / 计时）放进程内存，重启即作废
 - 战绩落 ``FunXieyinScore``（字段对齐 xyg 的 ``scores`` 表）
-- 图片优先本地图包，缺图按 ``resources/xieyin_image_urls.json`` 远程兜底
+- 图片只用本地图包（外置 CNB 资源库，启动/同步时浅克隆拉取），不再走外部 URL 兜底
 - 100 秒到点由后台任务公布答案（xyg 只在有人抢答时才发现超时，这里更主动）
 """
 
-import os
 import json
 import time
 import base64
@@ -31,8 +30,6 @@ import unicodedata
 from typing import Set, Dict, List, Tuple, Optional, TypedDict
 from pathlib import Path
 from dataclasses import field, dataclass
-
-import httpx
 
 from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
@@ -54,7 +51,7 @@ from ..utils.rank_card import (
 )
 from ..utils.event_fields import short_uid
 from ..utils.database.models import FunXieyinScore
-from ..utils.resource.RESOURCE_PATH import MAIN_PATH, PLUGIN_ROOT
+from ..utils.resource.RESOURCE_PATH import PLUGIN_ROOT
 
 
 class Level(TypedDict):
@@ -90,12 +87,9 @@ class Delivery:
 
 
 LEVELS_PATH: Path = PLUGIN_ROOT / "resources" / "xieyin_levels.json"
-URLS_PATH: Path = PLUGIN_ROOT / "resources" / "xieyin_image_urls.json"
 DEFAULT_IMAGE_DIR: Path = PLUGIN_ROOT / "resources" / "xieyin_images"
 # 题面配的横幅（回答正确 / 答案揭晓），随插件发布
 BANNER_DIR: Path = PLUGIN_ROOT / "resources" / "xieyin_banner"
-# 远程兜底图下载到这里，之后直接复用
-REMOTE_DIR: Path = MAIN_PATH / "xieyin_remote"
 USER_AGENT = "FunUID (+gsuid_core plugin)"
 IMAGE_BUCKETS = (
     "1-1000",
@@ -123,8 +117,6 @@ _LEVELS: List[Level] = []
 _LEVELS_LOADED = False
 _IMAGES: Dict[int, Dict[int, Path]] = {}
 _IMAGES_LOADED = False
-_URLS: Dict[int, Tuple[str, str]] = {}
-_URLS_LOADED = False
 
 
 # ---------------- 题库与图片 ----------------
@@ -219,131 +211,6 @@ async def image_map() -> Dict[int, Dict[int, Path]]:
     return _IMAGES
 
 
-def image_urls() -> Dict[int, Tuple[str, str]]:
-    """题库自带的图片 URL（xyg-plugin 的 ``levels.db`` 导出，只作兜底）。"""
-    global _URLS, _URLS_LOADED
-    if _URLS_LOADED:
-        return _URLS
-
-    _URLS_LOADED = True
-    if not URLS_PATH.exists():
-        return _URLS
-
-    try:
-        raw = json.loads(URLS_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        logger.warning("[FunUID] 谐音梗图片 URL 表不可读，远程兜底关闭")
-        return _URLS
-    if not isinstance(raw, dict):
-        return _URLS
-
-    for key, value in raw.items():
-        if not key.isdigit() or not isinstance(value, list) or len(value) != 2:
-            continue
-        first, second = value[0], value[1]
-        if not isinstance(first, str) or not isinstance(second, str):
-            continue
-        if not first.startswith("http") or not second.startswith("http"):
-            continue
-        _URLS[int(key)] = (first, second)
-    return _URLS
-
-
-async def _fetch(client: httpx.AsyncClient, url: str) -> httpx.Response:
-    return await client.get(url)
-
-
-async def _download(url: str, target: Path) -> bool:
-    """下一张图到缓存目录；校验 PNG 头，坏数据不落盘。"""
-    async with httpx.AsyncClient(
-        timeout=20.0, follow_redirects=True, headers={"User-Agent": USER_AGENT}
-    ) as client:
-        (response,) = await asyncio.gather(_fetch(client, url), return_exceptions=True)
-
-    if isinstance(response, BaseException) or response.status_code != 200:
-        return False
-    payload = response.content
-    if not payload.startswith(b"\x89PNG"):
-        return False
-
-    target.parent.mkdir(parents=True, exist_ok=True)
-    # 临时文件 + 原子替换：中途断电不会把半截 PNG 永久留在缓存里
-    tmp = target.with_name(f".{target.name}.tmp")
-    await asyncio.to_thread(tmp.write_bytes, payload)
-    await asyncio.to_thread(os.replace, tmp, target)
-    return True
-
-
-def cached_remote_pair(level_id: int) -> Optional[Dict[int, Path]]:
-    """只用**已缓存**的高清原图（588×400），不联网。
-
-    本地图包 ``resources/xieyin_images`` 是 200×114 的缩略图，发出去在手机上放大就糊；
-    远程缓存 ``data/FunUID/xieyin_remote`` 里是同名的原图，优先用它。
-    没缓存就返回 None，调用方退回本地缩略图（再没有才去下载）。
-    """
-    paths: Dict[int, Path] = {
-        index: REMOTE_DIR / f"w{level_id}-{index}.png" for index in (1, 2)
-    }
-    return paths if all(path.exists() for path in paths.values()) else None
-
-
-async def remote_pair(level_id: int) -> Optional[Dict[int, Path]]:
-    """本地没图时的远程兜底：下载过就缓存，之后离线也能用。"""
-    if not cfg_bool("xieyin_remote_image"):
-        return None
-
-    urls = (await asyncio.to_thread(image_urls)).get(level_id)
-    if urls is None:
-        return None
-
-    paths: Dict[int, Path] = {}
-    jobs = []
-    for index, url in ((1, urls[0]), (2, urls[1])):
-        target = REMOTE_DIR / f"w{level_id}-{index}.png"
-        paths[index] = target
-        if not target.exists():
-            jobs.append((target, url))
-
-    if jobs:
-        # 两张图并发下载，别串行等
-        results = await asyncio.gather(
-            *(_download(url, target) for target, url in jobs)
-        )
-        if not all(results):
-            return None
-    return paths
-
-
-async def sync_images(limit: int = 0) -> tuple[int, int, int]:
-    """把题库里的图批量下载到本地缓存。
-
-    返回 ``(已缓存, 新下载, 失败)``。``limit > 0`` 时只处理前 N 道题。
-    """
-    urls = await asyncio.to_thread(image_urls)
-    levels_ = (await levels())[: limit if limit > 0 else len(await levels())]
-    cached = downloaded = failed = 0
-
-    for level in levels_:
-        pair = urls.get(level["id"])
-        if pair is None:
-            continue
-        ok = True
-        for index, url in ((1, pair[0]), (2, pair[1])):
-            target = REMOTE_DIR / f"w{level['id']}-{index}.png"
-            if target.exists():
-                cached += 1
-                continue
-            if await _download(url, target):
-                downloaded += 1
-            else:
-                ok = False
-                failed += 1
-        if not ok:
-            continue
-
-    return cached, downloaded, failed
-
-
 # ---------------- 外置资源（CNB git 浅克隆）：缺失才拉 ----------------
 
 
@@ -414,15 +281,13 @@ async def ensure_assets(force: bool = False) -> Tuple[int, int, int]:
             failed = 0 if code == 0 else 1
     else:
         return 0, await asyncio.to_thread(_count_images, target), 0
-    # 题库 / URL 表从克隆拷回 resources 根（位置跟现在一致）
-    for name, dest in (("xieyin_levels.json", LEVELS_PATH), ("xieyin_image_urls.json", URLS_PATH)):
-        src = target / name
-        if src.exists() and (force or not dest.exists()):
-            await asyncio.to_thread(shutil.copyfile, src, dest)
-    global _IMAGES_LOADED, _LEVELS_LOADED, _URLS_LOADED
+    # 题库从克隆拷回 resources 根（位置跟现在一致）
+    src = target / "xieyin_levels.json"
+    if src.exists() and (force or not LEVELS_PATH.exists()):
+        await asyncio.to_thread(shutil.copyfile, src, LEVELS_PATH)
+    global _IMAGES_LOADED, _LEVELS_LOADED
     _IMAGES_LOADED = False
     _LEVELS_LOADED = False
-    _URLS_LOADED = False
     return changed, await asyncio.to_thread(_count_images, target), failed
 
 
@@ -581,18 +446,13 @@ async def _question_messages(
     remaining: int = 0,
     starter_id: str = "",
 ) -> List[Message]:
-    """题面按原版排版：文字与两张图交替，图用**本地图包**（缺了再走远程兜底）。
+    """题面按原版排版：文字与两张图交替，图用**本地图包**（外置资源库拉取）。
 
     不做合成图：图片作为独立消息段发出，桥接端（QQBotfork 的 md 模式）会把它
     上传并内嵌进同一条 Markdown，观感与原版一致。
     """
     images = await image_map()
-    # 清晰度优先顺序：已缓存的高清原图（588×400）→ 现下载 → 本地缩略图（200×114）
-    pair = cached_remote_pair(level["id"])
-    if pair is None:
-        pair = await remote_pair(level["id"])
-    if pair is None:
-        pair = images.get(level["id"])
+    pair = images.get(level["id"])
     if pair is not None and (1 not in pair or 2 not in pair):
         pair = None
 
@@ -659,14 +519,12 @@ async def _question_messages(
 
 
 async def _pick_level() -> Optional[Level]:
-    """随机选题；有图片 URL 的题优先（Markdown 只能嵌 http 图片）。"""
+    """随机选题；优先选本地有图的题。"""
     pool = await levels()
     if not pool:
         return None
 
     available = set(await image_map())
-    if cfg_bool("xieyin_remote_image"):
-        available |= set(await asyncio.to_thread(image_urls))
     if available:
         usable = [level for level in pool if level["id"] in available]
         if usable:

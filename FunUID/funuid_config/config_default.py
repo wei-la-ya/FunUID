@@ -301,12 +301,6 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         "没有图片时退化成纯文字题面",
         data="",
     ),
-    "xieyin_remote_image": GsBoolConfig(
-        title="缺图时用题库 URL 兜底",
-        desc="本地图包没有这张时，按 resources/xieyin_image_urls.json 里的地址下载并缓存"
-        "（来源 xyg-plugin 题库；图与本地图包字节一致）",
-        data=True,
-    ),
     "xieyin_pack_repo": GsStrConfig(
         title="谐音梗外置资源库 git 地址",
         desc="CNB 公开资源库（题图分桶 + 题库/URL 表）。启动/同步时浅克隆或增量 pull "
