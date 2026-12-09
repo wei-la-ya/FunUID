@@ -242,36 +242,30 @@ def _count_images(base: Path) -> int:
 
 
 async def ensure_assets(force: bool = False) -> Tuple[int, int, int]:
-    """git 浅克隆 / 增量 pull 外置题图到 ``resources/xieyin_images``（位置不变、无解压）。
+    """git 浅克隆外置题图到 ``resources/xieyin_images``（位置不变、无解压）。
 
+    - **本地已有图且非 force：直接返回，不执行任何 git 命令**（启动零开销、不联网）；
     - 本地无图：``clone --depth 1``（只拉当前快照，不带历史）；
-    - 已有 ``.git``：``fetch --depth 1`` 仅拉增量，远端没变就不动（**不是每次启动都下载**）；
-    - 旧安装（纯文件无 ``.git``）：默认跳过，``force`` 时才接管为浅克隆。
+    - force（``#同步谐音梗图``）：已有 ``.git`` 走 fetch+reset；纯文件先接管为浅克隆再 reset。
 
-    返回 ``(是否更新, 本地图片数, 失败数)``。未配置/离线时静默，不影响本地已有图。
+    返回 ``(是否更新, 本地图片数, 失败数)``。未配置时静默。
     """
     repo = _pack_repo()
     if not repo:
         return 0, 0, 0
     target = DEFAULT_IMAGE_DIR
+    present = target.is_dir() and any(target.iterdir())
+    if present and not force:
+        return 0, await asyncio.to_thread(_count_images, target), 0
     changed = failed = 0
     if (target / ".git").is_dir():
         code, _ = await _git("-C", str(target), "fetch", "--depth", "1", "origin", "main")
         if code != 0:
             return 0, 0, 1
-        _, local = await _git("-C", str(target), "rev-parse", "HEAD")
-        _, remote = await _git("-C", str(target), "rev-parse", "FETCH_HEAD")
-        if force or local.strip() != remote.strip():
-            code, _ = await _git("-C", str(target), "reset", "--hard", "FETCH_HEAD")
-            changed = 1 if code == 0 else 0
-            failed = 0 if code == 0 else 1
-    elif not target.exists() or not any(target.iterdir()):
-        target.parent.mkdir(parents=True, exist_ok=True)
-        code, _ = await _git("clone", "--depth", "1", repo, str(target))
-        if code != 0:
-            return 0, 0, 1
-        changed = 1
-    elif force:
+        code, _ = await _git("-C", str(target), "reset", "--hard", "FETCH_HEAD")
+        changed = 1 if code == 0 else 0
+        failed = 0 if code == 0 else 1
+    elif present:
         await _git("-C", str(target), "init", "-q")
         await _git("-C", str(target), "remote", "add", "origin", repo)
         code, _ = await _git("-C", str(target), "fetch", "--depth", "1", "origin", "main")
@@ -280,7 +274,11 @@ async def ensure_assets(force: bool = False) -> Tuple[int, int, int]:
             changed = 1 if code == 0 else 0
             failed = 0 if code == 0 else 1
     else:
-        return 0, await asyncio.to_thread(_count_images, target), 0
+        target.parent.mkdir(parents=True, exist_ok=True)
+        code, _ = await _git("clone", "--depth", "1", repo, str(target))
+        if code != 0:
+            return 0, 0, 1
+        changed = 1
     # 题库从克隆拷回 resources 根（位置跟现在一致）
     src = target / "xieyin_levels.json"
     if src.exists() and (force or not LEVELS_PATH.exists()):
