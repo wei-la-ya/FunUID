@@ -80,11 +80,16 @@ def _render(
     scratch = ImageDraw.Draw(Image.new("RGB", (10, 10)))
     inner_w = W - PAD * 2 - 28
 
-    # 步骤带编号，折行后悬挂缩进
+    # 步骤带编号，折行后悬挂缩进；「▍」开头的是小节头，不编号
     step_lines: List[str] = []
     indent = "　　"
-    for index, step in enumerate(steps, start=1):
-        prefix = f"{index}. "
+    num = 0
+    for step in steps:
+        if step.startswith("▍"):
+            step_lines.extend(_wrap(scratch, step[1:], body_font, inner_w))
+            continue
+        num += 1
+        prefix = f"{num}. "
         prefix_w = int(scratch.textlength(prefix + "", font=body_font))
         wrapped = _wrap(scratch, step, body_font, inner_w - 12 - prefix_w)
         for pos, line in enumerate(wrapped):

@@ -46,6 +46,29 @@ _BRACKET_RE = re.compile(r"[（(][^）)]{6,}[）)]")
 _SPACE_RE = re.compile(r"[ \t\u3000]+")
 # 题库里有「预计需要 1.大约 5 小时」这种被改坏的句子，把那个孤零零的编号去掉
 _BROKEN_NUM_RE = re.compile(r"\d+\.\s*(?=大约|约)")
+# 步骤组标题自带「1. 」编号，卡片会再编号一次，先剥掉避免「1. 1. 食材准备」
+_STEP_HEAD_NUM_RE = re.compile(r"^\d+\s*[\.、．]\s*")
+# 贴士里混的 mermaid 流程图源码 / 参考区标题 / 空 section 标题
+_MERMAID_RE = re.compile(r"^(graph|flowchart|sequenceDiagram|classDiagram)\b")
+_MERMAID_NODE_RE = re.compile(r"^[A-Za-z]\s*[\[\(\{]")
+_REF_HEAD_RE = re.compile(r"^(参考资料|参考[:：]|参考来自|做法参考|一些参考|米饭的做法参考)")
+_LABEL_ONLY_RE = re.compile(r"^.{1,12}[:：]$")
+_TIP_EMPTY_HEADS = {
+    "备注说明", "流程图解", "成品", "技术总结", "营养成分", "其他变化",
+    "参考资料", "一些参考图片", "参考",
+}
+
+
+def _tip_junk(text: str) -> bool:
+    """题库贴士混进的 mermaid 源码 / 参考区标题 / 空 heading，不该印进卡片。"""
+    s = str(text or "").strip()
+    if not s:
+        return True
+    if _MERMAID_RE.match(s) or "-->" in s or _MERMAID_NODE_RE.match(s):
+        return True
+    if _REF_HEAD_RE.match(s) or _LABEL_ONLY_RE.match(s) or s in _TIP_EMPTY_HEADS:
+        return True
+    return False
 
 
 def _clean(text: str, limit: int = 0, keep_brackets: bool = False) -> str:
@@ -213,14 +236,17 @@ def _card_payload(entry: Dict, detail: Dict) -> tuple:
     # 步骤**一条不漏**：菜谱的价值就在这些细节上，截断等于教人做废
     for line in _steps_text(detail, max_items=60):
         if line.startswith("▍"):
-            step_texts.append(_clean(line.lstrip("▍")))
+            # 组标题作不编号的小节头；剥掉自带编号，避免和卡片编号叠成「1. 1.」
+            title = _STEP_HEAD_NUM_RE.sub("", _clean(line.lstrip("▍")))
+            step_texts.append(f"▍{title}")
             continue
         step_texts.append(_clean(line.split(". ", 1)[-1]))
 
     tips = [
-        _clean(item)
+        cleaned
         for item in (detail.get("tips") or [])
-        if _clean(item) not in ("参考", "参考:", "")
+        for cleaned in (_clean(item),)
+        if cleaned and not _tip_junk(cleaned)
     ]
     # 材料也全列：少写一样就会有人漏买；括号里的说明（肥瘦相间最好）必须保留
     ingredients = [
