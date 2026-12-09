@@ -24,7 +24,6 @@ import json
 import time
 import base64
 import random
-import shutil
 import asyncio
 import unicodedata
 from typing import Set, Dict, List, Tuple, Optional, TypedDict
@@ -292,10 +291,6 @@ async def ensure_assets(force: bool = False) -> Tuple[int, int, int]:
         if code != 0:
             return 0, 0, 1
         changed = 1
-    # 题库从克隆拷回 resources 根（位置跟现在一致）
-    src = target / "xieyin_levels.json"
-    if src.exists() and (changed or force or not LEVELS_PATH.exists()):
-        await asyncio.to_thread(shutil.copyfile, src, LEVELS_PATH)
     global _IMAGES_LOADED, _LEVELS_LOADED
     _IMAGES_LOADED = False
     _LEVELS_LOADED = False

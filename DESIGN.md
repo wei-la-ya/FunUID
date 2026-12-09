@@ -488,7 +488,7 @@ frag_tip = await maybe_drop_fragment(...)   # 拼到消息末尾
 
 题库：`xieyin-plugin` 的 1935 道题 + 1271 张双格图；`xyg-plugin` 的 1271 道题
 与之逐条重合（id / 答案 / 谐音字全一致）。题图外置到 CNB 资源库
-`weila.icu/xieyingeng-image`（公开、单提交），插件浅克隆/增量 pull 到
+`weila.icu/xieyingeng-image`（公开、单提交、**仅题图**），插件浅克隆/增量 pull 到
 `resources/xieyin_images`，不再随插件仓库提交、也不走外部 URL 兜底。
 
 **题面排版按原版**（不再自己合成图）：

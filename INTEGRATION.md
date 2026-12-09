@@ -120,7 +120,7 @@ on_regex("^sk\|sid\|nonce\|名字$") → 找守岸人点击
 | --- | --- | --- |
 | 玩法账本 | `GsData.db` 的 `funmerit` / `funfishrecord` / `funkeybox` / `funracestreak` / `funxieyinscore` / `funpigdaily` / `funpigcollection` / `funpigroast` / `funpigcharge` / `funschulterecord` / `funshorescore` / `funchatstat` / `funsuperpower*` | 18 张表，表名小写 |
 | 谐音梗题库 | `resources/xieyin_levels.json`（1935 题） | 与 xyg 题库逐条重合 |
-| 谐音梗图包 | `resources/xieyin_images/`（4542 张 200×114，不进 git） | 外置 CNB `weila.icu/xieyingeng-image`，启动/同步浅克隆补齐 |
+| 谐音梗图包 | `resources/xieyin_images/`（4542 张 200×114，不进 git） | 外置 CNB `weila.icu/xieyingeng-image`（仅图），启动/同步浅克隆补齐；题库 json 唯一在 `resources/xieyin_levels.json` |
 | 小猪资源 | `resources/pig_resources/manifest.json`（266 文件 14.1 MB） | 启动同步到 `data/FunUID/pig_resources` |
 | 群名缓存（Yunzai 侧） | `E:\bot\Yunzai\data\qqbot-group-names.db` | 表 `group_info(group_id, group_name, updated_at)` |
 
