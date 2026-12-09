@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
-from .msg import btn, tip, panel, inline
+from .msg import btn, tip, panel, inline, at_panel_head
 from .adapter import is_rich
 from .cooldown import RoundCooldown
 from .lifecycle import TaskGroup
@@ -63,6 +63,7 @@ class Game:
     board: List[str]
     bot: Optional[Bot] = None
     task: Optional[asyncio.Task] = None
+    group_chat: bool = True
 
 
 GAMES: Dict[Tuple[str, str], Game] = {}
@@ -108,8 +109,10 @@ async def _expire(game: Game) -> None:
     GAMES.pop(game.key, None)
     _COOLDOWN.mark(game.key)
     if game.bot is not None:
+        at, at_msgs = at_panel_head(game.key[1], game.group_chat)
         await game.bot.send(
-            tip("⏰ 一分钟没落子，这一局井字棋已取消。", [[btn("再来一局", "井字棋")]])
+            at_msgs
+            + tip(f"{at}⏰ 一分钟没落子，这一局井字棋已取消。", [[btn("再来一局", "井字棋")]])
         )
 
 
@@ -228,24 +231,32 @@ def _hint() -> str:
     return "发 #井字棋 加格子里的数字落子"
 
 
-def _cooldown_tip(left: float) -> List[Message]:
+def _cooldown_tip(left: float, user_id: str = "", group_chat: bool = True) -> List[Message]:
     """按局冷却中的提示。"""
-    return tip(
-        f"⏳ 井字棋冷却中，还要等 {int(left) + 1} 秒。",
+    at, at_msgs = at_panel_head(user_id, group_chat)
+    return at_msgs + tip(
+        f"{at}⏳ 井字棋冷却中，还要等 {int(left) + 1} 秒。",
         [[btn("娱乐菜单", "娱乐菜单")]],
     )
 
 
-def _view(board: List[str], note: str = "", again: bool = False) -> List[Message]:
+def _view(
+    board: List[str],
+    note: str = "",
+    again: bool = False,
+    user_id: str = "",
+    group_chat: bool = True,
+) -> List[Message]:
     """棋盘面板：标题 + 棋盘 + 一句结果/下一步；终局带「再来一局」。
 
     终局后格子不再可点（``live=False``），整盘退回普通文字。
     """
-    content = f"## 井字棋（你 {USR} · 系统 {SYS}）\n\n{board_text(board, live=not again)}"
+    at, at_msgs = at_panel_head(user_id, group_chat)
+    content = f"{at}## 井字棋（你 {USR} · 系统 {SYS}）\n\n{board_text(board, live=not again)}"
     if note:
         content += f"\n\n{note}"
     rows = [[btn("再来一局", "井字棋")]] if again else []
-    return panel(content, rows)
+    return at_msgs + panel(content, rows)
 
 
 def parse_cell(text: str) -> int:
@@ -256,7 +267,7 @@ def parse_cell(text: str) -> int:
     return 0
 
 
-def _start(key: Tuple[str, str], bot: Bot) -> Game:
+def _start(key: Tuple[str, str], bot: Bot, group_chat: bool = True) -> Game:
     """开一局新棋：系统先手，开局就落第一子；同一个人重开就顶掉旧局。"""
     old = GAMES.get(key)
     if old is not None:
@@ -264,7 +275,7 @@ def _start(key: Tuple[str, str], bot: Bot) -> Game:
 
     board = [EMPTY] * 9
     board[system_move(board)] = SYS
-    game = Game(key=key, board=board, bot=bot)
+    game = Game(key=key, board=board, bot=bot, group_chat=group_chat)
     GAMES[key] = game
     while len(GAMES) > _GAMES_MAX:
         stale = GAMES.pop(next(iter(GAMES)))
@@ -273,7 +284,9 @@ def _start(key: Tuple[str, str], bot: Bot) -> Game:
     return game
 
 
-async def play(bot: Bot, bot_id: str, user_id: str, text: str) -> List[Message]:
+async def play(
+    bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool = True
+) -> List[Message]:
     """开局（无参数）或落子（1~9）。
 
     落子后系统立刻应一手并重发棋盘；分出胜负或下满就结束这一盘。
@@ -284,45 +297,46 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str) -> List[Message]:
     if not arg:
         left = _COOLDOWN.left(key)
         if left > 0:
-            return _cooldown_tip(left)
-        return _view(_start(key, bot).board, _hint())
+            return _cooldown_tip(left, user_id, group_chat)
+        return _view(_start(key, bot, group_chat).board, _hint(), user_id=user_id, group_chat=group_chat)
 
     cell = parse_cell(arg)
     if not cell:
         # 不能给「开局」：点一下就把整盘丢了；enter=False 只把命令填进输入框
-        return tip("格子编号是 1~9。", [[btn("落子", "井字棋 ", enter=False)]])
+        at, at_msgs = at_panel_head(user_id, group_chat)
+        return at_msgs + tip(f"{at}格子编号是 1~9。", [[btn("落子", "井字棋 ", enter=False)]])
 
     game = GAMES.get(key)
     if game is None:
         # 没开局直接落子：先替玩家开一局（系统先落第一子）再落这一手
         left = _COOLDOWN.left(key)
         if left > 0:
-            return _cooldown_tip(left)
-        game = _start(key, bot)
+            return _cooldown_tip(left, user_id, group_chat)
+        game = _start(key, bot, group_chat)
 
     index = cell - 1
     if game.board[index]:
         # 没真落子，超时照常走
-        return _view(game.board, "这一格已经下过了。")
+        return _view(game.board, "这一格已经下过了。", user_id=user_id, group_chat=group_chat)
 
     board = game.board
     board[index] = USR
     if winner(board) == USR:
         _finish(game)
-        return _view(board, "你赢了！", again=True)
+        return _view(board, "你赢了！", again=True, user_id=user_id, group_chat=group_chat)
     if _full(board):
         _finish(game)
-        return _view(board, "平局。", again=True)
+        return _view(board, "平局。", again=True, user_id=user_id, group_chat=group_chat)
 
     move = system_move(board)
     if move >= 0:
         board[move] = SYS
     if winner(board) == SYS:
         _finish(game)
-        return _view(board, "系统赢了。", again=True)
+        return _view(board, "系统赢了。", again=True, user_id=user_id, group_chat=group_chat)
     if _full(board):
         _finish(game)
-        return _view(board, "平局。", again=True)
+        return _view(board, "平局。", again=True, user_id=user_id, group_chat=group_chat)
 
     _arm(game)
-    return _view(board, _hint())
+    return _view(board, _hint(), user_id=user_id, group_chat=group_chat)

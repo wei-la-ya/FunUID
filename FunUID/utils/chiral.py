@@ -20,8 +20,9 @@ from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from .msg import btn, tip, panel, with_image
+from .msg import btn, tip, panel, at_head, with_image, at_panel_head
 from .points import award_points
+from .adapter import is_rich
 from .lifecycle import TaskGroup
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
 
@@ -151,9 +152,10 @@ async def start(bot: Bot, bot_id: str, group_id: str, user_id: str) -> List[Mess
     round_ = Round(regions=set(answer), image=image, bot=bot, started_at=time.monotonic())
     ROUNDS[key] = round_
     TASKS.schedule(_expire(key, round_))
+    head = at_head(user_id, is_rich()) if group_id else []
     return with_image(
         image,
-        panel(_prompt(len(answer)), [[btn("答", "手性碳答 ", action=2, enter=False)]]),
+        head + panel(_prompt(len(answer)), [[btn("答", "手性碳答 ", action=2, enter=False)]]),
     )
 
 
@@ -176,12 +178,13 @@ async def _expire(key: Tuple[str, str, str], round_: Round) -> None:
 async def answer(bot: Bot, bot_id: str, group_id: str, user_id: str, text: str) -> List[Message]:
     """判定一次作答：对→发积分结算；错→扣次数；次数用完→结算失败。"""
     key = _key(bot_id, group_id, user_id)
+    at, at_msgs = at_panel_head(user_id, bool(group_id))
     round_ = ROUNDS.get(key)
     if round_ is None or round_.done:
-        return tip("没有进行中的手性碳对局，发 `#手性碳` 开一局。", [[btn("手性碳", "手性碳")]])
+        return at_msgs + tip(f"{at}没有进行中的手性碳对局，发 `#手性碳` 开一局。", [[btn("手性碳", "手性碳")]])
     picked = normalize(text)
     if not picked:
-        return tip("用法：`#手性碳答 B3` 或 `#手性碳答 B3,D3`。", [[btn("手性碳", "手性碳")]])
+        return at_msgs + tip(f"{at}用法：`#手性碳答 B3` 或 `#手性碳答 B3,D3`。", [[btn("手性碳", "手性碳")]])
     round_.attempts += 1
     hard = cfg_bool("chiral_hard")
     if judge(picked, round_.regions, hard):
@@ -189,8 +192,8 @@ async def answer(bot: Bot, bot_id: str, group_id: str, user_id: str, text: str) 
         ROUNDS.pop(key, None)
         gain, total = await award_points(user_id, bot_id, group_id, max(0, cfg_int("chiral_reward")))
         elapsed = int(time.monotonic() - round_.started_at)
-        return panel(
-            "\n".join(
+        return at_msgs + panel(
+            f"{at}" + "\n".join(
                 [
                     "## 🧪 答对了！",
                     "",
@@ -205,8 +208,8 @@ async def answer(bot: Bot, bot_id: str, group_id: str, user_id: str, text: str) 
     if remaining <= 0:
         round_.done = True
         ROUNDS.pop(key, None)
-        return panel(
-            "\n".join(
+        return at_msgs + panel(
+            f"{at}" + "\n".join(
                 [
                     "## 🧪 次数用完了",
                     "",
@@ -215,7 +218,7 @@ async def answer(bot: Bot, bot_id: str, group_id: str, user_id: str, text: str) 
             ),
             [[btn("再来一局", "手性碳"), btn("娱乐菜单", "娱乐菜单")]],
         )
-    return tip(
-        f"❌ 不对哦，还剩 **{remaining}** 次机会。",
+    return at_msgs + tip(
+        f"{at}❌ 不对哦，还剩 **{remaining}** 次机会。",
         [[btn("手性碳", "手性碳"), btn("娱乐菜单", "娱乐菜单")]],
     )

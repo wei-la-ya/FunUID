@@ -7,7 +7,7 @@
 """
 
 import re
-from typing import Dict, List, Literal, Optional, Sequence
+from typing import Dict, List, Tuple, Literal, Optional, Sequence
 from dataclasses import dataclass
 
 import msgspec
@@ -388,3 +388,17 @@ def at_head(user_id: str, rich: bool) -> List[Message]:
     if rich:
         return [Message(type="text", data=at_tag(user_id))]
     return [Message(type="at", data=user_id)]
+
+
+def at_panel_head(user_id: str, group: bool) -> Tuple[str, List[Message]]:
+    """无图面板开头的艾特（图文版见 ``at_head``）。
+
+    富适配器群聊：官方 at 标签放正文第一行，返回前缀串（拼进 content 开头）；
+    非富适配器群聊：另起一个原生 at 段；私聊不艾特。
+    多人同群各玩各的时，靠开头这个艾特分清哪条回复是谁的；有艾特就不必再写昵称。
+    """
+    if not group or not user_id:
+        return "", []
+    if is_rich():
+        return at_tag(user_id) + "\n", []
+    return "", [Message(type="at", data=user_id)]

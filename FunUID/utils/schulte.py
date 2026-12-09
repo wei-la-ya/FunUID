@@ -25,11 +25,10 @@ from dataclasses import field, dataclass
 from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, nav, tip, panel, at_tag
+from ..utils.msg import btn, nav, tip, panel, at_panel_head as _at_head
 from ..utils.points import point_line, award_points
 from ..utils.recall import recall
 from ..funuid_config import cfg_int, cfg_bool
-from ..utils.adapter import is_rich
 from ..utils.cooldown import master_exempt
 from ..utils.lifecycle import TaskGroup
 from ..utils.rank_card import (
@@ -190,19 +189,6 @@ def _grid_rows(session: Session) -> List[List]:
     return rows
 
 
-def _at_head(user_id: str, group: bool) -> Tuple[str, List[Message]]:
-    """跟签到一致的艾特写法。
-
-    富适配器群聊：官方 at 标签放正文开头（单独一行）；
-    非富适配器群聊：另起一个原生 at 段；私聊不艾特。
-    """
-    if not group:
-        return "", []
-    if is_rich():
-        return at_tag(user_id) + "\n", []
-    return "", [Message(type="at", data=user_id)]
-
-
 def _limit_seconds() -> int:
     return max(10, cfg_int("schulte_timeout") or 100)
 
@@ -299,15 +285,9 @@ async def start(
     USER_INDEX[_user_key(bot_id, user_id)] = session.sid
 
     at, at_msgs = _at_head(user_id, group_chat)
-    # 有艾特就不重复昵称
-    tester = (
-        ""
-        if at or at_msgs
-        else f"测试者：**{nickname or short_uid(user_id, '选手')}**\n\n"
-    )
     content = (
         f"{at}## 🎯 舒尔特方格训练\n\n"
-        f"{tester}> 按 **1 → {TOTAL}** 的顺序点下面的数字按钮"
+        f"> 按 **1 → {TOTAL}** 的顺序点下面的数字按钮"
     )
     messages = at_msgs + panel(content, _grid_rows(session))
     if bot is None:
@@ -367,8 +347,9 @@ async def click(
         )
 
     if enforce_owner and session.user_id != user_id:
-        return None, panel(
-            f"⚠️ 这是 **{session.nickname or short_uid(session.user_id, '别人')}** 的训练方格，你不能替他点。",
+        at, at_msgs = _at_head(user_id, session.group_chat)
+        return None, at_msgs + panel(
+            f"{at}⚠️ 这不是你的训练方格，你不能替他点。",
             [[btn("开始训练", "开始训练")]],
         )
 

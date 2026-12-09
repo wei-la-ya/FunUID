@@ -17,7 +17,7 @@ from gsuid_core.models import Event
 
 from ..utils.rps import play
 from ..utils.botfilter import FunSV
-from ..utils.event_fields import gid
+from ..utils.event_fields import gid, is_private
 
 sv_rps: SV = FunSV("FunUID 猜拳", pm=6, priority=5)
 
@@ -26,5 +26,8 @@ sv_rps: SV = FunSV("FunUID 猜拳", pm=6, priority=5)
 async def rps(bot: Bot, ev: Event) -> None:
     """出手面板 / 结算。"""
     await bot.send(
-        await play(str(ev.bot_id), str(ev.user_id), gid(ev), str(ev.text or ""))
+        await play(
+            str(ev.bot_id), str(ev.user_id), gid(ev), str(ev.text or ""),
+            group_chat=not is_private(ev),
+        )
     )
