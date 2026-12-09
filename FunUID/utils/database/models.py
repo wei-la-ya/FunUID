@@ -12,10 +12,9 @@
 
 import time
 import asyncio
-import contextlib
 from typing import Dict, List, Tuple, Optional
 
-from sqlmodel import Field, SQLModel, col
+from sqlmodel import Field, col
 from sqlalchemy import asc, case, desc, func, text, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import Engine, CursorResult
@@ -32,8 +31,6 @@ from gsuid_core.utils.database.base_models import (
     with_session,
     with_read_session,
 )
-
-from ..lifecycle import track_tasks
 
 # 「没有有效用时」用一个足够大的值排在最后
 BIG_MS = 10**9
@@ -4190,23 +4187,22 @@ async def _apply_schema_patch(statement: str) -> Optional[str]:
 
 
 _SCHEMA_CHECK_DONE = False
-_SCHEMA_TASK: Optional[asyncio.Task] = None
-track_tasks("schema", lambda: [_SCHEMA_TASK] if _SCHEMA_TASK is not None else [])
 
 
 async def _ensure_funuid_schema() -> None:
-    """建表 + 给老库补列（幂等；已存在会报错，忽略即可）。"""
+    """老库补列 + 数据迁移 + 索引（幂等）。
+
+    **建表交给 Core** 的 create_all（on_core_start_before 阶段，插件模型已注册进
+    全局 metadata，新表自动建）；插件不再自己 create_all，避免与 Core 并发建表
+    撞 "table already exists"。本钩子在 Core 建表之后运行，只补列/迁移/索引。
+    """
     global _SCHEMA_CHECK_DONE
     # 测试 / 未初始化环境里 engine 可能还是个占位字符串，直接跳过
     if not hasattr(engine, "begin"):
         return
-    # import 期任务与 on_core_start 兜底只跑一份，避免并发双跑
     if _SCHEMA_CHECK_DONE:
         return
     _SCHEMA_CHECK_DONE = True
-
-    async with engine.begin() as conn:
-        await conn.run_sync(SQLModel.metadata.create_all)
 
     results = await asyncio.gather(
         *(_apply_schema_patch(statement) for statement in _FUNUID_SCHEMA_PATCHES),
@@ -4232,24 +4228,9 @@ async def _ensure_funuid_schema() -> None:
             logger.debug(f"[FunUID] schema patch 跳过（已存在）: {result}")
 
 
-def _schedule_schema_patch() -> None:
-    global _SCHEMA_TASK
-    coro = _ensure_funuid_schema()
-    # import 时可能没有事件循环（测试 / 离线脚本）：那时不排任务，交给 on_core_start 兜底
-    with contextlib.suppress(RuntimeError):
-        # 持有引用，防止任务被 GC 提前回收
-        _SCHEMA_TASK = asyncio.create_task(coro)
-        return
-    coro.close()
-    logger.debug("[FunUID] 无运行中事件循环，schema 自检交给 on_core_start")
-
-
 @on_core_start(priority=-60)
 async def _ensure_schema_on_start() -> None:
-    """兜底：万一 import 阶段没排上任务，Core 启动时再补一次（幂等）。"""
+    """Core 建表完成后补列 / 迁移 / 索引（幂等，只跑一份）。"""
     await _ensure_funuid_schema()
-
-
-_schedule_schema_patch()
 
 logger.debug("[FunUID] 数据模型已定义")
