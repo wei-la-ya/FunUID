@@ -170,6 +170,7 @@ def render_template(tpl: str, vars_: Dict) -> str:
 
 
 async def _exec_js(code: str) -> str:
+    """仅离线 authoring/核对用：真实 node 跑一遍拿输出。运行时不可达（EXEC_LANGS 为空）。"""
     node = shutil.which("node")
     if node is None:
         return "Error"
@@ -190,6 +191,7 @@ async def _exec_js(code: str) -> str:
 
 
 async def _exec_py(code: str) -> str:
+    """仅离线 authoring/核对用：真实解释器跑一遍拿输出。运行时不可达（EXEC_LANGS 为空）。"""
     proc = await asyncio.create_subprocess_exec(
         sys.executable,
         "-I",

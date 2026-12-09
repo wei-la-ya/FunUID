@@ -422,7 +422,7 @@ def _shrink(raw: bytes, width: int) -> bytes:
         scale = min(width / source.width, height / source.height)
         resized = source.resize(
             (max(1, round(source.width * scale)), max(1, round(source.height * scale))),
-            Image.LANCZOS,
+            Image.Resampling.LANCZOS,
         )
         # 用左上角像素当填充色（题面图都是纯色背景）
         background = source.getpixel((0, 0))

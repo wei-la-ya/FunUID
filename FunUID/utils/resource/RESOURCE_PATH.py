@@ -30,6 +30,13 @@ def _register_backup_hints() -> None:
         "FunUID", "FunUID/xieyin_images", "regenerable",
         "谐音梗题图，可用 #同步谐音梗图 从 CNB 重新拉取",
     )
+    register_backup_path(
+        "FunUID", "FunUID/pig_resources", "regenerable",
+        "小猪资源，可用 #同步小猪资源 重新拉取",
+    )
+    register_backup_path(
+        "FunUID", "FunUID/config.json", "config", "插件配置", default_selected=True,
+    )
 
 
 _register_backup_hints()

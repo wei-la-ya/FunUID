@@ -170,7 +170,7 @@ async def fetch_avatar_small(url: str, size: int) -> Optional[Image.Image]:
         image = Image.open(BytesIO(resp.content)).convert("RGBA")
         try:
             # thumbnail 原地缩小并释放全尺寸像素；失败时关掉原图再抛
-            image.thumbnail((size, size), Image.LANCZOS)
+            image.thumbnail((size, size), Image.Resampling.LANCZOS)
         except BaseException:
             image.close()
             raise
@@ -224,7 +224,7 @@ def _circle_avatar(avatar: Optional[Image.Image], size: int, fallback: str) -> I
     left = (square.width - side) // 2
     top = (square.height - side) // 2
     square = square.crop((left, top, left + side, top + side)).resize(
-        (size, size), Image.LANCZOS
+        (size, size), Image.Resampling.LANCZOS
     )
 
     mask = Image.new("L", (size, size), 0)

@@ -123,7 +123,7 @@ def _styled(path_str: str, index: int) -> Optional[Image.Image]:
     if scale != 1.0:
         width, height = image.size
         zoomed = image.resize(
-            (int(width * scale), int(height * scale)), Image.NEAREST
+            (int(width * scale), int(height * scale)), Image.Resampling.NEAREST
         )
         left = (zoomed.width - width) // 2
         top = (zoomed.height - height) // 2
@@ -174,7 +174,7 @@ def icon(fish_id: str, size: int = 64, locked: bool = False) -> Optional[Image.I
         return None
     if image.size == (size, size):
         return image
-    resample = Image.NEAREST if size > image.width else Image.LANCZOS
+    resample = Image.Resampling.NEAREST if size > image.width else Image.Resampling.LANCZOS
     return image.resize((size, size), resample)
 
 
@@ -204,7 +204,7 @@ def strip(
         max(1, int(round(cropped.width * scale))),
         max(1, int(round(cropped.height * scale))),
     )
-    resample = Image.NEAREST if scale >= 1 else Image.LANCZOS
+    resample = Image.Resampling.NEAREST if scale >= 1 else Image.Resampling.LANCZOS
     return cropped.resize(size, resample)
 
 

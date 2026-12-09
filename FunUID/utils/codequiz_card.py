@@ -289,7 +289,7 @@ def _fit_image(png: bytes, max_w: int) -> Image.Image:
     im = Image.open(BytesIO(png)).convert("RGBA")
     if im.width > max_w:
         ratio = max_w / im.width
-        im = im.resize((max_w, max(1, int(im.height * ratio))), Image.LANCZOS)
+        im = im.resize((max_w, max(1, int(im.height * ratio))), Image.Resampling.LANCZOS)
     return im
 
 
