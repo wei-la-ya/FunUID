@@ -313,6 +313,12 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         "关：不自动下载，靠 #同步谐音梗图 手动拉",
         data=True,
     ),
+    "xieyin_check_update": GsBoolConfig(
+        title="启动时检测远端更新",
+        desc="开（默认）：本地齐全时再用 git ls-remote 比对远端 HEAD（只传一个 sha、"
+        "不下载图），CNB 图包/题库有更新就自动增量拉取；关：纯本地检查、不联网",
+        data=True,
+    ),
     "pig_divider": GsDivider(title="今日小猪", desc="移植自 nonebot-plugin-rollpig-plus"),
     "pig_enable": GsBoolConfig(
         title="启用今日小猪",

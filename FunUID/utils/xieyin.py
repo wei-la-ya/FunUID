@@ -261,7 +261,15 @@ async def ensure_assets(force: bool = False) -> Tuple[int, int, int]:
     if not force and has_git:
         code, out = await _git("-C", str(target), "ls-files", "--deleted")
         if code == 0 and not out.strip():
-            return 0, await asyncio.to_thread(_count_images, target), 0
+            # 本地齐全：轻量比对远端 HEAD（ls-remote 只传一个 sha，不下载图）。
+            # 远端没更新就直接返回；有更新才落到下面增量 fetch+reset 自动更新。
+            if not cfg_bool("xieyin_check_update"):
+                return 0, await asyncio.to_thread(_count_images, target), 0
+            rcode, rout = await _git("-C", str(target), "ls-remote", "origin", "main")
+            _, lout = await _git("-C", str(target), "rev-parse", "HEAD")
+            remote = rout.split()[0] if rout.strip() else ""
+            if rcode != 0 or not remote or remote == lout.strip():
+                return 0, await asyncio.to_thread(_count_images, target), 0
     changed = failed = 0
     if has_git:
         code, _ = await _git("-C", str(target), "fetch", "--depth", "1", "origin", "main")
@@ -286,7 +294,7 @@ async def ensure_assets(force: bool = False) -> Tuple[int, int, int]:
         changed = 1
     # 题库从克隆拷回 resources 根（位置跟现在一致）
     src = target / "xieyin_levels.json"
-    if src.exists() and (force or not LEVELS_PATH.exists()):
+    if src.exists() and (changed or force or not LEVELS_PATH.exists()):
         await asyncio.to_thread(shutil.copyfile, src, LEVELS_PATH)
     global _IMAGES_LOADED, _LEVELS_LOADED
     _IMAGES_LOADED = False
