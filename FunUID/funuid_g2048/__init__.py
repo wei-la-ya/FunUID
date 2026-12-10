@@ -14,7 +14,7 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.msg import btn, panel
+from ..utils.msg import btn, tip, panel
 from ..utils.g2048 import play, rank_view
 from ..utils.adapter import BUTTON_ONLY_TIP, is_rich
 from ..utils.botfilter import FunSV
@@ -26,7 +26,12 @@ sv_g2048: SV = FunSV("FunUID 2048", pm=6, priority=5)
 
 @sv_g2048.on_command("2048", block=True)
 async def g2048(bot: Bot, ev: Event) -> None:
-    """开局 / 移动：参数为空开局，给方向就移动。"""
+    """开局 / 移动：参数为空开局，给方向就移动。仅私聊（群聊每手发图太刷屏）。"""
+    if not is_private(ev):
+        await bot.send(
+            tip("2048 群聊使用过于刷屏，请私聊使用。", [[btn("回首页", "首页")]])
+        )
+        return
     # 纯按钮玩法：OneBot 等没有键盘的适配器直接不给玩
     if not is_rich(str(ev.bot_id)):
         await bot.send(BUTTON_ONLY_TIP)
