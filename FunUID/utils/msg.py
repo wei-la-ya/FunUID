@@ -100,6 +100,121 @@ def text_msg(data: str) -> Message:
     return Message(type="text", data=_with_no_btn(data))
 
 
+# ── 命令前缀：按钮 data / 可交互文本发出去的命令，必须带 Core 当前认的前缀才触发 ──
+# 各玩法不写死 "#"，统一在这里拼（Core 的前缀规则见 sv.py 的 SV._on）。
+_PLUGIN_NAME = "FunUID"
+# 拿不到任何依据时兜底用的前缀（插件自己声明的默认值，见 FunUID/__init__.py）。
+_DEFAULT_PREFIX = "#"
+# 调用方历史上写死的前缀：拼之前先剥掉，再按 Core 当前的规则补回去。
+_HARDCODED_PREFIXES = "#/"
+# 这些触发器不参与前缀展开（sv.py 的 _PREFIXLESS_TYPES），扫的时候跳过。
+_PREFIXLESS_TYPES = ("file", "meta", "message")
+
+
+def _registered_prefixes() -> List[str]:
+    """FunUID 已注册触发器实际在用的前缀（去重，顺序不保证）。"""
+    from gsuid_core.sv import SL
+
+    plugin = SL.plugins.get(_PLUGIN_NAME)
+    if plugin is None:
+        return []
+    found: List[str] = []
+    for sv in SL.lst.values():
+        if getattr(sv, "plugins", None) is not plugin:
+            continue
+        for triggers in sv.TL.values():
+            for trigger in triggers.values():
+                if trigger.type in _PREFIXLESS_TYPES:
+                    continue
+                if trigger.prefix not in found:
+                    found.append(trigger.prefix)
+    return found
+
+
+def _config_prefixes() -> List[str]:
+    """插件配置里声明的前缀，按声明顺序（照 ``SV._on`` 的展开算法，去掉空串）。
+
+    不用 ``get_plugin_available_prefix``：它在「force_prefix 空、prefix 非空」时
+    会返回空串，而那种配置下命令其实必须带 prefix。
+    """
+    from gsuid_core.sv import SL
+
+    plugin = SL.plugins.get(_PLUGIN_NAME)
+    if plugin is None:
+        return []
+    prefixes = [item for item in plugin.prefix if item]
+    if not plugin.disable_force_prefix:
+        prefixes += [item for item in plugin.force_prefix if item]
+    return prefixes
+
+
+def _config_prefix() -> str:
+    """没注册到触发器时的退路：按配置算。"""
+    declared = _config_prefixes()
+    if declared:
+        return declared[0]
+    from gsuid_core.sv import SL
+
+    plugin = SL.plugins.get(_PLUGIN_NAME)
+    # 一个前缀都没声明：允许空前缀就是裸命令；否则不会有任何命令能触发，兜底用默认。
+    if plugin is not None and plugin.allow_empty_prefix:
+        return ""
+    return _DEFAULT_PREFIX
+
+
+def cmd_prefix() -> str:
+    """当前生效的插件命令前缀（空串 = 关掉了默认前缀，裸命令就能触发）。
+
+    先看**已经注册进 Core 的触发器**实际认哪些前缀，再按配置声明顺序挑一个：
+    WebConsole 改前缀只更新 ``Plugins`` 对象，触发器要等重载插件才重新注册，
+    中间这段「配置」和「真能触发的命令」对不上，按触发器算才不会点不动。
+    """
+    registered = _registered_prefixes()
+    if not registered:
+        return _config_prefix()
+    # SV._on 用 set() 展开前缀，注册顺序不固定，直接取「第一个注册的」会在 # 和 / 之间跳。
+    for candidate in _config_prefixes():
+        if candidate in registered:
+            return candidate
+    for prefix in registered:
+        if prefix:
+            return prefix
+    return ""
+
+
+def command_start() -> str:
+    """Core 核心配置的「命令起始符」：handler 入口先剥掉它，不带整条丢弃。"""
+    try:
+        from gsuid_core.handler import command_start as starts
+    except Exception:  # noqa: BLE001 - 拿不到就当没配
+        return ""
+    for start in starts or []:
+        if start:
+            return str(start)
+    return ""
+
+
+def cmd_text(command: str) -> str:
+    """把命令拼成「现在发出去真能触发」的文本：命令起始符 + 插件前缀 + 命令词。
+
+    调用方写死的前缀（``#`` / ``/``）先剥掉，再按 Core 当前的规则补回去。
+    """
+    body = str(command or "").lstrip(_HARDCODED_PREFIXES)
+    return f"{command_start()}{cmd_prefix()}{body}"
+
+
+def strip_prefix(text: str) -> str:
+    """去掉命令起始符与插件前缀，还原成裸命令词（冷却键用）。"""
+    body = str(text or "").strip()
+    start = command_start()
+    if start and body.startswith(start):
+        body = body[len(start) :]
+    prefix = cmd_prefix()
+    if prefix and body.startswith(prefix):
+        body = body[len(prefix) :]
+    return body.lstrip(_HARDCODED_PREFIXES)
+
+
 class FunButton(Button):
     """多一个 ``enter_override``：显式控制「点了是否直接发送」。
 
@@ -140,10 +255,10 @@ def btn(
     所以私聊里点一下就直接把命令发出来。
     格子类玩法（舒尔特 / 找守岸人）显式传 ``1``，走回调注入那条路。
 
-    **前缀**：插件统一用 ``#`` 前缀，所以命令按钮的 ``data`` 在这里自动补 ``#``，
-    调用方照旧写 ``btn("抛竿", "抛竿")`` 即可。两类不补：
-
-    - ``action == 0 / -1``（跳转 / 自适应，data 不是命令）
+    **前缀**：回调(1) / 命令(2) 按钮的 ``data`` 会作为「用户消息」回流，所以这里
+    统一走 ``cmd_text``——按 Core 当前的前缀规则拼（命令起始符 + 插件前缀），
+    调用方照旧写裸命令 ``btn("抛竿", "抛竿")`` 即可；写死 ``#`` 的会被剥掉重拼。
+    两类不拼：``action == 0 / -1``（跳转 / 自适应，data 不是命令）
 
     **enter 规范（由调用方显式传入，不在这里猜）**：
 
@@ -155,10 +270,10 @@ def btn(
     想强调"这条点了会直接发出去"，可以在调用处显式写 ``enter=True``；
     需要用户补内容的**必须**显式写 ``enter=False``（默认不会帮你猜）。
     """
-    # 回调(1)/命令(2)按钮的 data 都会作为「用户消息」回流，插件有 # 前缀，
-    # 所以这里统一补 #（格子 payload 也补，正则侧写 ^#? 兼容两种）。
-    if action in (1, 2) and data and not data.startswith("#"):
-        data = f"#{data}"
+    # 回调(1)/命令(2)按钮的 data 都会作为「用户消息」回流，必须带 Core 当前认的前缀
+    # 才触发（格子 payload 也一样，正则侧写 ^#? 兼容两种）。
+    if action in (1, 2) and data:
+        data = cmd_text(data)
 
     button = FunButton(text=text, data=data, pressed_text=text, action=action)
     if enter is not None:
@@ -364,10 +479,11 @@ def inline(label: str, command: str) -> str:
 
     官方文本交互语法 ``<qqbot-cmd-input text show reference>``（text/show 需 urlencode）。
     mqqapi://aio/inlinecmd 是客户端/fork 语法，官方 API 会 40011021 拒收整条。
+    命令按 Core 当前的前缀规则拼（``cmd_text``），调用方写死 ``#`` 的会被剥掉重拼。
     """
     from urllib.parse import quote
 
-    return f'<qqbot-cmd-input text="{quote(command)}" show="{quote(label)}" reference="false" />'
+    return f'<qqbot-cmd-input text="{quote(cmd_text(command))}" show="{quote(label)}" reference="false" />'
 
 
 def inline_md(label: str, command: str) -> str:
@@ -376,12 +492,13 @@ def inline_md(label: str, command: str) -> str:
     ``[展示文本](mqqapi://aio/inlinecmd?command=发送文本&enter=true&reply=false)``
     —— 客户端/fork 私有语法，官方文档不写；走 markdown 段发出，私聊点了直接发送。
 
-    只转义会破坏 URL 结构的 ASCII 字符：``#`` 必须写成 ``%23``，否则会被当成
-    URL 片段，command 和 enter/reply 一起丢；中文按原样写进链接。
+    命令按 Core 当前的前缀规则拼（``cmd_text``）；只转义会破坏 URL 结构的 ASCII
+    字符：``#`` 必须写成 ``%23``，否则会被当成 URL 片段，command 和 enter/reply
+    一起丢；中文按原样写进链接。
     """
     from urllib.parse import quote
 
-    encoded = "".join(quote(ch, safe="") if ord(ch) < 128 else ch for ch in command)
+    encoded = "".join(quote(ch, safe="") if ord(ch) < 128 else ch for ch in cmd_text(command))
     return f"[{label}](mqqapi://aio/inlinecmd?command={encoded}&enter=true&reply=false)"
 
 

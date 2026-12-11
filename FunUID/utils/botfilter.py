@@ -174,9 +174,12 @@ def _remember_adapter(func: Callable) -> Callable:
                     return None
 
             # 冷却键用玩家实际敲的命令词：on_regex 的 ev.command 是捕获组拼接
-            # （如「答A」得 "A"、超能力刷新得 ""），配「今日超能力=10」永远配不上
-            raw = str(ev.raw_text or ev.text or "")
-            tokens = raw.lstrip("#/").split()
+            # （如「答A」得 "A"、超能力刷新得 ""），配「今日超能力=10」永远配不上。
+            # 前缀按 Core 当前生效的剥（配置里写的是裸命令词），不写死 "#/"。
+            from .msg import strip_prefix
+
+            raw = strip_prefix(str(ev.raw_text or ev.text or ""))
+            tokens = raw.split()
             command = tokens[0] if tokens else str(ev.command or "")
             left = 0.0 if cooldown.master_exempt() else cooldown.remaining(
                 str(ev.user_id), str(ev.bot_id), command
