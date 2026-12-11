@@ -100,86 +100,29 @@ def text_msg(data: str) -> Message:
     return Message(type="text", data=_with_no_btn(data))
 
 
-# ── 命令前缀：按钮 data / 可交互文本发出去的命令，必须带 Core 当前认的前缀才触发 ──
-# 各玩法不写死 "#"，统一在这里拼（Core 的前缀规则见 sv.py 的 SV._on）。
+# ── 命令前缀 ──
+# 按钮走 Core 自己的规则（``Button.prefix`` + ``segment.process_buttons``）；
+# 可交互文本和文案没有这种机制，走 ``cmd_text``，两边用同一个前缀值。
 _PLUGIN_NAME = "FunUID"
-# 拿不到任何依据时兜底用的前缀（插件自己声明的默认值，见 FunUID/__init__.py）。
+# 拿不到插件对象时兜底用的前缀（插件自己声明的默认值，见 FunUID/__init__.py）。
 _DEFAULT_PREFIX = "#"
 # 调用方历史上写死的前缀：拼之前先剥掉，再按 Core 当前的规则补回去。
 _HARDCODED_PREFIXES = "#/"
-# 这些触发器不参与前缀展开（sv.py 的 _PREFIXLESS_TYPES），扫的时候跳过。
-_PREFIXLESS_TYPES = ("file", "meta", "message")
-
-
-def _registered_prefixes() -> List[str]:
-    """FunUID 已注册触发器实际在用的前缀（去重，顺序不保证）。"""
-    from gsuid_core.sv import SL
-
-    plugin = SL.plugins.get(_PLUGIN_NAME)
-    if plugin is None:
-        return []
-    found: List[str] = []
-    for sv in SL.lst.values():
-        if getattr(sv, "plugins", None) is not plugin:
-            continue
-        for triggers in sv.TL.values():
-            for trigger in triggers.values():
-                if trigger.type in _PREFIXLESS_TYPES:
-                    continue
-                if trigger.prefix not in found:
-                    found.append(trigger.prefix)
-    return found
-
-
-def _config_prefixes() -> List[str]:
-    """插件配置里声明的前缀，按声明顺序（照 ``SV._on`` 的展开算法，去掉空串）。
-
-    不用 ``get_plugin_available_prefix``：它在「force_prefix 空、prefix 非空」时
-    会返回空串，而那种配置下命令其实必须带 prefix。
-    """
-    from gsuid_core.sv import SL
-
-    plugin = SL.plugins.get(_PLUGIN_NAME)
-    if plugin is None:
-        return []
-    prefixes = [item for item in plugin.prefix if item]
-    if not plugin.disable_force_prefix:
-        prefixes += [item for item in plugin.force_prefix if item]
-    return prefixes
-
-
-def _config_prefix() -> str:
-    """没注册到触发器时的退路：按配置算。"""
-    declared = _config_prefixes()
-    if declared:
-        return declared[0]
-    from gsuid_core.sv import SL
-
-    plugin = SL.plugins.get(_PLUGIN_NAME)
-    # 一个前缀都没声明：允许空前缀就是裸命令；否则不会有任何命令能触发，兜底用默认。
-    if plugin is not None and plugin.allow_empty_prefix:
-        return ""
-    return _DEFAULT_PREFIX
 
 
 def cmd_prefix() -> str:
-    """当前生效的插件命令前缀（空串 = 关掉了默认前缀，裸命令就能触发）。
+    """Core 给 FunUID 认的命令前缀（Core 官方的 ``get_plugin_available_prefix``）。
 
-    先看**已经注册进 Core 的触发器**实际认哪些前缀，再按配置声明顺序挑一个：
-    WebConsole 改前缀只更新 ``Plugins`` 对象，触发器要等重载插件才重新注册，
-    中间这段「配置」和「真能触发的命令」对不上，按触发器算才不会点不动。
+    空串 = 关掉了默认前缀，裸命令就能触发。按需读、不在 import 时读：utils 在第一个
+    SV 注册之前就被 import，那时 ``Plugins`` 还是声明值，部署者在 WebConsole 改过的
+    ``prefix`` / ``disable_force_prefix`` / ``allow_empty_prefix`` 还没生效。
     """
-    registered = _registered_prefixes()
-    if not registered:
-        return _config_prefix()
-    # SV._on 用 set() 展开前缀，注册顺序不固定，直接取「第一个注册的」会在 # 和 / 之间跳。
-    for candidate in _config_prefixes():
-        if candidate in registered:
-            return candidate
-    for prefix in registered:
-        if prefix:
-            return prefix
-    return ""
+    try:
+        from gsuid_core.sv import get_plugin_available_prefix
+
+        return get_plugin_available_prefix(_PLUGIN_NAME)
+    except Exception:  # noqa: BLE001 - 插件对象还没建好（单元测试）就按声明值兜底
+        return _DEFAULT_PREFIX
 
 
 def command_start() -> str:
@@ -220,18 +163,35 @@ class FunButton(Button):
 
     典型用法是谐音梗题面的「抢答」按钮：命令按钮但**不**自动发送，
     只把 `#抢答 ` 填进输入框，让玩家自己补答案。
+
+    前缀走 Core 自己的按钮规则：``data`` 保持裸命令，前缀写在 ``Button.prefix``
+    上，由 ``segment.process_buttons`` 拼到 ``data`` 前面（``_edited`` 保证只拼一次）。
     """
 
     enter_override: Optional[bool] = None
+
+
+def _payload_rows(rows: Sequence[Sequence[Button]]) -> List[List[Dict[str, object]]]:
+    """按 Core 的按钮规则拼好前缀（``process_buttons``），再补本插件要透传的字段。
+
+    Core 的 ``MessageSegment.buttons`` 就是这么做的；本插件自己拼 payload
+    （要补 ``enter`` / ``permission`` / ``small``），所以显式调一次。
+    """
+    from gsuid_core.segment import process_buttons
+
+    return [
+        [_button_payload(button) for button in row]
+        for row in process_buttons([list(row) for row in rows if row])
+    ]
 
 
 def md_message(content: str, buttons: Optional[Sequence[Sequence[Button]]] = None) -> List[Message]:
     """构造「Markdown 正文 + 底部按钮」消息列表。"""
     msg: List[Message] = [Message(type="markdown", data={"content": _with_no_btn(content)})]
     if buttons:
-        rows = [[button for button in row] for row in buttons if row]
-        if rows:
-            msg.append(Message(type="buttons", data=rows))
+        payload_rows = _payload_rows(buttons)
+        if payload_rows:
+            msg.append(Message(type="buttons", data=payload_rows))
     return _finish(msg)
 
 
@@ -255,10 +215,10 @@ def btn(
     所以私聊里点一下就直接把命令发出来。
     格子类玩法（舒尔特 / 找守岸人）显式传 ``1``，走回调注入那条路。
 
-    **前缀**：回调(1) / 命令(2) 按钮的 ``data`` 会作为「用户消息」回流，所以这里
-    统一走 ``cmd_text``——按 Core 当前的前缀规则拼（命令起始符 + 插件前缀），
-    调用方照旧写裸命令 ``btn("抛竿", "抛竿")`` 即可；写死 ``#`` 的会被剥掉重拼。
-    两类不拼：``action == 0 / -1``（跳转 / 自适应，data 不是命令）
+    **前缀**：走 Core 自己的按钮规则——``data`` 保持裸命令，前缀写在 ``Button.prefix``
+    上，由 ``process_buttons`` 拼到 ``data`` 前面（``_edited`` 保证只拼一次）。
+    调用方照旧写裸命令 ``btn("抛竿", "抛竿")``；写死 ``#`` 的会被剥掉，免得拼成 ``##``。
+    两类不给前缀：``action == 0 / -1``（跳转 / 自适应，data 不是命令）
 
     **enter 规范（由调用方显式传入，不在这里猜）**：
 
@@ -270,12 +230,17 @@ def btn(
     想强调"这条点了会直接发出去"，可以在调用处显式写 ``enter=True``；
     需要用户补内容的**必须**显式写 ``enter=False``（默认不会帮你猜）。
     """
-    # 回调(1)/命令(2)按钮的 data 都会作为「用户消息」回流，必须带 Core 当前认的前缀
-    # 才触发（格子 payload 也一样，正则侧写 ^#? 兼容两种）。
-    if action in (1, 2) and data:
-        data = cmd_text(data)
-
-    button = FunButton(text=text, data=data, pressed_text=text, action=action)
+    # 回调(1)/命令(2)按钮的 data 会作为「用户消息」回流：data 保持裸命令，
+    # 前缀（命令起始符 + 插件前缀）写在 Button.prefix 上，由 Core 的
+    # process_buttons 拼到 data 前面。跳转/自适应的 data 不是命令，不给前缀。
+    is_command = action in (1, 2)
+    button = FunButton(
+        text=text,
+        data=str(data).lstrip(_HARDCODED_PREFIXES) if is_command else data,
+        pressed_text=text,
+        action=action,
+        prefix=f"{command_start()}{cmd_prefix()}" if is_command else "",
+    )
     if enter is not None:
         button.enter_override = enter
     if owner:
@@ -311,17 +276,14 @@ def buttons_message(rows: Sequence[Sequence[Button]]) -> Message:
 
     非富适配器上降级成一条「可用命令」文本段。
     """
-    message = Message(
-        type="buttons",
-        data=[[_button_payload(button) for button in row] for row in nav(rows) if row],
-    )
+    message = Message(type="buttons", data=_payload_rows(nav(rows)))
     finished = _finish([message])
     return finished[0] if finished else Message(type="text", data="")
 
 
 def panel(content: str, rows: Sequence[Sequence[Button]]) -> List[Message]:
     """Markdown 面板 + 按钮行（私聊自动去掉「本群…」群-only 入口）。"""
-    payload_rows = [[_button_payload(button) for button in row] for row in nav(rows) if row]
+    payload_rows = _payload_rows(nav(rows))
     messages: List[Message] = [Message(type="markdown", data={"content": _with_no_btn(content)})]
     if payload_rows:
         messages.append(Message(type="buttons", data=payload_rows))

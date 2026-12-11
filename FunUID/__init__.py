@@ -10,9 +10,10 @@
 
 配套约定：
 
-- 按钮 ``data`` / 可交互文本里的命令由 ``utils/msg.cmd_text`` 按 **Core 当前生效的
-  前缀**拼（命令起始符 + 插件前缀），不写死 ``#``：部署者在 WebConsole 换前缀或关掉
-  默认前缀后，点出来的命令自动跟着变；
+- 按钮走 Core 自己的规则：``data`` 保持裸命令，前缀写在 ``Button.prefix`` 上，由
+  ``segment.process_buttons`` 拼到 ``data`` 前面（``utils/msg.btn`` 只写前缀）；
+- 可交互文本 / 文案没有这种机制，由 ``utils/msg.cmd_text`` 按同一个前缀拼；
+- 前缀值统一取 Core 的 ``get_plugin_available_prefix("FunUID")``，不写死 ``#``；
 - 帮助图 / 文案里的示例仍写 ``#命令``（默认前缀）。
 """
 
