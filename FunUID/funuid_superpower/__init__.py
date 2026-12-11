@@ -226,6 +226,10 @@ async def _notify_master(
 
     template = cfg_str("superpower_pm_template")
     content = template.replace("{id}", str(seq)).replace("{msg}", sp.safe_comment(message))
+    # 模板是部署者可改的配置，默认值里写死了 # 前缀：只对本插件自己的两个审核命令
+    # 按 Core 当前前缀重拼，模板里别处一个字不动（默认配置下输出与原来一致）。
+    for command in ("通过审核", "拒绝审核"):
+        content = content.replace(f"#{command}", cmd_text(command))
 
     masters = core_config.get_config("masters")
     if not masters:
