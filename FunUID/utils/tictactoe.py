@@ -194,6 +194,9 @@ _CELL_GAP = "　|　"
 # 行与行之间：先空一行（段落间距），再垫一行只含全角空格的空行（实打实多一行高度）。
 # markdown 会把连续空行压成一次段落间距，想把行距撑高只能靠这种「有内容的空行」。
 _ROW_GAP = "\n\n　\n"
+# 每行前面加 "# "：整行走标题语法，棋子和方格（可交互文本）都在标题里。
+# 只在富适配器上加；纯文本适配器加了会被拍平成【…】。
+_ROW_HEAD = "# "
 
 
 def _cell(board: List[str], index: int, rich: bool, live: bool) -> str:
@@ -215,12 +218,14 @@ def board_text(board: List[str], live: bool = True) -> str:
     """棋盘正文：参考图那种九宫格——三行、每行三格，格子之间只用 ``|`` 分隔。
 
     不画横线，也不给格子加下划线：多一种字符就多一种宽度，竖线对不齐。
+    富适配器上每行前面加 ``# ``，整行按标题语法渲染。
     """
     rich = is_rich()
     rows = []
     for row in range(3):
         cells = [_cell(board, row * 3 + col, rich, live) for col in range(3)]
-        rows.append(_CELL_GAP.join(cells))
+        line = _CELL_GAP.join(cells)
+        rows.append(f"{_ROW_HEAD}{line}" if rich else line)
     return _ROW_GAP.join(rows)
 
 
