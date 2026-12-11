@@ -2,8 +2,8 @@
 
 设计取舍：
 
-- **只给按钮，不给可点击文本**：同一份菜单里两套交互会让人不知道点哪，
-  按钮已经能覆盖全部入口，文本里就不再重复列 mqqapi 内联命令。
+- **常用入口给按钮，新玩法给一行可交互文本**：按钮只放常点的入口（QQ 键盘上限 5 行），
+  按钮上方一行 mqqapi 超链接补齐其余玩法，功能之间用 " | " 分隔。
 - **一个玩法一个按钮**，不铺子命令——钓鱼、小猪、舒尔特这类接连触发的玩法，
   在它们自己的回复里给下一步按钮。
 - 正文只留一句用法，菜单本身不写功能说明，避免刷屏。
@@ -13,7 +13,7 @@ from typing import List, Tuple, Sequence
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, panel, inline, with_feedback
+from ..utils.msg import btn, panel, inline_md, with_feedback
 
 # (按钮文案, 点击后发送的命令)
 Feature = Tuple[str, str]
@@ -70,7 +70,7 @@ def _rows(features: Sequence[Feature], per_row: int = 3) -> List[List]:
 
 def menu_messages() -> List[Message]:
     """娱乐菜单：一句用法 + 交互文本行 + 全部入口按钮（13 入口 = 5 行，QQ 键盘上限）。"""
-    links = " | ".join(inline(label, cmd) for label, cmd in EXTRA_LINKS)
+    links = " | ".join(inline_md(label, cmd) for label, cmd in EXTRA_LINKS)
     content = f"## 🎏 娱乐菜单\n{links}"
     rows = (
         _rows(ECONOMY) + _rows(DAILY) + _rows(SKILL) + _rows(ACCOUNT)
