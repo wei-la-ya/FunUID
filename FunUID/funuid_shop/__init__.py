@@ -17,7 +17,7 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.msg import btn, tip
+from ..utils.msg import btn, tip, cmd_text
 from ..utils.shop import (
     my_bag,
     buy_item,
@@ -54,7 +54,7 @@ async def funuid_buy(bot: Bot, ev: Event) -> None:
     if not raw:
         await bot.send(
             tip(
-                "买什么？发 `#商店` 看价目图，然后按编号买：`#购买 3`。",
+                f"买什么？发 `{cmd_text('商店')}` 看价目图，然后按编号买：`{cmd_text('购买 3')}`。",
                 [[btn("商店", "商店"), btn("回首页", "首页")]],
             )
         )

@@ -35,7 +35,7 @@ from gsuid_core.logger import logger
 from gsuid_core.models import Message
 from gsuid_core.server import on_core_start
 
-from ..utils.msg import btn, nav, tip, panel, at_head, text_msg, with_image, buttons_message
+from ..utils.msg import btn, nav, tip, panel, at_head, cmd_text, text_msg, with_image, buttons_message
 from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
 from ..utils.adapter import is_rich, is_private_context
@@ -562,7 +562,7 @@ async def _announce_timeout(bot: Bot, key: str, running: Round) -> None:
             "",
             _answer_text(current.level),
             "",
-            "> 没人答对，本题作废。发送 `#谐音梗挑战` 再来一局。",
+            f"> 没人答对，本题作废。发送 `{cmd_text('谐音梗挑战')}` 再来一局。",
         ]
     )
     await bot.send(
@@ -664,7 +664,7 @@ async def new_question(
 
 def _no_question() -> List[Message]:
     return panel(
-        "当前没有进行中的题目（也可能刚被抢答/正在结算），先发 `#谐音梗挑战`。",
+        f"当前没有进行中的题目（也可能刚被抢答/正在结算），先发 `{cmd_text('谐音梗挑战')}`。",
         [[btn("谐音梗挑战", "谐音梗挑战"), btn("排行榜", "谐音梗排行榜")]],
     )
 
@@ -824,7 +824,7 @@ async def reveal(
                 None,
                 panel(
                     "⚠️ 这道题不是你出的，**只有出题人能看答案**。\n"
-                    "> 猜到了就直接 `#抢答 <答案>`，或者等 100 秒自动揭晓。",
+                    f"> 猜到了就直接 `{cmd_text('抢答 <答案>')}`，或者等 100 秒自动揭晓。",
                     [
                         [btn("抢答", "抢答 ", action=2, enter=False), btn("排行榜", "谐音梗排行榜")],
                         [btn("回首页", "首页")],
@@ -869,7 +869,7 @@ async def end_challenge(
         if running.starter_id != user_id:
             return panel(
                 f"⚠️ 这道题是 **{short_uid(running.starter_id, '出题人')}** 出的，"
-                "只有出题人能结束。你可以直接 `#抢答 <答案>`。",
+                f"只有出题人能结束。你可以直接 `{cmd_text('抢答 <答案>')}`。",
                 [[btn("抢答", "抢答 ", action=2, enter=False), btn("查看答案", "查看答案")]],
             )
 
@@ -915,7 +915,7 @@ async def rank_view(
         return RankDelivery(
             None,
             panel(
-                f"{where}还没有谐音梗战绩，发 `#谐音梗挑战` 来一局吧~",
+                f"{where}还没有谐音梗战绩，发 `{cmd_text('谐音梗挑战')}` 来一局吧~",
                 nav(
                     [
                         [btn("谐音梗挑战", "谐音梗挑战"), btn("全服排行", "谐音梗排行榜")],

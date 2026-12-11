@@ -17,7 +17,7 @@ from pathlib import Path
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, tip, panel, with_image
+from ..utils.msg import btn, tip, panel, cmd_text, with_image
 from ..utils.list_card import grid_card, section_card
 from ..utils.recipe_card import recipe_card
 
@@ -121,7 +121,7 @@ async def categories() -> List[Message]:
         "菜谱分类",
         f"共 {len(cats)} 类 · {len(data.get('dishes') or [])} 道菜",
         cells,
-        note="每格：菜品数 · 分类名 —— 点分类按钮抽一道，或发 `#吃什么 肉菜`",
+        note=f"每格：菜品数 · 分类名 —— 点分类按钮抽一道，或发 `{cmd_text('吃什么 肉菜')}`",
     )
 
     buttons = [
@@ -132,7 +132,7 @@ async def categories() -> List[Message]:
         buttons[index : index + row_size]
         for index in range(0, len(buttons), row_size)
     ]
-    content = "## 🍽️ 菜谱分类\n\n点下面的分类抽一道，或直接发 `#吃什么` 随机。"
+    content = f"## 🍽️ 菜谱分类\n\n点下面的分类抽一道，或直接发 `{cmd_text('吃什么')}` 随机。"
     if image is None:
         return panel(content, rows[:5])
     return with_image(image, panel(content, rows[:5]))

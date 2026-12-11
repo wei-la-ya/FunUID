@@ -13,7 +13,7 @@ from typing import List, Tuple
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, nav, panel, at_tag, inline
+from ..utils.msg import btn, nav, panel, at_tag, inline, cmd_text
 from ..utils.logic import today_key
 from ..utils.points import award_points
 from ..funuid_config import cfg_int
@@ -80,7 +80,7 @@ async def sign_in(user_id: str, bot_id: str, group_id: str, nickname: str = "") 
                 f"{at}## 📅 今天已经签过了",
                 "",
                 f"> 最长连续：**{row.best_streak}** 天",
-                f"> {inline('累计', '#签到排行')}：{row.total_days}天 | {inline('连续', '#连续签到排行')}：{streak}天",
+                f"> {inline('累计', '签到排行')}：{row.total_days}天 | {inline('连续', '连续签到排行')}：{streak}天",
                 "",
                 f"> 距下一个连签奖励还差 **{next_milestone(streak)}** 天。",
             ]
@@ -105,11 +105,11 @@ async def sign_in(user_id: str, bot_id: str, group_id: str, nickname: str = "") 
     # 开头单独一行 at 用户（私聊不 at），下一行「成功签到！」（签到是可交互文本）；
     # 下面整块是一个引用消息（连续 > 行，中间不空行），不带昵称/群名行。
     lines = [
-        f"{at}成功{inline('签到', '#签到')}！",
+        f"{at}成功{inline('签到', '签到')}！",
         "",
         f"> 获得{gain}积分 目前{current}分",
         f"> 今日第 {seq} 个签到",
-        f"> {inline('累计', '#签到排行')}：{row.total_days}天 | {inline('连续', '#连续签到排行')}：{streak}天",
+        f"> {inline('累计', '签到排行')}：{row.total_days}天 | {inline('连续', '连续签到排行')}：{streak}天",
     ]
     if bonus:
         lines.append(f"> 🎁 连签 **{streak}** 天奖励：额外 **+{bonus}** 积分")
@@ -131,7 +131,7 @@ async def rank_total_view(bot_id: str, user_id: str = "") -> RankDelivery:
         return RankDelivery(
             None,
             panel(
-                "## 📅 签到排行\n\n空空如也。\n\n发 `#签到` 成为第一位。",
+                f"## 📅 签到排行\n\n空空如也。\n\n发 `{cmd_text('签到')}` 成为第一位。",
                 [[btn("签到", "签到")]],
             ),
         )
@@ -167,7 +167,7 @@ async def rank_streak_view(bot_id: str, user_id: str = "") -> RankDelivery:
         return RankDelivery(
             None,
             panel(
-                "## 🔥 连续签到排行\n\n空空如也。\n\n发 `#签到` 开始你的连续。",
+                f"## 🔥 连续签到排行\n\n空空如也。\n\n发 `{cmd_text('签到')}` 开始你的连续。",
                 [[btn("签到", "签到")]],
             ),
         )

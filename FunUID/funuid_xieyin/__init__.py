@@ -20,7 +20,7 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.msg import btn, tip, panel, text_msg as text_msg, with_image
+from ..utils.msg import btn, tip, panel, cmd_text, text_msg as text_msg, with_image
 from ..utils.xieyin import (
     Delivery,
     rank as rank,
@@ -146,7 +146,7 @@ async def xieyin_rank_group(bot: Bot, ev: Event) -> None:
     if is_private(ev):
         await bot.send(
             panel(
-                "私聊没有本群排行，发 `#谐音梗排行榜` 看全服榜。",
+                f"私聊没有本群排行，发 `{cmd_text('谐音梗排行榜')}` 看全服榜。",
                 [[btn("全服排行", "谐音梗排行榜"), btn("谐音梗挑战", "谐音梗挑战")]],
             )
         )

@@ -25,7 +25,7 @@ from dataclasses import field, dataclass
 from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, nav, tip, panel, at_panel_head as _at_head
+from ..utils.msg import btn, nav, tip, panel, cmd_text, at_panel_head as _at_head
 from ..utils.points import point_line, award_points
 from ..utils.recall import MsgId, recall
 from ..funuid_config import cfg_int, cfg_bool
@@ -331,7 +331,7 @@ async def click(
         if _recently_done(sid):
             return None, []
         return None, panel(
-            "这局已经结束了，发 `#开始训练` 再来一局。",
+            f"这局已经结束了，发 `{cmd_text('开始训练')}` 再来一局。",
             [[btn("开始训练", "开始训练"), btn("舒尔特排行", "舒尔特排行")]],
         )
 
@@ -453,7 +453,7 @@ async def rank_view(
         return RankDelivery(
             None,
             panel(
-                f"{where}还没有人完成过训练，发 `#开始训练` 抢个第一。",
+                f"{where}还没有人完成过训练，发 `{cmd_text('开始训练')}` 抢个第一。",
                 nav(
                     [
                         [btn("开始训练", "开始训练"), btn("全服排行", "舒尔特排行")],

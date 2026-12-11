@@ -5,7 +5,7 @@
 - **每人一局**（key=(bot_id, user_id)，群聊私聊都一样）；
 - 达成 2048 = 胜利结算，四方向都动不了 = 游戏结束；两者都写成绩、发积分、记按局冷却；
 - 闲置 ``g2048_timeout`` 秒没移动自动取消（照 gomoku ``_expire``，旧定时器身份判断防误杀）；
-- 非富适配器（OneBot 等）靠方向按钮玩，无按钮适配器在命令入口直接回 BUTTON_ONLY_TIP。
+- 非富适配器（OneBot 等）靠方向按钮玩，无按钮适配器在命令入口直接回 button_only_tip()。
 """
 
 import time
@@ -18,7 +18,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 from gsuid_core.message_models import Button
 
-from .msg import btn, nav, tip, panel, at_head, with_image, at_panel_head
+from .msg import btn, nav, tip, panel, at_head, cmd_text, with_image, at_panel_head
 from .points import point_line, award_points
 from .recall import MsgId, recall
 from .adapter import is_rich
@@ -326,7 +326,7 @@ async def play(
             return
         game = _start(key, bot, group_chat, group_id, nickname)
         await _send_board(
-            game, "滑动方块凑出 **2048**！发 `#2048 上/下/左/右`（或 wasd），也可以点下面的方向按钮。"
+            game, f"滑动方块凑出 **2048**！发 `{cmd_text('2048 上/下/左/右')}`（或 wasd），也可以点下面的方向按钮。"
         )
         return
 
@@ -393,7 +393,7 @@ async def rank_view(bot_id: str, user_id: str = "", group_id: str = "") -> RankD
         return RankDelivery(
             None,
             panel(
-                f"{where}还没有人玩过 2048，发 `#2048` 抢个第一。",
+                f"{where}还没有人玩过 2048，发 `{cmd_text('2048')}` 抢个第一。",
                 nav(
                     [
                         [btn("开始游戏", "2048"), btn("全服排行", "2048排行")],

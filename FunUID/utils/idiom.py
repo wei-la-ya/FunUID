@@ -34,7 +34,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, tip, panel, at_panel_head
+from ..utils.msg import btn, tip, panel, cmd_text, at_panel_head
 from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.cooldown import RoundCooldown
@@ -234,7 +234,7 @@ def _disabled(user_id: str, group_chat: bool) -> List[Message]:
 
 def _no_round(user_id: str, group_chat: bool) -> List[Message]:
     return _at_tip(
-        "当前没有进行中的接龙，发 `#成语接龙` 开局。",
+        f"当前没有进行中的接龙，发 `{cmd_text('成语接龙')}` 开局。",
         [[btn("成语接龙", "成语接龙"), btn("成语接龙排行", "成语接龙排行")]],
         user_id,
         group_chat,
@@ -364,7 +364,7 @@ async def start(
                 "",
                 f"起始成语：**{word}**",
                 "",
-                f"> {req}，发 `#接龙 成语`",
+                f"> {req}，发 `{cmd_text('接龙 成语')}`",
                 f"> 断链限时：**{_timeout_seconds()} 秒**没人接上就结算",
             ]
         )
@@ -398,7 +398,7 @@ async def join(
 
     word = _normalize(text)
     if not word:
-        return _at_tip("🏃 请输入：`#接龙 成语`", _play_rows(), user_id, group_chat)
+        return _at_tip(f"🏃 请输入：`{cmd_text('接龙 成语')}`", _play_rows(), user_id, group_chat)
 
     words = await idioms()
     # 判定依次：词库有没有 → 本轮用没用过 → 首字接不接得上
@@ -456,7 +456,7 @@ async def hint(bot_id: str, group_id: str, user_id: str = "", group_chat: bool =
     homo = cfg_bool("idiom_homophone")
     if not candidates:
         return _at_tip(
-            "💡 暂时找不到可接的成语了，等断链结算或发 `#结束接龙`。",
+            f"💡 暂时找不到可接的成语了，等断链结算或发 `{cmd_text('结束接龙')}`。",
             [[btn("结束接龙", "结束接龙"), btn("接龙", "接龙 ", enter=False)]],
             user_id,
             group_chat,
@@ -511,7 +511,7 @@ async def rank_view(
         return RankDelivery(
             None,
             panel(
-                f"{where}还没有成语接龙战绩，发 `#成语接龙` 来一局吧~",
+                f"{where}还没有成语接龙战绩，发 `{cmd_text('成语接龙')}` 来一局吧~",
                 [
                     [btn("成语接龙", "成语接龙"), btn("全服排行", "成语接龙排行")],
                     [btn("本群排行", "本群成语接龙排行"), btn("娱乐菜单", "娱乐菜单")],

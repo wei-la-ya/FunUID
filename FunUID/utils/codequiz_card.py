@@ -425,7 +425,12 @@ def _to_bytes(canvas: Image.Image) -> bytes:
 
 
 def render_question(q: Question, timeout_s: int) -> bytes:
-    hint = f"发 #答A / #答B / #答C / #答D 选择答案（限时 {timeout_s} 秒）"
+    from .msg import cmd_text
+
+    hint = (
+        f"发 {cmd_text('答A')} / {cmd_text('答B')} / {cmd_text('答C')} / {cmd_text('答D')}"
+        f" 选择答案（限时 {timeout_s} 秒）"
+    )
     hf = core_font(17)
     hint_lines = _wrap(hint, hf, W - 2 * PAD - 44)
     hint_h = 22 + len(hint_lines) * 28 + 16

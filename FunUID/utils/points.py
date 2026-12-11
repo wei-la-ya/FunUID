@@ -26,7 +26,7 @@ from typing import List, Tuple
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, nav, panel
+from ..utils.msg import btn, nav, panel, cmd_text
 from ..utils.logic import num, medal, md_table
 from ..utils.rank_card import (
     RANK_LIMIT,
@@ -126,7 +126,7 @@ async def rank_view(
         return RankDelivery(
             None,
             panel(
-                "## ⭐ 积分榜\n\n还没有人拿过积分，发 `#谐音梗挑战` 或 `#找守岸人` 试试。",
+                f"## ⭐ 积分榜\n\n还没有人拿过积分，发 `{cmd_text('谐音梗挑战')}` 或 `{cmd_text('找守岸人')}` 试试。",
                 [[btn("谐音梗", "谐音梗挑战"), btn("找守岸人", "找守岸人")]],
             ),
         )
@@ -180,7 +180,7 @@ async def rank_msgs(
 
     if not table:
         return panel(
-            "## ⭐ 积分榜\n\n还没有人拿过积分，发 `#谐音梗挑战` 或 `#找守岸人` 试试。",
+            f"## ⭐ 积分榜\n\n还没有人拿过积分，发 `{cmd_text('谐音梗挑战')}` 或 `{cmd_text('找守岸人')}` 试试。",
             [[btn("谐音梗", "谐音梗挑战"), btn("找守岸人", "找守岸人")]],
         )
 
@@ -203,7 +203,8 @@ async def my_points(user_id: str, bot_id: str, group_id: str, nickname: str = ""
     if row is None:
         return panel(
             f"## ⭐ {name} 的积分\n\n还没有积分。\n\n"
-            "发 `#签到` / `#谐音梗挑战` / `#开始训练` / `#找守岸人` / `#今日小猪` 都能拿。",
+            f"发 `{cmd_text('签到')}` / `{cmd_text('谐音梗挑战')}` / `{cmd_text('开始训练')}` / "
+            f"`{cmd_text('找守岸人')}` / `{cmd_text('今日小猪')}` 都能拿。",
             [[btn("签到", "签到"), btn("谐音梗", "谐音梗挑战"), btn("商店", "商店")]],
         )
 

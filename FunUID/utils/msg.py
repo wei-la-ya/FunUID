@@ -486,19 +486,37 @@ def inline(label: str, command: str) -> str:
     return f'<qqbot-cmd-input text="{quote(cmd_text(command))}" show="{quote(label)}" reference="false" />'
 
 
+def _md_command(command: str) -> str:
+    """mqqapi 链接里 ``command`` 参数的转义。
+
+    - **ASCII 一律按 URL 规则转义**，只留 ``A-Za-z0-9-._~`` 原样：``#`` → ``%23``
+      （不转义会被当成 URL 片段，command 和 enter/reply 一起丢），``&`` ``=`` ``?``
+      ``+`` ``%`` 空格 ``(`` ``)`` 同理——前缀不管配成哪个 ASCII 字符都不会破坏链接；
+    - **非 ASCII 的空白 / 控制 / 格式字符也转义**（U+3000、NBSP、U+2028、零宽字符）：
+      留在链接里会被 markdown / URL 解析吃掉；
+    - 其余非 ASCII（中文、emoji）保持原样——客户端对原样中文是认的。
+    """
+    import unicodedata
+    from urllib.parse import quote
+
+    out = []
+    for ch in command:
+        if ord(ch) < 128 or ch.isspace() or unicodedata.category(ch) in ("Cc", "Cf", "Cs"):
+            out.append(quote(ch, safe=""))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
 def inline_md(label: str, command: str) -> str:
     """QQ 可交互文本（markdown 超链接形态）：点了等于直接发送 command。
 
     ``[展示文本](mqqapi://aio/inlinecmd?command=发送文本&enter=true&reply=false)``
     —— 客户端/fork 私有语法，官方文档不写；走 markdown 段发出，私聊点了直接发送。
 
-    命令按 Core 当前的前缀规则拼（``cmd_text``）；只转义会破坏 URL 结构的 ASCII
-    字符：``#`` 必须写成 ``%23``，否则会被当成 URL 片段，command 和 enter/reply
-    一起丢；中文按原样写进链接。
+    命令按 Core 当前的前缀规则拼（``cmd_text``），再按 ``_md_command`` 转义。
     """
-    from urllib.parse import quote
-
-    encoded = "".join(quote(ch, safe="") if ord(ch) < 128 else ch for ch in cmd_text(command))
+    encoded = _md_command(cmd_text(command))
     return f"[{label}](mqqapi://aio/inlinecmd?command={encoded}&enter=true&reply=false)"
 
 

@@ -14,9 +14,9 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.msg import btn, tip, panel
+from ..utils.msg import btn, tip, panel, cmd_text
 from ..utils.g2048 import play, rank_view
-from ..utils.adapter import BUTTON_ONLY_TIP, is_rich
+from ..utils.adapter import is_rich, button_only_tip
 from ..utils.botfilter import FunSV
 from ..utils.rank_card import send_rank
 from ..utils.event_fields import gid, is_private, sender_name
@@ -34,7 +34,7 @@ async def g2048(bot: Bot, ev: Event) -> None:
         return
     # 纯按钮玩法：OneBot 等没有键盘的适配器直接不给玩
     if not is_rich(str(ev.bot_id)):
-        await bot.send(BUTTON_ONLY_TIP)
+        await bot.send(button_only_tip())
         return
     await play(
         bot,
@@ -59,7 +59,7 @@ async def g2048_rank_group(bot: Bot, ev: Event) -> None:
     if is_private(ev):
         await bot.send(
             panel(
-                "私聊没有本群排行，发 `#2048排行` 看全服榜。",
+                f"私聊没有本群排行，发 `{cmd_text('2048排行')}` 看全服榜。",
                 [[btn("全服排行", "2048排行"), btn("开始游戏", "2048")]],
             )
         )

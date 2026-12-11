@@ -13,7 +13,7 @@ from typing import Dict, List, Tuple, Optional, Sequence
 
 from gsuid_core.models import Message
 
-from ..utils.msg import ActionResult, hr, btn, nav, tip, panel
+from ..utils.msg import ActionResult, hr, btn, nav, tip, panel, cmd_text
 from ..utils.data import (
     INCENSE_TIERS,
     INCENSE_MILESTONES,
@@ -420,7 +420,7 @@ async def incense(
         tier = incense_of(tier_key)
         if tier is None:
             return tip(
-                f"没有「{tier_key}」这种香。发 `#上香` 用默认，或 `#上香 沉香`。",
+                f"没有「{tier_key}」这种香。发 `{cmd_text('上香')}` 用默认，或 `{cmd_text('上香 沉香')}`。",
                 [[btn("商店", "商店"), btn("上香", "上香")]],
             ), False
         if stock.get(tier.key, 0) <= 0:

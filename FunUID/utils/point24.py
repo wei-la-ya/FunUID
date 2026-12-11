@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, nav, tip, panel, at_panel_head
+from ..utils.msg import btn, nav, tip, panel, cmd_text, at_panel_head
 from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.adapter import adapter_context, is_private_context
@@ -351,7 +351,7 @@ def _question_panel(nums: Sequence[int], at: str = "") -> List[Message]:
             "",
             f"**{_nums_text(nums)}**",
             "",
-            "> 发 `#24点答 算式` 抢答，用加减乘除把 4 个数各用一次算出 24",
+            f"> 发 `{cmd_text('24点答 算式')}` 抢答，用加减乘除把 4 个数各用一次算出 24",
             f"> 答题限时：**{_limit_seconds()} 秒**",
         ]
     )
@@ -379,7 +379,7 @@ def _timeout_panel(running: Round, at: str = "") -> List[Message]:
             "",
             *_answer_lines(running),
             "",
-            "> 没人答对，本题作废。发 `#24点` 再来一局。",
+            f"> 没人答对，本题作废。发 `{cmd_text('24点')}` 再来一局。",
         ]
     )
     return panel(
@@ -508,7 +508,7 @@ async def answer(
     running = ROUNDS.get(key)
     if running is None or running.solved:
         return at_msgs + tip(
-            f"{at}当前没有进行中的题目，先发 `#24点` 出一题。",
+            f"{at}当前没有进行中的题目，先发 `{cmd_text('24点')}` 出一题。",
             [[btn("24点", "24点"), btn("24点排行", "24点排行")]],
         )
 
@@ -524,7 +524,7 @@ async def answer(
     if not text:
         running.solved = False
         return at_msgs + tip(
-            f"{at}用法：`#24点答 (1+2+3)*4`，把 4 个数各用一次算出 24。",
+            f"{at}用法：`{cmd_text('24点答 (1+2+3)*4')}`，把 4 个数各用一次算出 24。",
             [[btn("抢答", "24点答 ", enter=False)]],
         )
 
@@ -606,7 +606,7 @@ async def rank_view(
         return RankDelivery(
             None,
             panel(
-                f"{where}还没有24点战绩，发 `#24点` 来一局吧~",
+                f"{where}还没有24点战绩，发 `{cmd_text('24点')}` 来一局吧~",
                 nav(
                     [
                         [btn("24点", "24点"), btn("全服排行", "24点排行")],

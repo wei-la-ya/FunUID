@@ -20,7 +20,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from .msg import btn, tip, panel, at_head, with_image, at_panel_head
+from .msg import btn, tip, panel, at_head, cmd_text, with_image, at_panel_head
 from .points import award_points
 from .adapter import is_rich
 from .lifecycle import TaskGroup
@@ -121,7 +121,7 @@ def judge(user: List[str], correct: Set[str], hard: bool) -> bool:
 def _prompt(region_count: int) -> str:
     lines = [
         "上图中有一块或多块区域含有手性碳原子（连四个不同基团的碳）。",
-        "发 `#手性碳答 区域代号` 作答，多个用逗号隔开（如 `#手性碳答 B3,D3`）。",
+        f"发 `{cmd_text('手性碳答 区域代号')}` 作答，多个用逗号隔开（如 `{cmd_text('手性碳答 B3,D3')}`）。",
     ]
     lines.append(f"提示：本图共有 **{region_count}** 块手性碳区域。")
     return "\n".join(lines)
@@ -181,10 +181,16 @@ async def answer(bot: Bot, bot_id: str, group_id: str, user_id: str, text: str) 
     at, at_msgs = at_panel_head(user_id, bool(group_id))
     round_ = ROUNDS.get(key)
     if round_ is None or round_.done:
-        return at_msgs + tip(f"{at}没有进行中的手性碳对局，发 `#手性碳` 开一局。", [[btn("手性碳", "手性碳")]])
+        return at_msgs + tip(
+            f"{at}没有进行中的手性碳对局，发 `{cmd_text('手性碳')}` 开一局。",
+            [[btn("手性碳", "手性碳")]],
+        )
     picked = normalize(text)
     if not picked:
-        return at_msgs + tip(f"{at}用法：`#手性碳答 B3` 或 `#手性碳答 B3,D3`。", [[btn("手性碳", "手性碳")]])
+        return at_msgs + tip(
+            f"{at}用法：`{cmd_text('手性碳答 B3')}` 或 `{cmd_text('手性碳答 B3,D3')}`。",
+            [[btn("手性碳", "手性碳")]],
+        )
     round_.attempts += 1
     hard = cfg_bool("chiral_hard")
     if judge(picked, round_.regions, hard):

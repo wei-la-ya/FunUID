@@ -347,7 +347,7 @@ async def generate(lang: str) -> Optional[Question]:
 
 async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
     """出一题；返回 (卡片图, 消息列表)。消息艾特出题人。"""
-    from .msg import btn, tip, panel, at_head, at_panel_head
+    from .msg import btn, tip, panel, at_head, cmd_text, at_panel_head
     from .adapter import is_rich, is_private_context
     from .codequiz_card import render_question
 
@@ -374,7 +374,8 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
     # 选项按钮不加 owner：多题并发时桥接按钮权限会被后一条消息覆盖，
     # 先出题的人反而点不了自己的按钮；作答按作答者会话路由，只能答自己的题
     msgs = panel(
-        f"发 `#答A` / `#答B` / `#答C` / `#答D` 选择答案（限时 {_timeout_seconds()} 秒）。",
+        f"发 `{cmd_text('答A')}` / `{cmd_text('答B')}` / `{cmd_text('答C')}` / `{cmd_text('答D')}`"
+        f" 选择答案（限时 {_timeout_seconds()} 秒）。",
         [
             [btn("A", "答A"), btn("B", "答B"), btn("C", "答C"), btn("D", "答D")],
             [btn("再来一题", "再来一题")],
@@ -386,18 +387,21 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
 
 async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes], List]:
     """判答；返回 (结果卡片图, 消息列表)。消息艾特作答人。"""
-    from .msg import btn, tip, panel, at_head, at_panel_head
+    from .msg import btn, tip, panel, at_head, cmd_text, at_panel_head
     from .adapter import is_rich, is_private_context
     from .codequiz_card import render_result
 
     at, at_msgs = at_panel_head(user_id, not is_private_context())
     q = ROUNDS.get((bot_id, user_id))
     if q is None:
-        return None, at_msgs + tip(f"{at}未找到你的答题记录，发 `#每日一题` 开一题。", [[btn("每日一题", "每日一题")]])
+        return None, at_msgs + tip(
+            f"{at}未找到你的答题记录，发 `{cmd_text('每日一题')}` 开一题。",
+            [[btn("每日一题", "每日一题")]],
+        )
     if time.monotonic() - q.started_at > _timeout_seconds():
         ROUNDS.pop((bot_id, user_id), None)
         return None, at_msgs + tip(
-            f"{at}⏰ 答题超时（{_timeout_seconds()} 秒），发 `#每日一题` 重来。",
+            f"{at}⏰ 答题超时（{_timeout_seconds()} 秒），发 `{cmd_text('每日一题')}` 重来。",
             [[btn("每日一题", "每日一题")]],
         )
     ROUNDS.pop((bot_id, user_id), None)

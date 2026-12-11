@@ -16,7 +16,7 @@ from typing import Dict, List
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import hr, btn, tip, panel
+from ..utils.msg import hr, btn, tip, panel, cmd_text
 from ..utils.data import (
     WATERS,
     TOTAL_FISH,
@@ -136,7 +136,7 @@ async def maybe_drop_fragment(user_id: str, bot_id: str, group_id: str) -> str:
         return ""
     if earned:
         # 合成出的钥匙已在 add_fragment 的同一事务里进背包，不要再单独 add
-        return "\n\n🗝️ **碎片集齐，合成了一把普通钥匙！** 发 `#开宝箱` 打开它。"
+        return f"\n\n🗝️ **碎片集齐，合成了一把普通钥匙！** 发 `{cmd_text('开宝箱')}` 打开它。"
 
     return f"\n\n🔑 掉了一片钥匙碎片（{box.pieces}/{need}）"
 
@@ -461,7 +461,7 @@ async def buy_key(
     total = await FunItem.add(
         user_id, bot_id, group_id, key_item(tier), count
     )
-    hints = [f"> 发 `#开宝箱 {tier.name}` 就能用掉一把。"]
+    hints = [f"> 发 `{cmd_text('开宝箱')} {tier.name}` 就能用掉一把。"]
     merit_unit = _key_unit_price(tier, "merit")
     if merit_unit != unit:
         hints.append(f"> 积分价 {unit}/把，功德价 {merit_unit}/把。")
@@ -513,7 +513,7 @@ async def craft_key(
                 f"> {tier.name}钥匙 **-{need}**（剩 {left}）",
                 f"> {upper.name}钥匙 **+{times}**（现有 {total}）",
                 "",
-                f"> 发 `#开宝箱 {upper.name}` 打开{upper.name}宝箱。",
+                f"> 发 `{cmd_text('开宝箱')} {upper.name}` 打开{upper.name}宝箱。",
             ]
         ),
         [[btn("开宝箱", "开宝箱"), btn("看钥匙", "钥匙")]],

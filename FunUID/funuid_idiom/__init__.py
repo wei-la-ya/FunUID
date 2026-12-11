@@ -20,7 +20,7 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.msg import btn, panel
+from ..utils.msg import btn, panel, cmd_text
 from ..utils.idiom import end, hint, join, start, rank_view
 from ..utils.botfilter import FunSV
 from ..utils.rank_card import send_rank
@@ -100,7 +100,7 @@ async def idiom_rank_group(bot: Bot, ev: Event) -> None:
     if is_private(ev):
         await bot.send(
             panel(
-                "私聊没有本群排行，发 `#成语接龙排行` 看全服榜。",
+                f"私聊没有本群排行，发 `{cmd_text('成语接龙排行')}` 看全服榜。",
                 [[btn("全服排行", "成语接龙排行"), btn("成语接龙", "成语接龙")]],
             )
         )

@@ -16,7 +16,7 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.msg import btn, panel
+from ..utils.msg import btn, panel, cmd_text
 from ..utils.mine import flag, play, rank_view
 from ..utils.botfilter import FunSV
 from ..utils.rank_card import send_rank
@@ -63,7 +63,7 @@ async def mine_rank_group(bot: Bot, ev: Event) -> None:
     if is_private(ev):
         await bot.send(
             panel(
-                "私聊没有本群排行，发 `#扫雷排行` 看全服榜。",
+                f"私聊没有本群排行，发 `{cmd_text('扫雷排行')}` 看全服榜。",
                 [[btn("全服排行", "扫雷排行"), btn("扫雷开局", "扫雷")]],
             )
         )

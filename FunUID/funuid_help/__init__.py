@@ -40,9 +40,19 @@ sv_help: SV = FunSV("FunUID 菜单", pm=6, priority=1)
 
 
 async def get_help_data() -> Dict[str, PluginHelp]:
-    """命令清单（core 帮助一览与帮助图共用）。"""
+    """命令清单（core 帮助一览与帮助图共用）。
+
+    ``eg`` 里写死的 ``#`` 按 Core 当前生效的前缀重拼（``cmd_text``），
+    所以部署者换前缀后帮助图上的示例仍然照着能发。
+    """
+    from ..utils.msg import cmd_text
+
     async with aiofiles.open(HELP_PATH, "rb") as file:
-        return json.loads(await file.read())
+        data = json.loads(await file.read())
+    for group in data.values():
+        for item in group.get("data", []):
+            item["eg"] = cmd_text(item.get("eg", ""))
+    return data
 
 
 async def help_image(pm: int = 6) -> Union[str, bytes]:
@@ -53,7 +63,7 @@ async def help_image(pm: int = 6) -> Union[str, bytes]:
         plugin_info={f"v{FunUID_version}": ""},
         plugin_icon=icon,
         plugin_help=await get_help_data(),
-        # help.json 里的 eg 已经自带 # 前缀，这里不能再拼一次（否则显示 ##抛竿）
+        # eg 已在 get_help_data 里按当前前缀拼好，这里不能再拼一次（否则显示 ##抛竿）
         plugin_prefix="",
         help_mode="light",
         pm=pm,

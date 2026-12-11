@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
-from .msg import btn, tip, panel, inline, at_panel_head
+from .msg import btn, tip, panel, inline, cmd_text, at_panel_head
 from .adapter import is_rich
 from .cooldown import RoundCooldown
 from .lifecycle import TaskGroup
@@ -209,7 +209,7 @@ def _cell(board: List[str], index: int, rich: bool, live: bool) -> str:
     if rich:
         if mark:
             return mark
-        return inline(EMPTY_MARK, f"#井字棋{index + 1}") if live else EMPTY_MARK
+        return inline(EMPTY_MARK, f"井字棋{index + 1}") if live else EMPTY_MARK
     # 没有可交互文本的适配器（OneBot 等）：空格显示全角编号（与 emoji 同宽），照着发命令
     return mark or _FULLWIDTH_DIGITS[index + 1]
 
@@ -233,7 +233,7 @@ def _hint() -> str:
     """下一步怎么落子。"""
     if is_rich():
         return "点格子落子"
-    return "发 #井字棋 加格子里的数字落子"
+    return f"发 {cmd_text('井字棋')} 加格子里的数字落子"
 
 
 def _cooldown_tip(left: float, user_id: str = "", group_chat: bool = True) -> List[Message]:

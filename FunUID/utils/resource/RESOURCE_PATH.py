@@ -26,13 +26,15 @@ def _register_backup_hints() -> None:
         from gsuid_core.utils.backup.hints import register_backup_path
     except ImportError:
         return  # 旧 Core 没有该模块，跳过
+    from ..msg import cmd_text
+
     register_backup_path(
         "FunUID", "FunUID/xieyin_images", "regenerable",
-        "谐音梗题图，可用 #同步谐音梗图 从 CNB 重新拉取",
+        f"谐音梗题图，可用 {cmd_text('同步谐音梗图')} 从 CNB 重新拉取",
     )
     register_backup_path(
         "FunUID", "FunUID/pig_resources", "regenerable",
-        "小猪资源，可用 #同步小猪资源 重新拉取",
+        f"小猪资源，可用 {cmd_text('同步小猪资源')} 重新拉取",
     )
     register_backup_path(
         "FunUID", "FunUID/config.json", "config", "插件配置", default_selected=True,

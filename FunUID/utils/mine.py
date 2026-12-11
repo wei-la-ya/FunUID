@@ -19,7 +19,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 from gsuid_core.message_models import Button
 
-from .msg import btn, nav, tip, panel, at_head, with_image, at_panel_head
+from .msg import btn, nav, tip, panel, at_head, cmd_text, with_image, at_panel_head
 from .points import point_line, award_points
 from .recall import MsgId, recall
 from .adapter import is_rich
@@ -335,7 +335,7 @@ async def play(
             await bot.send(_cooldown_tip(left, user_id, group_chat))
             return
         game = _start(key, bot, group_chat, _size(), nickname, group_id)
-        await _send_board(game, "首翻安全，发 `#扫雷 E5` 翻开，`#标旗 E5` 标旗")
+        await _send_board(game, f"首翻安全，发 `{cmd_text('扫雷 E5')}` 翻开，`{cmd_text('标旗 E5')}` 标旗")
         return
 
     game = GAMES.get(key)
@@ -345,7 +345,7 @@ async def play(
         await bot.send(
             at_msgs
             + tip(
-                f"{at}坐标是 A1 ~ {COLS[size - 1]}{size}，例如 `#扫雷 E5`。",
+                f"{at}坐标是 A1 ~ {COLS[size - 1]}{size}，例如 `{cmd_text('扫雷 E5')}`。",
                 [[_open_button(), _flag_button()]],
             )
         )
@@ -371,7 +371,7 @@ async def play(
         name = coord_name(row, col, size)
         await bot.send(
             at_msgs
-            + tip(f"{at}{name} 已标旗，发 `#标旗 {name}` 取消后再翻。", [[_flag_button(), _open_button()]])
+            + tip(f"{at}{name} 已标旗，发 `{cmd_text('标旗')} {name}` 取消后再翻。", [[_flag_button(), _open_button()]])
         )
         return
 
@@ -395,7 +395,7 @@ async def play(
     _arm(game)
     opened = sum(1 for state in game.board if state == OPEN)
     safe = size * size - len(game.mines)
-    await _send_board(game, f"翻开 {coord_name(row, col, size)}（{opened}/{safe}），继续发 `#扫雷` 加坐标")
+    await _send_board(game, f"翻开 {coord_name(row, col, size)}（{opened}/{safe}），继续发 `{cmd_text('扫雷')}` 加坐标")
 
 
 async def flag(
@@ -412,7 +412,7 @@ async def flag(
 
     game = GAMES.get(key)
     if game is None:
-        await bot.send(at_msgs + tip(f"{at}没有进行中的扫雷，发 `#扫雷` 开局。", [[btn("开局", "扫雷")]]))
+        await bot.send(at_msgs + tip(f"{at}没有进行中的扫雷，发 `{cmd_text('扫雷')}` 开局。", [[btn("开局", "扫雷")]]))
         return
 
     size = game.size
@@ -421,7 +421,7 @@ async def flag(
         await bot.send(
             at_msgs
             + tip(
-                f"{at}坐标是 A1 ~ {COLS[size - 1]}{size}，例如 `#标旗 E5`。",
+                f"{at}坐标是 A1 ~ {COLS[size - 1]}{size}，例如 `{cmd_text('标旗 E5')}`。",
                 [[_flag_button(), _open_button()]],
             )
         )
@@ -472,7 +472,7 @@ async def rank_view(bot_id: str, user_id: str = "", group_id: str = "") -> RankD
         where = "本群" if group_id else "全服"
         return RankDelivery(
             None,
-            panel(f"{where}还没有人通关过扫雷，发 `#扫雷` 抢个第一。", nav(nav_rows)),
+            panel(f"{where}还没有人通关过扫雷，发 `{cmd_text('扫雷')}` 抢个第一。", nav(nav_rows)),
         )
 
     image = await rank_card(title, subtitle, rows, bot_id, "ms")

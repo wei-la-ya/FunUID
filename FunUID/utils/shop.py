@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import hr, btn, tip, panel, with_image
+from ..utils.msg import hr, btn, tip, panel, cmd_text, with_image
 from ..utils.data import (
     ROD_TIERS,
     BAIT_TIERS,
@@ -193,7 +193,7 @@ def _build_items() -> List[ShopItem]:
             ShopItem(
                 key="charm_rare", name="渔汛符", emoji="🎏", category="道具",
                 desc="下一竿稀有率再 ×3（与抛竿券、世界事件**乘算**）；抛竿时自动使用，"
-                     "卡片会写明，也可以发 `#用符` 手动烧。",
+                     f"卡片会写明，也可以发 `{cmd_text('用符')}` 手动烧。",
                 base_point=250, item="charm_rare",
             ),
             ShopItem(
@@ -356,9 +356,9 @@ async def shop_panel(
     caption = "\n".join([
         f"> 积分 **{num(points)}**　功德 **{num(merit)}**　共 {len(shown)} 件",
         "",
-        "**按编号买**：`#购买 3`（不写数量默认买 1 个）",
-        "**要多个 / 用功德**：`#购买 3 5`、`#购买 3 1 功德`",
-        "**按名字也行**：`#购买 线香 2`",
+        f"**按编号买**：`{cmd_text('购买 3')}`（不写数量默认买 1 个）",
+        f"**要多个 / 用功德**：`{cmd_text('购买 3 5')}`、`{cmd_text('购买 3 1 功德')}`",
+        f"**按名字也行**：`{cmd_text('购买 线香 2')}`",
     ])
 
     buttons = [
@@ -441,13 +441,13 @@ async def _buy_item_unlocked(
         word = keyword.strip()
         if word in ("钥匙", "券", "符", "锁", "香料"):
             return tip(
-                f"「{word}」有好几种，说具体点：`#购买 传说钥匙` / `#购买 线香 2`。"
-                f"（`#商店` 有全表）",
+                f"「{word}」有好几种，说具体点：`{cmd_text('购买 传说钥匙')}` / `{cmd_text('购买 线香 2')}`。"
+                f"（`{cmd_text('商店')}` 有全表）",
                 [[btn("商店", "商店"), btn("回首页", "首页")]],
             )
         return tip(
-            f"商店里没有「{word}」。发 `#商店` 看价目表，例如 "
-            f"`#购买 传说钥匙` / `#购买 线香 2`。",
+            f"商店里没有「{word}」。发 `{cmd_text('商店')}` 看价目表，例如 "
+            f"`{cmd_text('购买 传说钥匙')}` / `{cmd_text('购买 线香 2')}`。",
             [[btn("商店", "商店"), btn("回首页", "首页")]],
         )
 
@@ -586,8 +586,8 @@ _TAILS: Dict[str, Sequence[str]] = {
 
 # 买完给一句「怎么用」，只留能照着做的命令，不解释机制
 _USAGE: Dict[str, str] = {
-    "charm_rare": "想指定哪一竿用就发 `#用符`。",
-    "charm_chest": "下次 `#开宝箱` 自动生效。",
+    "charm_rare": f"想指定哪一竿用就发 `{cmd_text('用符')}`。",
+    "charm_chest": f"下次 `{cmd_text('开宝箱')}` 自动生效。",
     "skin_knock": "已永久生效。",
 }
 
@@ -630,7 +630,7 @@ async def my_bag(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     if not entries:
         return panel(
             "## 🎒 行囊\n\n空空如也。\n\n"
-            "发 `#商店` 可以买香、钥匙、抛竿券和各种符。",
+            f"发 `{cmd_text('商店')}` 可以买香、钥匙、抛竿券和各种符。",
             [[btn("商店", "商店"), btn("回首页", "首页")]],
         )
 
@@ -642,7 +642,7 @@ async def my_bag(user_id: str, bot_id: str, group_id: str) -> List[Message]:
         [
             caption,
             "",
-            "> 卖东西用 `#出售`（在仓库里），买东西用 `#商店`。",
+            f"> 卖东西用 `{cmd_text('出售')}`（在仓库里），买东西用 `{cmd_text('商店')}`。",
         ]
     )
     # 图和文字用 with_image 合成一条：markdown 段会被降级成 text，

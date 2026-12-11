@@ -23,7 +23,7 @@ from gsuid_core.message_models import Button
 from gsuid_core.utils.database.models import Subscribe
 
 from ..utils import superpower as sp
-from ..utils.msg import btn, tip, panel, text_msg as text_msg, with_image
+from ..utils.msg import btn, tip, panel, cmd_text, text_msg as text_msg, with_image
 from ..funuid_config import cfg_str, cfg_bool
 from ..utils.adapter import is_rich, adapter_context
 from ..utils.botfilter import FunSV
@@ -203,7 +203,7 @@ async def superpower_contact_master(bot: Bot, ev: Event) -> None:
                 [
                     "## ✅ 已设置待审推送地点",
                     "",
-                    "> 之后 `#评论` 提交的内容会推送到本私聊，带「通过 / 拒绝」按钮。",
+                    f"> 之后 `{cmd_text('评论')}` 提交的内容会推送到本私聊，带「通过 / 拒绝」按钮。",
                 ]
             ),
             [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")]],
@@ -494,7 +494,7 @@ async def superpower_review_pm(bot: Bot, ev: Event) -> None:
     if not raw.isdigit():
         await bot.send(
             tip(
-                "请带上评论 id，例：#通过审核 3",
+                f"请带上评论 id，例：{cmd_text('通过审核 3')}",
                 [[btn("今日超能力", "今日超能力"), btn("查看评论", "查看评论")], [btn("回首页", "首页")]],
             )
         )

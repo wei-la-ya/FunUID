@@ -30,7 +30,7 @@ from dataclasses import dataclass
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, tip, panel
+from ..utils.msg import btn, tip, panel, cmd_text
 from ..utils.card import (
     SheetEntry,
     read_image,
@@ -480,7 +480,7 @@ async def roast_self(user_id: str, bot_id: str, group_id: str) -> PigDelivery:
     if row is None:
         return PigDelivery(
             None,
-            panel("你还没抽今日小猪，先发 `#今日小猪` 再开火。", [[btn("今日小猪", "今日小猪")]]),
+            panel(f"你还没抽今日小猪，先发 `{cmd_text('今日小猪')}` 再开火。", [[btn("今日小猪", "今日小猪")]]),
         )
 
     pig = pig_of(row.pig_id)
@@ -549,7 +549,7 @@ async def roast_other(
         )
 
     if target_id == user_id:
-        return PigDelivery(None, panel("想烤自己？发 `#烤猪` 就行。", [[btn("烤猪", "烤猪")]]))
+        return PigDelivery(None, panel(f"想烤自己？发 `{cmd_text('烤猪')}` 就行。", [[btn("烤猪", "烤猪")]]))
 
     date = today_key()
     own = await FunPigDaily.get_daily(user_id, bot_id, date)
@@ -725,7 +725,7 @@ async def pigsty(user_id: str, bot_id: str) -> PigDelivery:
     if not rows or total <= 0:
         return PigDelivery(
             None,
-            panel("猪圈还是空的，发 `#今日小猪` 抽第一只吧。", [[btn("今日小猪", "今日小猪")]]),
+            panel(f"猪圈还是空的，发 `{cmd_text('今日小猪')}` 抽第一只吧。", [[btn("今日小猪", "今日小猪")]]),
         )
 
     owned = len(rows)
@@ -766,7 +766,7 @@ async def group_rank(
         return PigDelivery(
             None,
             tip(
-                "私聊没有本群小猪排行，回群里发 `#小猪排行` 看今日被烤榜。",
+                f"私聊没有本群小猪排行，回群里发 `{cmd_text('小猪排行')}` 看今日被烤榜。",
                 [[btn("今日小猪", "今日小猪"), btn("娱乐菜单", "娱乐菜单")]],
             ),
         )

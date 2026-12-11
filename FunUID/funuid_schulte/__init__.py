@@ -12,8 +12,8 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.msg import btn, panel, with_image
-from ..utils.adapter import BUTTON_ONLY_TIP, is_rich
+from ..utils.msg import btn, panel, cmd_text, with_image
+from ..utils.adapter import is_rich, button_only_tip
 from ..utils.schulte import stop, click, start, rank_view
 from ..utils.botfilter import FunSV
 from ..utils.rank_card import send_rank
@@ -30,7 +30,7 @@ async def schulte_start(bot: Bot, ev: Event) -> None:
     """开始一局：25 个数字按钮正好占满 5 行。"""
     # 纯按钮玩法：OneBot 等没有键盘的适配器直接不给玩
     if not is_rich(str(ev.bot_id)):
-        await bot.send(BUTTON_ONLY_TIP)
+        await bot.send(button_only_tip())
         return
 
     # start() 传入 bot 时会自己发送方格（计时从发送完成后开始），返回空列表；
@@ -92,7 +92,7 @@ async def schulte_rank_group(bot: Bot, ev: Event) -> None:
     if is_private(ev):
         await bot.send(
             panel(
-                "私聊没有本群排行，发 `#舒尔特排行` 看全服榜。",
+                f"私聊没有本群排行，发 `{cmd_text('舒尔特排行')}` 看全服榜。",
                 [[btn("全服排行", "舒尔特排行"), btn("开始训练", "开始训练")]],
             )
         )

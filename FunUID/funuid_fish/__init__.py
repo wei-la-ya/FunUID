@@ -5,7 +5,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
 from ..utils.hub import buy_key, open_box, craft_key, maybe_drop_fragment
-from ..utils.msg import btn, tip, append_text
+from ..utils.msg import btn, tip, cmd_text, append_text
 from ..utils.data import RARITY_ALIAS, tier_from_text
 from ..utils.fish import (
     do_cast,
@@ -113,7 +113,7 @@ async def fish_unlock_water(bot: Bot, ev: Event) -> None:
     if not raw:
         await bot.send(
             tip(
-                "解锁哪个钓点？发 `#钓点` 看价目，然后 `#解锁钓点 河湾`"
+                f"解锁哪个钓点？发 `{cmd_text('钓点')}` 看价目，然后 `{cmd_text('解锁钓点 河湾')}`"
                 "（默认花功德，结尾加「积分」就用积分）。",
                 [[btn("看钓点", "钓点"), btn("回首页", "首页")]],
             )
@@ -223,7 +223,7 @@ async def fish_use_charm(bot: Bot, ev: Event) -> None:
     if await FunItem.get_count(user_id, bot_id, group_id, "charm_rare") <= 0:
         await bot.send(
             tip(
-                "🎏 你还没有渔汛符。`#商店 道具` 里 250 积分一张。",
+                f"🎏 你还没有渔汛符。`{cmd_text('商店 道具')}` 里 250 积分一张。",
                 [[btn("商店 道具", "商店 道具"), btn("抛竿", "抛竿")]],
             )
         )

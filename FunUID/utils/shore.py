@@ -27,7 +27,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, panel, text_msg, with_image, at_panel_head
+from ..utils.msg import btn, panel, cmd_text, text_msg, with_image, at_panel_head
 from ..utils.points import point_line, award_points
 from ..utils.recall import recall
 from ..funuid_config import cfg_int, cfg_bool
@@ -559,11 +559,11 @@ async def click(
             # 超时已经判负并吃过冷却：这里不能再清冷却，
             # 否则点残留按钮就能绕过 60 秒冷却立刻再开
             return None, at_msgs + panel(
-                f"{at}⏰ 这局已经超时结束了，守岸人早就跑了。\n\n发 `#找守岸人` 再来一次。",
+                f"{at}⏰ 这局已经超时结束了，守岸人早就跑了。\n\n发 `{cmd_text('找守岸人')}` 再来一次。",
                 [[btn("🏆 排行", "守岸人排行"), btn("再来一次", "找守岸人")]],
             )
         return None, at_msgs + panel(
-            f"{at}这局已经结束了，发 `#找守岸人` 再来一次。",
+            f"{at}这局已经结束了，发 `{cmd_text('找守岸人')}` 再来一次。",
             [[btn("🏆 排行", "守岸人排行"), btn("再来一次", "找守岸人")]],
         )
 
@@ -590,7 +590,7 @@ async def click(
         round_ = ROUNDS.get(sid)
         if round_ is None or round_.done:
             return None, at_msgs + panel(
-                f"{at}这局已经结束了，发 `#找守岸人` 再来一次。",
+                f"{at}这局已经结束了，发 `{cmd_text('找守岸人')}` 再来一次。",
                 [[btn("🏆 排行", "守岸人排行"), btn("再来一次", "找守岸人")]],
             )
 
@@ -639,7 +639,7 @@ async def rank_view(
                         "",
                         "还没有人成功找到守岸人。",
                         "",
-                        "发 `#找守岸人` 抢先上榜。",
+                        f"发 `{cmd_text('找守岸人')}` 抢先上榜。",
                     ]
                 ),
                 [[btn("找守岸人", "找守岸人")]],
@@ -700,7 +700,7 @@ async def stats(user_id: str, bot_id: str, nickname: str) -> List[Message]:
     at, at_msgs = at_panel_head(user_id, not is_private_context())
     if row is None:
         return at_msgs + panel(
-            f"{at}还没玩过找守岸人，发 `#找守岸人` 试试。",
+            f"{at}还没玩过找守岸人，发 `{cmd_text('找守岸人')}` 试试。",
             [[btn("找守岸人", "找守岸人"), btn("排行榜", "守岸人排行")]],
         )
 

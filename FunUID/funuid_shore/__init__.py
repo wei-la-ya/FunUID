@@ -14,7 +14,7 @@ from gsuid_core.models import Event
 
 from ..utils.msg import btn as btn, panel as panel, with_image
 from ..utils.shore import click, start, stats, rank_view
-from ..utils.adapter import BUTTON_ONLY_TIP, is_rich
+from ..utils.adapter import is_rich, button_only_tip
 from ..utils.botfilter import FunSV
 from ..utils.rank_card import send_rank
 from ..utils.event_fields import gid, is_private, sender_name
@@ -31,7 +31,7 @@ async def shore_start(bot: Bot, ev: Event) -> None:
     """
     # 纯按钮玩法：OneBot 等没有键盘的适配器直接不给玩
     if not is_rich(str(ev.bot_id)):
-        await bot.send(BUTTON_ONLY_TIP)
+        await bot.send(button_only_tip())
         return
 
     messages = await start(

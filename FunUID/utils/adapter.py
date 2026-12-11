@@ -23,10 +23,16 @@ from gsuid_core.message_models import Button
 RICH_BOT_IDS: Tuple[str, ...] = ("qqgroup", "qqguild", "qqchannel", "qqbot")
 
 # 纯按钮玩法：在无按钮适配器上直接不给玩，免得进去就卡死
-BUTTON_ONLY_TIP = (
-    "⚠️ 这个玩法要靠点按钮进行，当前适配器没有按钮引导。"
-    "发 #娱乐菜单 看全部文字版玩法。"
-)
+
+
+def button_only_tip() -> str:
+    """纯按钮玩法在无按钮适配器上的提示（命令按 Core 当前生效的前缀拼）。"""
+    from .msg import cmd_text
+
+    return (
+        "⚠️ 这个玩法要靠点按钮进行，当前适配器没有按钮引导。"
+        f"发 {cmd_text('娱乐菜单')} 看全部文字版玩法。"
+    )
 
 _CURRENT_BOT_ID: ContextVar[str] = ContextVar("funuid_bot_id", default="")
 _CURRENT_PRIVATE: ContextVar[bool] = ContextVar("funuid_private", default=False)
@@ -290,7 +296,7 @@ def degrade(messages: object) -> object:
 
 
 __all__ = [
-    "BUTTON_ONLY_TIP",
+    "button_only_tip",
     "adapter_context",
     "is_private_context",
     "set_current_private",

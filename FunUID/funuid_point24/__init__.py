@@ -15,7 +15,7 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.msg import btn, panel
+from ..utils.msg import btn, panel, cmd_text
 from ..utils.point24 import answer, new_round, rank_view
 from ..utils.botfilter import FunSV
 from ..utils.rank_card import send_rank
@@ -67,7 +67,7 @@ async def point24_rank_group(bot: Bot, ev: Event) -> None:
     if is_private(ev):
         await bot.send(
             panel(
-                "私聊没有本群排行，发 `#24点排行` 看全服榜。",
+                f"私聊没有本群排行，发 `{cmd_text('24点排行')}` 看全服榜。",
                 [[btn("全服排行", "24点排行"), btn("24点", "24点")]],
             )
         )

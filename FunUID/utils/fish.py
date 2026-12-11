@@ -14,7 +14,7 @@ from typing import Dict, List, Tuple, Optional, Sequence
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import ActionResult, hr, btn, tip, panel, with_image
+from ..utils.msg import ActionResult, hr, btn, tip, panel, cmd_text, with_image
 from ..utils.data import (
     FISH,
     WATERS,
@@ -271,9 +271,9 @@ def _bait_label(used_plus: bool) -> str:
 def _rod_label(rod: Optional[RodTier], left: int, broken: bool) -> str:
     """卡片上那行鱼竿说明。"""
     if rod is None:
-        return "徒手（无加成，`#商店 鱼竿` 有卖）"
+        return f"徒手（无加成，`{cmd_text('商店 鱼竿')}` 有卖）"
     if broken:
-        return f"**{rod.name}鱼竿断了**（耐久耗尽，`#商店 鱼竿` 换一根）"
+        return f"**{rod.name}鱼竿断了**（耐久耗尽，`{cmd_text('商店 鱼竿')}` 换一根）"
     return f"{rod.name}鱼竿（×{rod.boost:g}，剩 **{left}** 竿）"
 
 
@@ -299,7 +299,7 @@ async def do_cast(
         if charm_left <= 0:
             return ActionResult(
                 tip(
-                    "🎏 你手上没有渔汛符，用不了这一竿。`#商店 道具` 里 250 积分一张。",
+                    f"🎏 你手上没有渔汛符，用不了这一竿。`{cmd_text('商店 道具')}` 里 250 积分一张。",
                     [[btn("商店 道具", "商店 道具"), btn("抛竿", "抛竿")]],
                 )
             )
@@ -331,7 +331,7 @@ async def do_cast(
     unlocked = await unlocked_waters(user_id, bot_id, group_id)
     if not is_water_unlocked(water, unlocked):
         return ActionResult(tip(
-            f"{WATERS[water].name} 还没解锁：`#解锁钓点 {WATERS[water].name.split(' ')[-1]}` "
+            f"{WATERS[water].name} 还没解锁：`{cmd_text('解锁钓点')} {WATERS[water].name.split(' ')[-1]}` "
             f"花 {WATERS[water].unlock_merit} 功德或积分买断。",
             [[btn("换钓点", "钓点"), btn("敲木鱼攒功德", "木鱼")]],
         ))
@@ -374,7 +374,7 @@ async def do_cast(
             return ActionResult(
                 tip(
                     f"🎣 鱼饵用完了（每天送 {daily_bait} 个）。\n"
-                    f"发 `#买鱼饵` 用积分买，高级饵在 `#商店 材料`。",
+                    f"发 `{cmd_text('买鱼饵')}` 用积分买，高级饵在 `{cmd_text('商店 材料')}`。",
                     [[btn("买鱼饵", "买鱼饵"), btn("商店 材料", "商店 材料")]],
                 )
             )
@@ -507,14 +507,18 @@ async def do_cast(
     if boost > 1:
         lines.append(f"🎯 这一竿稀有率合计 **×{boost:g}**")
     if rod_broken and rod is not None:
-        lines.extend(["", f"💔 **{rod.name}鱼竿耐久耗尽，断了。** 去 `#商店 鱼竿` 换一根。"])
+        lines.extend(["", f"💔 **{rod.name}鱼竿耐久耗尽，断了。** 去 `{cmd_text('商店 鱼竿')}` 换一根。"])
 
     # 攒着符没用的玩家，顺着卡片提醒一句（只在没自动用的时候说）
     if not used_charm and not cfg_bool("fish_charm_auto"):
         charm_left = await FunItem.get_count(user_id, bot_id, group_id, "charm_rare")
         if charm_left > 0:
             lines.extend(
-                ["", f"🎏 你还压着 **{charm_left}** 张渔汛符，发 `#用符` 能让下一竿稀有率再 ×{CHARM_RARE_BOOST:g}。"]
+                [
+                    "",
+                    f"🎏 你还压着 **{charm_left}** 张渔汛符，"
+                    f"发 `{cmd_text('用符')}` 能让下一竿稀有率再 ×{CHARM_RARE_BOOST:g}。",
+                ]
             )
 
     lines.extend([
@@ -570,7 +574,7 @@ async def rod_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
         ])
 
     if not current:
-        current = "徒手（没有加成，`#商店 鱼竿` 买一根）"
+        current = f"徒手（没有加成，`{cmd_text('商店 鱼竿')}` 买一根）"
 
     content = "\n".join([
         "## 🎣 我的鱼竿",
@@ -614,7 +618,7 @@ async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Mess
     if not stock:
         return panel(
             "## 🎒 我的仓库\n\n> 仓库是空的，先去抛几竿。\n\n"
-            "> 钓到的鱼和物品会先进仓库，`#出售 <名字>` 能换积分。",
+            f"> 钓到的鱼和物品会先进仓库，`{cmd_text('出售 <名字>')}` 能换积分。",
             [[btn("抛竿", "抛竿"), btn("图鉴", "图鉴")]],
         )
 
@@ -656,7 +660,7 @@ async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Mess
     caption = "\n".join([
         f"> 可出售总价值 **{num(total_value)}** 积分",
         "",
-        "`#出售 <名字> [数量]` 卖指定物品；`#出售 全部` 一键清仓。",
+        f"`{cmd_text('出售 <名字> [数量]')}` 卖指定物品；`{cmd_text('出售 全部')}` 一键清仓。",
     ])
     buttons = [
         [btn("抛竿", "抛竿"), btn("图鉴", "图鉴"), btn("鱼竿", "鱼竿")],
@@ -682,7 +686,7 @@ async def sell_items(
     if not keyword:
         # 空关键字不等于全卖：误发 `#出售` 不该一键清仓
         return tip(
-            "要卖什么？`#出售 <名字> [数量]` 卖指定物品，`#出售 全部` 一键清仓。",
+            f"要卖什么？`{cmd_text('出售 <名字> [数量]')}` 卖指定物品，`{cmd_text('出售 全部')}` 一键清仓。",
             [[btn("仓库", "仓库"), btn("全部出售", "出售 全部")], [btn("抛竿", "抛竿")]],
         )
     targets: List[str] = []
@@ -708,7 +712,7 @@ async def sell_items(
             ]
             if not fuzzy:
                 return tip(
-                    f"仓库里没有「{keyword}」。发 `#仓库` 看看有什么。",
+                    f"仓库里没有「{keyword}」。发 `{cmd_text('仓库')}` 看看有什么。",
                     [[btn("仓库", "仓库"), btn("抛竿", "抛竿")]],
                 )
             if len(fuzzy) > 1:
@@ -866,7 +870,7 @@ async def unlock_water(
                 "",
                 f"花费：**{num(price)}** {unit}（一次买断，永久有效）",
                 "",
-                f"> 已经切到 {water.name}，直接 `#抛竿` 就行。",
+                f"> 已经切到 {water.name}，直接 `{cmd_text('抛竿')}` 就行。",
             ]
         ),
         [
@@ -1022,7 +1026,7 @@ async def fish_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
                 ["抛竿券", _ticket_summary(inventory)],
                 [
                     "渔汛符",
-                    f"**{inventory.get('charm_rare', 0)}** 张（`#用符` 用）"
+                    f"**{inventory.get('charm_rare', 0)}** 张（`{cmd_text('用符')}` 用）"
                     if inventory.get("charm_rare")
                     else "无",
                 ],
@@ -1085,8 +1089,8 @@ async def keybox_panel(user_id: str, bot_id: str, group_id: str) -> List[Message
     lines.extend(
         [
             "",
-            "**合成**：`#合成钥匙 普通`",
-            "**购买**：`#买钥匙 传说 2`（积分）/ `#买钥匙 传说 2 功德`",
+            f"**合成**：`{cmd_text('合成钥匙 普通')}`",
+            f"**购买**：`{cmd_text('买钥匙 传说 2')}`（积分）/ `{cmd_text('买钥匙 传说 2 功德')}`",
         ]
     )
 

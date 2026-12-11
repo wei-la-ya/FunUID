@@ -20,7 +20,7 @@ from gsuid_core.message_models import Button
 from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
-from .msg import btn, tip, panel, at_head, with_image, at_panel_head
+from .msg import btn, tip, panel, at_head, cmd_text, with_image, at_panel_head
 from .recall import MsgId, recall
 from .adapter import is_rich
 from .cooldown import RoundCooldown
@@ -396,12 +396,12 @@ async def play(
         if left > 0:
             await bot.send(_cooldown_tip(left, user_id, group_chat))
             return
-        await _send_board(_start(key, bot, group_chat), "你执黑先手，发 `#五子棋 H8` 落子")
+        await _send_board(_start(key, bot, group_chat), f"你执黑先手，发 `{cmd_text('五子棋 H8')}` 落子")
         return
 
     spot = parse_coord(arg)
     if spot is None:
-        await bot.send(at_msgs + tip(f"{at}坐标是 A1 ~ O15，例如 `#五子棋 H8`。", [[_move_button()]]))
+        await bot.send(at_msgs + tip(f"{at}坐标是 A1 ~ O15，例如 `{cmd_text('五子棋 H8')}`。", [[_move_button()]]))
         return
 
     game = GAMES.get(key)
