@@ -8,6 +8,7 @@
 这种已经删掉了，换成真正的巨物。
 """
 
+import zlib
 from typing import Dict, List, Tuple, Optional
 from dataclasses import field, dataclass
 
@@ -200,6 +201,77 @@ BASE_FISH: List[Fish] = [
 # 变体前缀：给每条基础鱼派生 9 个同族变体（图鉴总量 ×10）
 VARIANT_PREFIXES: Tuple[str, ...] = ("斑", "银", "赤", "暗", "雾", "星", "古", "王", "巨")
 
+# 每个前缀一套说法（``{name}`` = 本体名，每句都带上，渲染出来条条不同）。
+# 以前所有变种共用一句模板（「X」的同族变种，Y字辈，个头比本体更倔），
+# 钓十条有九条是同一句；现在按前缀分池，再按鱼 id 稳定挑一句，同一条鱼每次都是同一句。
+# 措辞刻意不写「条 / 鳞片 / 嘴里」这类只有鱼才成立的词：本体里还有旧拖鞋、水草一捆、
+# 温泉馒头这种杂物，用同一套说法也不会穿帮。
+VARIANT_NOTES: Dict[str, Tuple[str, ...]] = {
+    "斑": (
+        "身上一块一块的斑，{name}里就数它最花。",
+        "斑得很有想法，{name}见了都得愣一下。",
+        "斑点密密麻麻，{name}的远房花斑款。",
+        "{name}的花斑款，斑的位置谁跟谁都不一样。",
+        "远看像撒了一把芝麻，{name}里最花的。",
+    ),
+    "银": (
+        "通体银亮，像刚从月光里捞出来的{name}。",
+        "银得发亮，{name}里最体面的。",
+        "一身银光，{name}站在它旁边都显得灰。",
+        "银光在手里晃了一下，{name}的阔亲戚。",
+        "像镀了一层月光，{name}里最亮的。",
+    ),
+    "赤": (
+        "红得像被煮过，{name}里脾气最冲的。",
+        "一身赤色，别的{name}见了要让路。",
+        "赤得发亮，像刚从火里捞出来的{name}。",
+        "{name}的赤色款，颜色比它的脾气还硬。",
+        "红得发烫，{name}里最不好惹的。",
+    ),
+    "暗": (
+        "颜色沉得像墨，{name}里最不爱见光的。",
+        "暗到看不清细节，只看得清是{name}。",
+        "藏在阴影里，{name}的影子都比它亮。",
+        "一身暗色，钓上来才看清是{name}。",
+        "黑得像从水底捞上来的{name}。",
+    ),
+    "雾": (
+        "身上带着一层水汽，{name}像刚从雾里走出来。",
+        "雾蒙蒙的{name}，擦干了还是看不清。",
+        "出水时带出一团白雾，{name}的雾里亲戚。",
+        "像被雾泡过，{name}的轮廓都是软的。",
+        "裹着一层白汽，{name}像没睡醒。",
+    ),
+    "星": (
+        "身上落着细碎的星光，{name}里最亮的。",
+        "身上有点点微光，像把星星和{name}一起钓上来了。",
+        "星光在它身上一闪一闪，{name}的星字辈。",
+        "像把一小片夜空带在身上，{name}的远房。",
+        "夜里会发光的{name}，身上一串小亮点。",
+    ),
+    "古": (
+        "老得不成样子，{name}里最有故事的。",
+        "一身旧痕，{name}见了得叫一声前辈。",
+        "不知道存在了多少年的{name}，钩子都磨钝了。",
+        "一副老骨头，{name}的祖辈。",
+        "边角都磨圆了，{name}里最老的。",
+    ),
+    "王": (
+        "这片水域的{name}之王，别的鱼见了绕道。",
+        "{name}里称王的那位，气场比个头大。",
+        "它一出现，周围一圈的{name}都不动了。",
+        "{name}的王，钩子差点被它带跑。",
+        "所有{name}都得让它三分。",
+    ),
+    "巨": (
+        "比同类大一圈，{name}里的巨物。",
+        "大得离谱，{name}里最占地方的。",
+        "出水时像提上来一袋沙，{name}的放大版。",
+        "个头压过所有{name}，桶都快装不下。",
+        "顶得上三条{name}，拉上来手都酸。",
+    ),
+}
+
 # 通用物品池：每个水域都会掉，rarity 决定它有多难出（也决定卖价）。
 # 20 件按档分布：普通 6 / 稀有 6 / 史诗 5 / 传说 2 / 珍品 1。
 # 索引顺序 = sprite id（item-00 … item-19），**只能追加、不能重排**，否则图和名字会错位。
@@ -238,6 +310,13 @@ def _upgrade(rarity: str, steps: int) -> str:
     return RARITY_LADDER[min(len(RARITY_LADDER) - 1, index + steps)]
 
 
+def _variant_desc(fish: Fish, prefix: str, index: int) -> str:
+    """变种说明：按前缀分池挑一句，同一条鱼固定（按 id 取模，不随重启变）。"""
+    pool = VARIANT_NOTES[prefix]
+    pick = (zlib.crc32(fish.id.encode()) + index) % len(pool)
+    return pool[pick].format(name=fish.name)
+
+
 def _build_catalog(base: List[Fish]) -> List[Fish]:
     """基础鱼 × 10（本体 + 9 个变体）+ 每个水域 10 件物品。"""
     catalog: List[Fish] = list(base)
@@ -256,7 +335,7 @@ def _build_catalog(base: List[Fish]) -> List[Fish]:
                     emoji=fish.emoji,
                     water=fish.water,
                     rarity=_upgrade(fish.rarity, 1 if index >= 8 else 0),
-                    desc=f"「{fish.name}」的同族变种，{prefix}字辈，个头比本体更倔。",
+                    desc=_variant_desc(fish, prefix, index),
                 )
             )
 

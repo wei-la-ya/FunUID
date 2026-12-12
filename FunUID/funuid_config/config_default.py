@@ -74,10 +74,34 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         data=2,
         max_value=60,
     ),
+    "fish_bite_delay_min": GsIntConfig(
+        title="咬钩延迟下限（秒）",
+        desc="抛竿后至少等这么久才出六个按钮；与上限一起决定随机区间",
+        data=3,
+        max_value=30,
+    ),
+    "fish_bite_delay_max": GsIntConfig(
+        title="咬钩延迟上限（秒）",
+        desc="抛竿后最多等这么久出六个按钮；小于下限就按下限算",
+        data=5,
+        max_value=60,
+    ),
+    "fish_bite_window": GsIntConfig(
+        title="咬钩后限时（秒）",
+        desc="六个按钮出现后这么多秒内点中 🎣 才算钓上来；点错 / 超时都算空军（鱼饵照扣）",
+        data=30,
+        max_value=300,
+    ),
+    "fish_bag_lines": GsIntConfig(
+        title="背包最多列几条",
+        desc="背包里的可交互文本最多列多少种物品（单价高的排前面），多了刷屏",
+        data=30,
+        max_value=200,
+    ),
     "fish_miss_chance": GsFloatConfig(
         title="空军概率",
-        desc="一竿什么都钓不到的概率（0~0.9，默认 0.08）。空军只消耗鱼饵，"
-        "不消耗稀有券和渔汛符，也不给功德",
+        desc="一竿压根没咬钩的概率（0~0.9，默认 0.08）：不出按钮，到点直接空军。"
+        "空军只消耗鱼饵，不消耗稀有券和渔汛符，也不给功德",
         data=0.08,
         max_value=0.9,
     ),

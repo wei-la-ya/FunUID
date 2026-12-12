@@ -1,6 +1,6 @@
 {
   "钓鱼": {
-    "desc": "7 个钓点、1340 条图鉴（鱼 + 物品，含珍品）；每天送 5 个鱼饵；渔汛符/抛竿券在抛竿时自动生效",
+    "desc": "发 #钓鱼 抛竿，3~5 秒后出六个按钮，30 秒内点中 🎣 才算钓上来；7 个钓点、1340 条图鉴（鱼 + 物品，含珍品）；每天送 5 个鱼饵；渔汛符/抛竿券在钓到时自动生效",
     "data": [
       {
         "name": "钓鱼",
@@ -12,6 +12,13 @@
       {
         "name": "抛竿",
         "eg": "#抛竿",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "钓鱼主页",
+        "eg": "#钓鱼主页",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -87,8 +94,8 @@
         "need_admin": false
       },
       {
-        "name": "我的仓库",
-        "eg": "#仓库",
+        "name": "背包",
+        "eg": "#背包",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false

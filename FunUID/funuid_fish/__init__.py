@@ -1,17 +1,27 @@
-"""FunUID 钓鱼命令：抛竿 / 钓点 / 图鉴 / 钥匙 / 开箱。"""
+"""FunUID 钓鱼命令：抛竿（限时点 🎣）/ 钓点 / 图鉴 / 钥匙 / 开箱 / 背包。
+
+| 命令 | 行为 |
+| --- | --- |
+| `#钓鱼` / `#抛竿` | 抛一竿：公告 → 3~5 秒后出六个按钮 → 30 秒内点中 🎣 才算钓上来 |
+| `#钓鱼主页` | 钓鱼主面板（功德 / 图鉴 / 鱼饵 / 券） |
+| `#背包` / `#仓库` | 背包：可交互文本，点名字卖一条 |
+| `fk|sid|nonce|下标` | 点六个按钮的内部回调（按钮 data 变成消息后进正则） |
+"""
 
 from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
-from ..utils.hub import buy_key, open_box, craft_key, maybe_drop_fragment
-from ..utils.msg import btn, tip, cmd_text, append_text
+from ..utils.hub import buy_key, open_box, craft_key
+from ..utils.msg import btn, tip, cmd_text, with_image
 from ..utils.data import RARITY_ALIAS, tier_from_text
 from ..utils.fish import (
-    do_cast,
+    click,
+    start,
     buy_bait,
     rod_panel,
     fish_panel,
+    parse_sell,
     sell_items,
     water_list,
     dex_of_water,
@@ -22,8 +32,9 @@ from ..utils.fish import (
     warehouse_panel,
     achievement_panel,
 )
+from ..utils.adapter import is_rich, button_only_tip
 from ..utils.botfilter import FunSV
-from ..utils.event_fields import gid, sender_name
+from ..utils.event_fields import gid, is_private, sender_name
 from ..utils.database.models import FunItem, FunFishStat
 
 sv_fish: SV = FunSV("FunUID 钓鱼", pm=6, priority=5)
@@ -59,27 +70,75 @@ WATER_ALIAS = {
 }
 
 
-@sv_fish.on_fullmatch(("钓鱼", "钓鱼主页"), block=True)
-async def fish_home(bot: Bot, ev: Event) -> None:
-    """钓鱼主面板。
+async def _cast(
+    bot: Bot,
+    ev: Event,
+    force_ticket: bool = False,
+    force_charm: bool = False,
+) -> None:
+    """抛一竿的公共出口：纯按钮玩法先拦无键盘适配器，再交给 ``start``。"""
+    # 纯按钮玩法：OneBot 等没有键盘的适配器直接不给玩
+    if not is_rich(str(ev.bot_id)):
+        await bot.send(button_only_tip())
+        return
 
-    用 on_fullmatch 而非 on_command：on_command 是 ``msg.startswith(head)``，
-    ``#钓鱼`` 会把 ``钓鱼首页``（串联主页）也吃掉。
+    messages = await start(
+        bot,
+        str(ev.user_id),
+        sender_name(ev),
+        str(ev.bot_id),
+        gid(ev),
+        group_chat=not is_private(ev),
+        force_ticket=force_ticket,
+        force_charm=force_charm,
+    )
+    # 冷却中 / 未开启 / 没饵这类提示由 start() 返回，必须发出去；
+    # 正常开局时公告已经由 start() 自己发了，这里是空列表
+    if messages:
+        await bot.send(messages)
+
+
+@sv_fish.on_fullmatch(("钓鱼", "抛竿", "钓一竿", "再抛一竿", "再钓一次"), block=True)
+async def fish_start(bot: Bot, ev: Event) -> None:
+    """抛一竿：先发「抛竿～」公告，3~5 秒后出六个按钮，30 秒内点中 🎣 才算钓上来。
+
+    用 on_fullmatch 而不是 on_command：``#钓鱼`` 不能再吃掉 ``钓鱼主页``。
     """
+    await _cast(bot, ev)
+
+
+@sv_fish.on_regex(r"^#?fk\|([0-9a-f]+)\|([0-9a-f]+)\|(\d+)$", block=True)
+async def fish_click(bot: Bot, ev: Event) -> None:
+    """点六个按钮里的一个：正则分组取 sid / nonce / 下标。
+
+    群聊里只有抛竿本人点得动（按钮带「指定用户」权限 + 这里再校验一次）；
+    私聊不校验。
+    """
+    if len(ev.regex_group) < 3:
+        return
+
+    sid = ev.regex_group[0]
+    nonce = ev.regex_group[1]
+    raw_index = ev.regex_group[2]
+    if not raw_index.isdigit():
+        return
+
+    image, messages = await click(
+        sid,
+        nonce,
+        int(raw_index),
+        str(ev.user_id),
+        str(ev.bot_id),
+        group_chat=not is_private(ev),
+    )
+    if image is not None or messages:
+        await bot.send(with_image(image, messages or []))
+
+
+@sv_fish.on_fullmatch("钓鱼主页", block=True)
+async def fish_home(bot: Bot, ev: Event) -> None:
+    """钓鱼主面板。"""
     await bot.send(await fish_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
-
-
-@sv_fish.on_command(("抛竿", "钓一竿", "再抛一竿"))
-async def fish_cast(bot: Bot, ev: Event) -> None:
-    """抛一竿，并顺带判一次钥匙碎片。"""
-    user_id = str(ev.user_id)
-    bot_id = str(ev.bot_id)
-    group_id = gid(ev)
-
-    # sender_name 可能返回空串（私聊 / 适配器没给昵称），属正常情况
-    result = await do_cast(user_id, bot_id, group_id, sender_name(ev))
-    frag_tip = await maybe_drop_fragment(user_id, bot_id, group_id) if result.succeeded else ""
-    await bot.send(append_text(result.messages, frag_tip))
 
 
 @sv_fish.on_fullmatch(("鱼竿", "我的鱼竿", "钓竿"), block=True)
@@ -174,7 +233,7 @@ async def fish_key(bot: Bot, ev: Event) -> None:
 
 @sv_fish.on_fullmatch(("仓库", "我的仓库", "背包"), block=True)
 async def fish_warehouse(bot: Bot, ev: Event) -> None:
-    """我的仓库：钓到的东西都能卖。"""
+    """背包：可交互文本，钓到的东西都能卖。"""
     await bot.send(
         await warehouse_panel(str(ev.user_id), str(ev.bot_id), gid(ev))
     )
@@ -183,10 +242,7 @@ async def fish_warehouse(bot: Bot, ev: Event) -> None:
 @sv_fish.on_command(("出售", "卖出"))
 async def fish_sell(bot: Bot, ev: Event) -> None:
     """``#出售 鲫鱼 2`` / ``#出售 全部``。"""
-    raw = str(ev.text or "").strip()
-    digits = "".join(ch for ch in raw if ch.isdigit())
-    amount = int(digits) if digits else 1
-    keyword = "".join(ch for ch in raw if not ch.isdigit()).strip()
+    keyword, amount = parse_sell(str(ev.text or ""))
     await bot.send(
         await sell_items(
             str(ev.user_id), str(ev.bot_id), gid(ev), keyword, amount
@@ -209,30 +265,13 @@ async def fish_use_ticket(bot: Bot, ev: Event) -> None:
             )
         )
         return
-    result = await do_cast(user_id, bot_id, group_id, sender_name(ev), force_ticket=True)
-    frag_tip = await maybe_drop_fragment(user_id, bot_id, group_id) if result.succeeded else ""
-    await bot.send(append_text(result.messages, frag_tip))
+    await _cast(bot, ev, force_ticket=True)
 
 
 @sv_fish.on_fullmatch(("用符", "用渔汛符"))
 async def fish_use_charm(bot: Bot, ev: Event) -> None:
     """手动用一张渔汛符抛一竿：这一竿稀有率再 ×3（与券/世界事件乘算）。"""
-    user_id = str(ev.user_id)
-    bot_id = str(ev.bot_id)
-    group_id = gid(ev)
-    if await FunItem.get_count(user_id, bot_id, group_id, "charm_rare") <= 0:
-        await bot.send(
-            tip(
-                f"🎏 你还没有渔汛符。`{cmd_text('商店 道具')}` 里 250 积分一张。",
-                [[btn("商店 道具", "商店 道具"), btn("抛竿", "抛竿")]],
-            )
-        )
-        return
-    result = await do_cast(
-        user_id, bot_id, group_id, sender_name(ev), force_charm=True
-    )
-    frag_tip = await maybe_drop_fragment(user_id, bot_id, group_id) if result.succeeded else ""
-    await bot.send(append_text(result.messages, frag_tip))
+    await _cast(bot, ev, force_charm=True)
 
 
 @sv_fish_key.on_command("开宝箱")
