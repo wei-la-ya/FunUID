@@ -2,10 +2,13 @@
 
 | 命令 | 行为 |
 | --- | --- |
-| `#钓鱼` / `#抛竿` | 抛一竿：公告 → 3~5 秒后出六个按钮 → 30 秒内点中 🎣 才算钓上来 |
+| `#钓鱼` / `#抛竿` | 抛一竿：公告 → 3~5 秒后提示上钩 → 30 秒内点中 🎣 才算钓上来 |
 | `#钓鱼主页` | 钓鱼主面板（功德 / 图鉴 / 鱼饵 / 券） |
 | `#背包` / `#仓库` | 背包：可交互文本，点名字卖一条 |
 | `fk|sid|nonce|下标` | 点六个按钮的内部回调（按钮 data 变成消息后进正则） |
+
+没有键盘的适配器（OneBot 等）按钮没得点：咬钩提示会写成文字，
+玩家在窗口内**再发一次 `#钓鱼`** 就是收竿，机制与窗口和有键盘时一样。
 """
 
 from gsuid_core.sv import SV
@@ -19,6 +22,7 @@ from ..utils.fish import (
     click,
     start,
     buy_bait,
+    hook_text,
     rod_panel,
     fish_panel,
     parse_sell,
@@ -32,7 +36,7 @@ from ..utils.fish import (
     warehouse_panel,
     achievement_panel,
 )
-from ..utils.adapter import is_rich, button_only_tip
+from ..utils.adapter import is_rich
 from ..utils.botfilter import FunSV
 from ..utils.event_fields import gid, is_private, sender_name
 from ..utils.database.models import FunItem, FunFishStat
@@ -76,17 +80,26 @@ async def _cast(
     force_ticket: bool = False,
     force_charm: bool = False,
 ) -> None:
-    """抛一竿的公共出口：纯按钮玩法先拦无键盘适配器，再交给 ``start``。"""
-    # 纯按钮玩法：OneBot 等没有键盘的适配器直接不给玩
-    if not is_rich(str(ev.bot_id)):
-        await bot.send(button_only_tip())
-        return
+    """抛一竿的公共出口。
+
+    没有键盘的适配器（OneBot 等）按钮没得点：咬钩后**再发一次 `#钓鱼`** 就是收竿，
+    所以先看本人有没有一竿正在咬钩窗口里，有就结算掉，没有才按抛竿处理。
+    """
+    user_id = str(ev.user_id)
+    bot_id = str(ev.bot_id)
+
+    if not is_rich(bot_id):
+        hooked = await hook_text(user_id, bot_id)
+        if hooked is not None:
+            image, messages = hooked
+            await bot.send(with_image(image, messages or []))
+            return
 
     messages = await start(
         bot,
-        str(ev.user_id),
+        user_id,
         sender_name(ev),
-        str(ev.bot_id),
+        bot_id,
         gid(ev),
         group_chat=not is_private(ev),
         force_ticket=force_ticket,
@@ -100,7 +113,9 @@ async def _cast(
 
 @sv_fish.on_fullmatch(("钓鱼", "抛竿", "钓一竿", "再抛一竿", "再钓一次"), block=True)
 async def fish_start(bot: Bot, ev: Event) -> None:
-    """抛一竿：先发「抛竿～」公告，3~5 秒后出六个按钮，30 秒内点中 🎣 才算钓上来。
+    """抛一竿：先发「抛竿～」公告，3~5 秒后提示上钩，30 秒内点中 🎣 才算钓上来。
+
+    有键盘的适配器发六个按钮；没有键盘的发文字，玩家在窗口内再发一次 `#钓鱼` 收竿。
 
     用 on_fullmatch 而不是 on_command：``#钓鱼`` 不能再吃掉 ``钓鱼主页``。
     """

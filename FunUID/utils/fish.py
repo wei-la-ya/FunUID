@@ -336,6 +336,10 @@ class Round:
     force_charm: bool = False
     # 按钮出现后多久内点中才算数（开局读一次配置，结算口径固定）
     window: int = 30
+    # 适配器有没有键盘按钮：没有就发文字提示，玩家「再发一次 #钓鱼」当收竿
+    rich: bool = True
+    # 这一竿发出去的按钮消息要不要撤回（文字提示没有按钮可点，不撤）
+    recallable: bool = True
     # 按钮消息正在发送（可能已送达但 send 还没返回）：此间的点击等锚点落定再判
     sending: bool = False
     revealed: bool = False
@@ -421,9 +425,11 @@ def _finish(round_: Round) -> None:
     """结算入口统一调：摘掉这一竿，并**异步**撤回按钮消息。
 
     撤回排在结算之后、单独任务里跑：撤回失败或卡住都不影响结算。
+    文字提示（无键盘适配器）没有按钮可点，不撤。
     """
     _drop(round_)
-    TASKS.schedule(_recall_later(round_))
+    if round_.recallable:
+        TASKS.schedule(_recall_later(round_))
 
 
 def _window() -> int:
@@ -534,7 +540,10 @@ async def _settle_miss(round_: Round, reason: str) -> Tuple[Optional[bytes], Lis
     dex_owned = len(await FunFishRecord.get_dex(user_id, bot_id, group_id))
 
     lines = ["## 🎣 空军", "", f"> {random.choice(MISS_LINES)}"]
-    reason_line = _MISS_REASON.get(reason, "")
+    if reason == "timeout" and not round_.rich:
+        reason_line = "没来得及收竿，鱼跑了。"
+    else:
+        reason_line = _MISS_REASON.get(reason, "")
     if reason_line:
         lines.append(f"> {reason_line}")
     lines.extend([
@@ -803,6 +812,7 @@ async def start(
         force_ticket=force_ticket,
         force_charm=force_charm,
         window=_window(),
+        rich=is_rich(bot_id),
         bot=bot,
     )
 
@@ -831,7 +841,11 @@ async def start(
 
 
 async def _reveal(bot: Bot, sid: str) -> None:
-    """延迟到点后把六个按钮发出来；压根没咬钩的那种直接发空军。"""
+    """延迟到点后把咬钩提示发出来；压根没咬钩的那种直接发空军。
+
+    有键盘的适配器发六个按钮；没有键盘的发一句文字，玩家在窗口内
+    **再发一次 `#钓鱼`** 就当收竿（见 ``hook_text``）。
+    """
     round_ = ROUNDS.get(sid)
     if round_ is None:
         return
@@ -855,16 +869,29 @@ async def _reveal(bot: Bot, sid: str) -> None:
     # 锚点 = send 调用起点：确定性地早于任何点击，不受回执等待影响
     target.appear_at = time.monotonic()
     try:
-        ids = await bot.send(
-            at_msgs
-            + panel(
-                f"{at}🐟 上钩了！{target.window} 秒内点 {HOOK}！",
-                _grid_rows(target),
-            ),
-            wait_recall=True,
-        )
+        if target.rich:
+            ids = await bot.send(
+                at_msgs
+                + panel(
+                    f"{at}🐟 上钩了！{target.window} 秒内点 {HOOK}！",
+                    _grid_rows(target),
+                ),
+                wait_recall=True,
+            )
+        else:
+            # 无键盘适配器：按钮没得点，改成文字提示；这条没有按钮可点，不用撤回
+            target.recallable = False
+            ids = await bot.send(
+                at_msgs
+                + [
+                    text_msg(
+                        f"{at}🐟 上钩了！{target.window} 秒内再发一次 "
+                        f"`{cmd_text('钓鱼')}` 收竿！"
+                    )
+                ]
+            )
     except Exception as exc:  # noqa: BLE001 - 发送失败也要放行超时协程，别永久挂起
-        logger.warning(f"[FunUID] 钓鱼按钮发送失败: {exc}")
+        logger.warning(f"[FunUID] 钓鱼咬钩提示发送失败: {exc}")
         target.sending = False
         target.reveal_event.set()
         _drop(target)
@@ -878,7 +905,8 @@ async def _reveal(bot: Bot, sid: str) -> None:
     round_ = ROUNDS.get(sid)
     if round_ is None or round_.done:
         # send 期间这竿已经结算（点得太快，id 还没拿到）：这里补撤回
-        TASKS.schedule(_recall_later(target))
+        if target.recallable:
+            TASKS.schedule(_recall_later(target))
         return
 
     round_.revealed = True
@@ -972,6 +1000,40 @@ async def click(
     _finish(round_)
     if index != round_.target:
         return await _settle_miss(round_, "wrong")
+    return await _settle_catch(round_)
+
+
+async def hook_text(
+    user_id: str, bot_id: str
+) -> Optional[Tuple[Optional[bytes], List[Message]]]:
+    """无键盘适配器上的「收竿」：这一竿正在咬钩窗口里，就当点中了 🎣。
+
+    返回 ``None`` = 没有可收的竿（还没咬钩 / 这一竿已经结束 / 压根没有竿），
+    调用方照常走抛竿；返回 ``(鱼图, 结算消息)`` = 这一竿结算掉了。
+
+    只认**本人**的竿：群聊里别人发 `#钓鱼` 只会自己开一竿，替不了你收竿。
+    """
+    round_ = _round_of(user_id, bot_id)
+    if round_ is None or round_.done:
+        return None
+
+    if not round_.revealed:
+        if not round_.sending:
+            return None  # 鱼还没咬钩
+        # 咬钩提示可能已送达但 send 还没返回：等锚点落定再判
+        try:
+            await asyncio.wait_for(round_.reveal_event.wait(), timeout=11.0)
+        except asyncio.TimeoutError:
+            pass
+        round_ = ROUNDS.get(round_.sid)
+        if round_ is None or round_.done or not round_.revealed:
+            return None
+
+    if time.monotonic() - round_.appear_at > round_.window:
+        _finish(round_)
+        return await _settle_miss(round_, "timeout")
+
+    _finish(round_)
     return await _settle_catch(round_)
 
 
