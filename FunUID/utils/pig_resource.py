@@ -23,15 +23,18 @@ BUNDLED_CATALOG: Path = PLUGIN_ROOT / 'resources' / 'pig.json'
 _RESOURCE_ROOT: Path = RESOURCE_DIR.resolve()
 _SYNC_LOCK = asyncio.Lock()
 BATCH = 8
+
 class Pig(TypedDict):
     id: str
     name: str
     description: str
     analysis: str
+
 class VariantLevel(TypedDict):
     image: str
     description: str
     analysis: str
+
 class SyncResult(TypedDict):
     ok: bool
     version: str
@@ -40,6 +43,7 @@ class SyncResult(TypedDict):
     skipped: int
     failed: int
     dir: str
+
 @dataclass
 class Appearance:
     description: str
@@ -63,6 +67,7 @@ def catalog_path() -> Path:
     return BUNDLED_CATALOG
 def has_images() -> bool:
     return IMAGE_DIR.is_dir() and any(IMAGE_DIR.iterdir())
+
 class FileEntry(TypedDict):
     path: str
     size: int

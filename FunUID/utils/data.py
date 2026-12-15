@@ -13,6 +13,7 @@ RARITY: Dict[str, Rarity] = {'common': Rarity('common', '普通', 1000, '⭐'), 
     ), 'epic': Rarity('epic', '史诗', 55, '⭐⭐⭐'), 'legend': Rarity('legend', '传说', 12, '⭐⭐⭐⭐'),
     'treasure': Rarity('treasure', '珍品', 30, '⭐⭐⭐⭐⭐')}
 RARITY_LADDER: Tuple[str, ...] = ('common', 'rare', 'epic', 'legend', 'treasure')
+
 @dataclass(frozen=True)
 class Water:
     key: str
@@ -24,6 +25,7 @@ WATERS: Dict[str, Water] = {'pond': Water('pond', '🏞️ 村口池塘', '水�
     'sea', '🌊 断崖外海', '风浪大，鱼也大', 2000), 'spring': Water('spring', '♨️ 硫磺温泉', '水是热的，鱼也是热的', 3500
     ), 'mist': Water('mist', '🌫️ 雾隐沼泽', '看不清脚下，也看不清钩上', 6000), 'abyss': Water('abyss', '🕳️ 无光深渊',
     '钓上来的东西不一定有眼睛', 10000)}
+
 @dataclass(frozen=True)
 class Fish:
     id: str
@@ -180,6 +182,7 @@ def pool_of(water: str) -> List[Fish]:
     return [fish for fish in FISH if fish.water == water]
 def rarity_of(key: str) -> Rarity:
     return RARITY[key] if key in RARITY else RARITY['common']
+
 @dataclass(frozen=True)
 class ChestTier:
     key: str
@@ -199,6 +202,7 @@ RARITY_ALIAS: Dict[str, str] = {'普通': 'common', '常见': 'common', 'common'
     '全部': 'all', 'all': 'all'}
 def water_item(key: str) -> str:
     return f'water_{key}'
+
 @dataclass(frozen=True)
 class RodTier:
     key: str
@@ -217,6 +221,7 @@ ROD_TIERS: List[RodTier] = [RodTier('common', '普通', '🎣', 'rod_common', 1.
     '竿身泛着暗光，拿在手里水自己会让路。')]
 ROD_BY_KEY: Dict[str, RodTier] = {tier.key: tier for tier in ROD_TIERS}
 ROD_BY_ITEM: Dict[str, RodTier] = {tier.item: tier for tier in ROD_TIERS}
+
 @dataclass(frozen=True)
 class BaitTier:
     key: str
@@ -229,6 +234,7 @@ class BaitTier:
 BAIT_TIERS: List[BaitTier] = [BaitTier('plain', '普通', '🪱', 'bait', 1.0, 15, '每天免费送，钓什么都靠它。'), BaitTier(
     'plus', '高级', '🦐', 'bait_plus', 1.3, 60, '鲜虾做的，腥味重；稀有以上的鱼更买账。')]
 BAIT_BY_ITEM: Dict[str, BaitTier] = {tier.item: tier for tier in BAIT_TIERS}
+
 @dataclass(frozen=True)
 class IncenseTier:
     key: str
@@ -269,6 +275,7 @@ def key_item(tier: ChestTier) -> str:
     return f'key_{tier.key}'
 def ticket_item(tier: ChestTier) -> str:
     return f'ticket_{tier.key}'
+
 @dataclass(frozen=True)
 class WorldEvent:
     id: str
@@ -280,6 +287,7 @@ WORLD_EVENTS: List[WorldEvent] = [WorldEvent('fishrun', '🐟 渔汛', '钓鱼�
     {'merit': 1.5}), WorldEvent('cold', '❄️ 寒潮', '钓鱼更容易空军（稀有率 ×0.7）', {'rare': 0.7}), WorldEvent('calm',
     '🌤️ 风平浪静', '无事发生，安心钓鱼', {})]
 QUIET_EVENT = WorldEvent('quiet', '☁️ 平静', '无事发生', {})
+
 @dataclass(frozen=True)
 class SuperpowerStats:
     will: str

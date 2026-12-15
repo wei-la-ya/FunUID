@@ -14,7 +14,7 @@ from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
 from .richtext import clip_rich, draw_rich, wrap_rich
-from .rank_card import _band, fetch_avatar_small
+from .rank_card import _band, _fetch_avatars
 from ..funuid_config import cfg_int, cfg_str, cfg_bool, cfg_list
 from ..utils.database.models import (
     FunSuperpower,
@@ -43,6 +43,7 @@ TLD_PATTERN = ('\\b[a-z0-9-]+(\\.[a-z0-9-]+)*\\.(com|cn|net|org|io|tv|xyz|top|me
     'k|jp|tw|hk|kr|de|fr|ru|br|in|au|ca|us|cc|ws|name|pro|museum|coop|aero|asia|tel|local|lan|inter'
     'nal|test|example|invalid|localhost)\\b')
 HTTP_PATTERN = 'https?:\\/\\/[^\\s\\u4e00-\\u9fa5]+'
+
 class Question(TypedDict):
     will: str
     but: str
@@ -182,6 +183,7 @@ def detect_url(text: str, short_links: List[str], extra_words: List[str]) -> boo
         if word and word.lower() in lowered:
             return True
     return False
+
 class ModerationResult(TypedDict):
     allowed: bool
     reason: str
@@ -238,18 +240,8 @@ REVIEW_W = 940
 REVIEW_PER_COL = 20
 REVIEW_MAX_COLS = 3
 async def _fetch_review_avatars(rows: List[FunSuperpowerComment]) -> List[Optional[Image.Image]]:
-    semaphore = asyncio.Semaphore(8)
     urls = sorted({row.avatar for row in rows if row.avatar})
-    async def one(url: str) -> Tuple[str, Optional[Image.Image]]:
-        async with semaphore:
-            return (url, await fetch_avatar_small(url, 60))
-    pairs = await asyncio.gather(*(one(url) for url in urls), return_exceptions=True)
-    fetched: dict[str, Optional[Image.Image]] = {}
-    for item in pairs:
-        if isinstance(item, BaseException):
-            continue
-        url, image = item
-        fetched[url] = image
+    fetched = await _fetch_avatars({url: url for url in urls}, 60)
     return [fetched.get(row.avatar) if row.avatar else None for row in rows]
 BG_TOP = (251, 248, 241)
 BG_BOTTOM = (239, 230, 213)

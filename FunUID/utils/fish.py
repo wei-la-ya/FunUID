@@ -43,7 +43,7 @@ from ..utils.logic import (
 )
 from ..utils.water import unlocked_waters
 from ..utils.points import award_points
-from ..utils.recall import MsgId, recall
+from ..utils.recall import MsgId, drop_round, recall_round
 from ..funuid_config import cfg_int, cfg_bool, cfg_float
 from ..utils.adapter import is_rich
 from ..utils.sprites import strip as sprite_strip
@@ -145,6 +145,7 @@ def _rod_label(rod: Optional[RodTier], left: int, broken: bool) -> str:
     if broken:
         return f"**{rod.name}鱼竿断了**（耐久耗尽，`{cmd_text('商店 鱼竿')}` 换一根）"
     return f'{rod.name}鱼竿（×{rod.boost:g}，剩 **{left}** 竿）'
+
 @dataclass
 class Round:
     sid: str
@@ -208,15 +209,7 @@ def _round_of(user_id: str, bot_id: str) -> Optional[Round]:
         return None
     return round_
 def _drop(round_: Round) -> None:
-    round_.done = True
-    ROUNDS.pop(round_.sid, None)
-    key = _user_key(round_.bot_id, round_.user_id)
-    if USER_INDEX.get(key) == round_.sid:
-        USER_INDEX.pop(key, None)
-    current = asyncio.current_task()
-    for task in round_.tasks:
-        if task is not current and (not task.done()):
-            task.cancel()
+    drop_round(round_, ROUNDS, USER_INDEX, _user_key)
     _remember_done(round_.sid)
 def _finish(round_: Round) -> None:
     _drop(round_)
@@ -244,23 +237,7 @@ def _at_head_msgs(user_id: str, group_chat: bool) -> List[Message]:
         return []
     return at_head(user_id, is_rich())
 async def _recall(round_: Round) -> None:
-    bot = round_.bot
-    if bot is None:
-        return
-    ids: List[MsgId] = list(round_.message_ids)
-    if not ids and round_.sent_wall > 0:
-        try:
-            from gsuid_core.message_history.cache import CoreMessageCache
-            rows = await CoreMessageCache.select_recent(bot.session_id, 12)
-            ids = [row.msg_id for row in rows if row.role != 'user' and row.msg_id and (row.timestamp >= round_
-                .sent_wall - 0.5) and (round_.sid in (row.segments or ''))]
-        except Exception as exc:
-            logger.debug(f'[FunUID] 钓鱼撤回兜底查询失败: {exc}')
-    if not ids:
-        logger.warning('[FunUID] 钓鱼结算撤回跳过：适配器未返回消息 id 且出站历史无记录')
-        return
-    round_.message_ids.clear()
-    await recall(bot, ids, '钓鱼')
+    await recall_round(round_, '钓鱼', lambda row: round_.sid in (row.segments or ''))
 async def _recall_later(round_: Round) -> None:
     await asyncio.sleep(_RECALL_DELAY)
     await _recall(round_)

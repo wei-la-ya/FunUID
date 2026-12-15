@@ -10,6 +10,7 @@ from ..utils.rank_card import send_rank
 from ..utils.event_fields import gid, is_private, sender_name
 
 sv_g2048: SV = FunSV('FunUID 2048', pm=6, priority=5)
+
 @sv_g2048.on_command('2048', block=True)
 async def g2048(bot: Bot, ev: Event) -> None:
     if not is_private(ev):
@@ -20,9 +21,11 @@ async def g2048(bot: Bot, ev: Event) -> None:
         return
     await play(bot, str(ev.bot_id), str(ev.user_id), str(ev.text or ''), group_chat=not is_private(ev), group_id=gid(ev
         ), nickname=sender_name(ev))
+
 @sv_g2048.on_fullmatch(('2048排行', '2048排行榜'), block=True)
 async def g2048_rank(bot: Bot, ev: Event) -> None:
     await send_rank(bot, await rank_view(str(ev.bot_id), str(ev.user_id)))
+
 @sv_g2048.on_fullmatch(('本群2048排行',), block=True)
 async def g2048_rank_group(bot: Bot, ev: Event) -> None:
     if is_private(ev):

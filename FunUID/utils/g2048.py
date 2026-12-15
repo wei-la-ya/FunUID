@@ -27,6 +27,7 @@ _GAMES_MAX = 500
 _DIR_MAP = {'上': 'up', '下': 'down', '左': 'left', '右': 'right', 'w': 'up', 's': 'down', 'a': 'left', 'd': 'right',
     'up': 'up', 'down': 'down', 'left': 'left', 'right': 'right'}
 _DIRECTIONS = ('up', 'down', 'left', 'right')
+
 @dataclass
 class Game:
     key: Tuple[str, str]

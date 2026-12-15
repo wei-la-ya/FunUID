@@ -32,6 +32,7 @@ _DIRS = ((0, 1), (1, 0), (1, 1), (1, -1))
 _FULLWIDTH = str.maketrans('０１２３４５６７８９', '0123456789')
 _FULLWIDTH_LETTERS = str.maketrans('ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯ', 'ABCDEFGHIJKLMNO')
 _SHAPES = {1: (0, 2, 10), 2: (0, 20, 120), 3: (0, 150, 1200), 4: (0, 1500, 10000)}
+
 @dataclass
 class Game:
     key: Tuple[str, str]

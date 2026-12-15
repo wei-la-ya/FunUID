@@ -2,7 +2,7 @@ import time
 import random
 import asyncio
 import secrets
-from typing import Dict, List, Tuple, Union, Literal, Optional
+from typing import Dict, List, Tuple, Literal, Optional
 from dataclasses import field, dataclass
 
 from gsuid_core.bot import Bot
@@ -11,7 +11,7 @@ from gsuid_core.models import Message
 
 from ..utils.msg import btn, panel, cmd_text, text_msg, with_image, at_panel_head
 from ..utils.points import point_line, award_points
-from ..utils.recall import recall
+from ..utils.recall import drop_round, recall_round
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.adapter import is_private_context
 from ..utils.cooldown import master_exempt
@@ -27,6 +27,7 @@ DECOYS = ['今汐', '长离', '忌炎', '吟霖', '折枝', '相里要', '珂莱
     '桃祈', '凌阳', '安可', '维里奈', '菲比', '布兰特', '洛可可', '夏空', '椿', '弗洛洛', '坎特蕾拉', '赞妮',
     '卡提希娅', '露帕', '尤诺', '爱弥斯', '涅缇娅', '芭卡洛儿', '冰帝', '伊德海莉', '拉姆', '博丽灵梦', '达妮娅',
     '无常·必安']
+
 @dataclass
 class Round:
     sid: str
@@ -74,15 +75,7 @@ def _fmt_ms(ms: int) -> str:
 def _label(name: str, limit: int=5) -> str:
     return name if len(name) <= limit else f'{name[:limit - 1]}…'
 def _drop(round_: Round) -> None:
-    round_.done = True
-    ROUNDS.pop(round_.sid, None)
-    key = _user_key(round_.bot_id, round_.user_id)
-    if USER_INDEX.get(key) == round_.sid:
-        USER_INDEX.pop(key, None)
-    current = asyncio.current_task()
-    for task in round_.tasks:
-        if task is not current and (not task.done()):
-            task.cancel()
+    drop_round(round_, ROUNDS, USER_INDEX, _user_key)
 def _build_grid() -> Tuple[List[str], int]:
     pool = [name for name in DECOYS if name != TARGET]
     decoys = random.sample(pool, SLOTS - 1)
@@ -101,23 +94,7 @@ def _grid_rows(round_: Round) -> List[List]:
             col in range(GRID)])
     return rows
 async def _recall(round_: Round) -> None:
-    bot = round_.bot
-    if bot is None:
-        return
-    ids: List[Union[str, int]] = list(round_.message_ids)
-    if not ids and round_.sent_wall > 0:
-        try:
-            from gsuid_core.message_history.cache import CoreMessageCache
-            rows = await CoreMessageCache.select_recent(bot.session_id, 12)
-            ids = [row.msg_id for row in rows if row.role != 'user' and row.msg_id and (row.timestamp >= round_
-                .sent_wall - 0.5) and ('守岸人' in (row.content or ''))]
-        except Exception as exc:
-            logger.debug(f'[FunUID] 守岸人撤回兜底查询失败: {exc}')
-    if not ids:
-        logger.warning('[FunUID] 守岸人结算撤回跳过：适配器未返回消息 id 且出站历史无记录')
-        return
-    round_.message_ids.clear()
-    await recall(bot, ids, '守岸人')
+    await recall_round(round_, '守岸人', lambda row: '守岸人' in (row.content or ''))
 CALLBACK_COMP_MS = 1000
 async def cooldown_left(user_id: str, bot_id: str) -> int:
     row = await FunShoreScore.get_score(user_id, bot_id)

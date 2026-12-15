@@ -19,6 +19,7 @@ from ..utils.database.models import FunSchulteRecord
 GRID = 5
 TOTAL = GRID * GRID
 _RECALL_DELAY = 1.0
+
 @dataclass
 class Session:
     sid: str

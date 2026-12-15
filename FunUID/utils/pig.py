@@ -34,10 +34,12 @@ ROAST_ESCAPE_TEXTS = ['💨【{target}】一个滑铲躲开了，炉子空烧一
 ROAST_BACKFIRE_TEXTS = ['💥 反噬！【{target}】反手把炉子掀了，你被熏了一脸灰。', '🌪️ 翻车了：【{target}】没事，你糊了。'
     ]
 URGENT_TEXTS = ['🚀 加急生火！【{target}】连反应的时间都没有。', '🧨 一把猛火下去，【{target}】直接熟透。']
+
 @dataclass
 class PigDelivery:
     image: Optional[bytes]
     messages: List[Message]
+
 @dataclass
 class TodayResult:
     pig: Pig

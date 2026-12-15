@@ -127,6 +127,7 @@ async def _warn_scope(bot: object, text: str) -> None:
         await bot.send(tip(text))
     except Exception as exc:
         logger.warning(f'[FunUID] 会话范围提示发送失败: {exc}')
+
 class FunSV(SV):
     def on_fullmatch(self, keyword: Union[str, Tuple[str, ...]], block: bool=False, to_me: bool=False, prefix: bool=
         True, to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=

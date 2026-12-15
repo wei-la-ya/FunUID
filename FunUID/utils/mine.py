@@ -23,6 +23,7 @@ from .database.models import FunMineRecord
 _GAMES_MAX = 500
 _FULLWIDTH = str.maketrans('０１２３４５６７８９', '0123456789')
 _FULLWIDTH_LETTERS = str.maketrans('ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰ', 'ABCDEFGHIJKLMNOP')
+
 @dataclass
 class Game:
     key: Tuple[str, str]

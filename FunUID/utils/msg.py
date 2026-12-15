@@ -73,6 +73,7 @@ def strip_prefix(text: str) -> str:
     if prefix and body.startswith(prefix):
         body = body[len(prefix):]
     return body.lstrip(_HARDCODED_PREFIXES)
+
 class FunButton(Button):
     enter_override: Optional[bool] = None
 def _payload_rows(rows: Sequence[Sequence[Button]]) -> List[List[Dict[str, object]]]:

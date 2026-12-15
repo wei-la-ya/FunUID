@@ -16,6 +16,7 @@ from ..utils.database.models import FunItem, FunMerit, FunPoint, FunKeybox, FunF
 
 _BUY_LOCKS: Dict[Tuple[str, str], asyncio.Lock] = {}
 CATEGORY_ORDER: Sequence[str] = ('材料', '鱼竿', '钥匙', '抛竿券', '道具', '纪念')
+
 @dataclass(frozen=True)
 class ShopItem:
     key: str

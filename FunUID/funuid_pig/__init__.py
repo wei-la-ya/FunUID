@@ -46,6 +46,7 @@ async def _ready(bot: Bot) -> bool:
     await bot.send(tip(SYNCING_HINT, [[btn('今日小猪', '今日小猪'), btn('本群小猪排行', '小猪排行')], [btn('回首页',
         '首页')]]))
     return False
+
 @sv_pig.on_fullmatch(('今日小猪', '今天是什么小猪', '猪来'), block=True)
 async def pig_today(bot: Bot, ev: Event) -> None:
     if not await _ready(bot):
@@ -55,6 +56,7 @@ async def pig_today(bot: Bot, ev: Event) -> None:
         await bot.send(tip('小猪图鉴暂时不可用，等会儿再来。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]]))
         return
     await _send(bot, await today_panel(result, user_id=str(ev.user_id), group_name=group_name(ev)))
+
 @sv_pig.on_command('随机小猪', block=True)
 async def pig_random(bot: Bot, ev: Event) -> None:
     if not await _ready(bot):
@@ -64,31 +66,38 @@ async def pig_random(bot: Bot, ev: Event) -> None:
         await bot.send(tip('小猪图鉴暂时不可用，等会儿再来。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]]))
         return
     await _send(bot, delivery)
+
 @sv_pig.on_fullmatch(('猪圈', '小猪图鉴', '我的猪圈'), block=True)
 async def pig_sty(bot: Bot, ev: Event) -> None:
     await _send(bot, await pigsty(str(ev.user_id), str(ev.bot_id)))
+
 @sv_pig.on_fullmatch(('烤猪', '今日烤猪'), block=True)
 async def pig_roast_self(bot: Bot, ev: Event) -> None:
     await _send(bot, await roast_self(str(ev.user_id), str(ev.bot_id), gid(ev)))
+
 @sv_pig.on_command('烤群友', block=True)
 async def pig_roast_other(bot: Bot, ev: Event) -> None:
     target_id = ev.at or ''
     await _send(bot, await roast_other(str(ev.user_id), str(ev.bot_id), gid(ev), target_id, short_uid(target_id, '群友')
         ))
+
 @sv_pig.on_command('加急生火', block=True)
 async def pig_roast_urgent(bot: Bot, ev: Event) -> None:
     target_id = ev.at or ''
     await _send(bot, await roast_other(str(ev.user_id), str(ev.bot_id), gid(ev), target_id, short_uid(target_id, '群友'
         ), urgent=True))
+
 @sv_pig.on_fullmatch(('昨日小猪', '昨天的小猪'), block=True)
 async def pig_yesterday(bot: Bot, ev: Event) -> None:
     await _send(bot, await yesterday_pig(str(ev.user_id), str(ev.bot_id), gid(ev)))
+
 @sv_pig.on_fullmatch(('小猪排行', '猪圈排行'), block=True)
 async def pig_rank(bot: Bot, ev: Event) -> None:
     if not cfg_bool('pig_enable'):
         await bot.send(tip('小猪功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]]))
         return
     await _send(bot, await group_rank(str(ev.bot_id), gid(ev), group_label=group_name(ev), user_id=str(ev.user_id)))
+
 @sv_pig.on_command('小猪图鉴详情', block=True)
 async def pig_lookup(bot: Bot, ev: Event) -> None:
     keyword = ev.text.strip()
@@ -97,6 +106,7 @@ async def pig_lookup(bot: Bot, ev: Event) -> None:
             [btn('回首页', '首页')]]))
         return
     await _send(bot, await lookup_panel(keyword))
+
 @sv_pig_admin.on_fullmatch(('同步小猪资源', '刷新小猪资源'), block=True)
 async def pig_sync(bot: Bot, ev: Event) -> None:
     if ev.user_pm != 0:
@@ -108,6 +118,7 @@ async def pig_sync(bot: Bot, ev: Event) -> None:
         f"- 失败：{result['failed']}", '', f'- 图鉴：**{len(catalog())}** 只', '', f"> 目录：`{result['dir']}`"])
     await bot.send(panel(content, [[btn('今日小猪', '今日小猪'), btn('本群小猪排行', '小猪排行')], [btn('回首页', '首页'
         )]]))
+
 @sv_pig_admin.on_fullmatch(('强制同步小猪资源',), block=True)
 async def pig_sync_force(bot: Bot, ev: Event) -> None:
     if ev.user_pm != 0:

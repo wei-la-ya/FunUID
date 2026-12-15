@@ -94,6 +94,7 @@ def random_nums() -> List[int]:
 _SYMBOLS = str.maketrans({'×': '*', '÷': '/', '−': '-', '–': '-', '—': '-', '﹣': '-', '＊': '*', '／': '/', '＋': '+',
     '－': '-', '·': '*'})
 _BINOPS = {ast.Add: '+', ast.Sub: '-', ast.Mult: '*', ast.Div: '/'}
+
 class _Unsafe(Exception):
     pass
 def normalize_expr(text: str) -> str:
@@ -160,6 +161,7 @@ def judge(expr: str, nums: Sequence[int]) -> Tuple[bool, str]:
     return (True, '')
 def is_correct(expr: str, nums: Sequence[int]) -> bool:
     return judge(expr, nums)[0]
+
 @dataclass
 class Round:
     nums: List[int]

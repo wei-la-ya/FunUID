@@ -31,6 +31,7 @@ _BY_FIRST_CHAR: Dict[str, List[str]] = {}
 _STARTABLE_HOMO: List[str] = []
 _STARTABLE_STRICT: List[str] = []
 _LOADED = False
+
 @dataclass
 class Round:
     key: Tuple[str, str]

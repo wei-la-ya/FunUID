@@ -25,6 +25,7 @@ SECTION_HEAD = 34
 SILHOUETTE = (26, 24, 22)
 STAR_FG = (176, 132, 58)
 RARITY_ORDER: Sequence[str] = ('common', 'rare', 'epic', 'legend', 'treasure')
+
 class DexDelivery:
     def __init__(self, image: bytes, messages: List[Message]) -> None:
         self.image = image

@@ -20,6 +20,7 @@ from ..funuid_config import cfg_int, cfg_str, cfg_bool
 DEFAULT_API = 'https://carbon.crystelf.top'
 API_PATH = '/captcha/chiralCarbon/getChiralCarbonCaptcha'
 _SPLIT = re.compile('[,，、\\s]+')
+
 @dataclass
 class Round:
     regions: Set[str]

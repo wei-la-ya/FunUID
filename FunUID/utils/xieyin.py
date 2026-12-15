@@ -31,6 +31,7 @@ class Level(TypedDict):
     pun_word: str
     punned: str
     category: str
+
 @dataclass
 class Round:
     level: Level
@@ -39,6 +40,7 @@ class Round:
     participants: Dict[str, str] = field(default_factory=dict)
     solved: bool = False
     starter_id: str = ''
+
 @dataclass
 class Delivery:
     image: Optional[bytes]
@@ -174,6 +176,7 @@ async def ensure_assets(force: bool=False) -> Tuple[int, int, int]:
     _IMAGES_LOADED = False
     _LEVELS_LOADED = False
     return (changed, await asyncio.to_thread(_count_images, target), failed)
+
 @on_core_start(priority=-50)
 async def _startup_assets() -> None:
     if cfg_bool('xieyin_auto_download'):

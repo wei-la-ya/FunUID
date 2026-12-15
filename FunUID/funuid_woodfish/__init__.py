@@ -56,9 +56,11 @@ def _cooled(user_key: str, seconds: float) -> bool:
             if now - value > 120:
                 del _LAST[key]
     return False
+
 @sv_woodfish.on_fullmatch(('木鱼', '电子木鱼', '功德'))
 async def woodfish_main(bot: Bot, ev: Event) -> None:
     await bot.send(await woodfish_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
+
 @sv_woodfish.on_fullmatch(('敲', '敲一下'))
 async def woodfish_knock(bot: Bot, ev: Event) -> None:
     user_id = str(ev.user_id)
@@ -82,6 +84,7 @@ async def woodfish_knock(bot: Bot, ev: Event) -> None:
     result = await knock(user_id, bot_id, group_id, 1, sender_name(ev))
     frag_tip = await maybe_drop_fragment(user_id, bot_id, group_id) if result.succeeded else ''
     await bot.send(append_text(result.messages, frag_tip))
+
 @sv_woodfish.on_fullmatch(('连敲十下', '连敲'))
 async def woodfish_combo(bot: Bot, ev: Event) -> None:
     user_id = str(ev.user_id)
@@ -104,6 +107,7 @@ async def woodfish_combo(bot: Bot, ev: Event) -> None:
     result = await knock(user_id, str(ev.bot_id), gid(ev), cfg_int('woodfish_combo'), sender_name(ev))
     frag_tip = await maybe_drop_fragment(user_id, str(ev.bot_id), gid(ev)) if result.succeeded else ''
     await bot.send(append_text(result.messages, frag_tip))
+
 @sv_woodfish.on_command(('上香', '烧香'))
 async def woodfish_incense(bot: Bot, ev: Event) -> None:
     if not cfg_bool('woodfish_enable'):
@@ -122,6 +126,7 @@ async def woodfish_incense(bot: Bot, ev: Event) -> None:
             if burned:
                 _mark(f'{user_id}:incense')
     await bot.send(messages)
+
 @sv_woodfish_rank.on_fullmatch('功德榜')
 async def woodfish_rank(bot: Bot, ev: Event) -> None:
     if not gid(ev):
@@ -129,6 +134,7 @@ async def woodfish_rank(bot: Bot, ev: Event) -> None:
         return
     delivery = await rank_view(str(ev.user_id), str(ev.bot_id), gid(ev), group_label=group_name(ev))
     await send_rank(bot, delivery)
+
 @sv_woodfish_rank.on_fullmatch(('功德全服榜', '功德总榜', '全服功德榜'), block=True)
 async def woodfish_rank_global(bot: Bot, ev: Event) -> None:
     await send_rank(bot, await rank_global_view(str(ev.bot_id), str(ev.user_id)))

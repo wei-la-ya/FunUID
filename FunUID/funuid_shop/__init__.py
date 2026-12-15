@@ -10,10 +10,12 @@ from ..utils.botfilter import FunSV
 from ..utils.event_fields import gid
 
 sv_shop: SV = FunSV('FunUID 商店', pm=6, priority=5)
+
 @sv_shop.on_command(('商店', '杂货铺'))
 async def funuid_shop(bot: Bot, ev: Event) -> None:
     category = normalize_category(str(ev.text or ''))
     await bot.send(await shop_panel(str(ev.user_id), str(ev.bot_id), gid(ev), category))
+
 @sv_shop.on_command(('购买', '选购'))
 async def funuid_buy(bot: Bot, ev: Event) -> None:
     raw = str(ev.text or '').strip()
@@ -34,6 +36,7 @@ async def funuid_buy(bot: Bot, ev: Event) -> None:
         keyword = keyword.replace('功德', '').replace('积分', '').strip()
     currency = shop_currency_of(raw)
     await bot.send(await buy_item(str(ev.user_id), str(ev.bot_id), gid(ev), keyword, count, currency))
+
 @sv_shop.on_fullmatch(('行囊', '我的行囊'), block=True)
 async def funuid_bag(bot: Bot, ev: Event) -> None:
     await bot.send(await my_bag(str(ev.user_id), str(ev.bot_id), gid(ev)))

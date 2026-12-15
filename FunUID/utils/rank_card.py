@@ -47,11 +47,13 @@ _EMOJI_RANGES = ((126976, 129791), (127744, 128511), (9728, 10175), (11008, 1126
 def _plain(text: str) -> str:
     cleaned = str(text).replace('**', '').replace('`', '').replace('__', '')
     return strip_emoji(cleaned)
+
 @dataclass
 class RankRow:
     user_id: str
     name: str
     value: int
+
 @dataclass
 class RankDelivery:
     image: Optional[bytes]
@@ -89,11 +91,11 @@ async def fetch_avatar_small(url: str, size: int) -> Optional[Image.Image]:
             raise
         return image
     return await asyncio.to_thread(_decode)
-async def _fetch_avatars(urls: dict[str, str]) -> dict[str, Optional[Image.Image]]:
+async def _fetch_avatars(urls: dict[str, str], size: int=AVATAR) -> dict[str, Optional[Image.Image]]:
     semaphore = asyncio.Semaphore(8)
     async def one(url: str) -> Tuple[str, Optional[Image.Image]]:
         async with semaphore:
-            return (url, await fetch_avatar_small(url, AVATAR))
+            return (url, await fetch_avatar_small(url, size))
     unique = sorted(set(urls.values()))
     pairs = await asyncio.gather(*(one(url) for url in unique), return_exceptions=True)
     fetched: dict[str, Optional[Image.Image]] = {}
@@ -261,6 +263,7 @@ def _render_dual_rank(title: str, subtitle: str, left: 'DualPanel', right: 'Dual
             name = _clip_name(draw, name, name_font, max_w)
             draw.text((name_x, mid), name, font=name_font, fill=INK, anchor='lm')
     return canvas.convert('RGB')
+
 @dataclass
 class DualPanel:
     title: str

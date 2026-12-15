@@ -31,11 +31,13 @@ _JS_WRAPPER = ("\nconst vm = require('vm');\nlet input = '';\nprocess.stdin.on('
     "> outputs.push(a.map(fmt).join(' ')) } });\n  try {\n    vm.runInContext(code, ctx, { timeout:"
     " 1000 });\n    process.stdout.write(outputs.join('\\n'));\n  } catch (e) {\n    process.stdout"
     ".write('Error: ' + e.message);\n  }\n});\n")
+
 @dataclass
 class Option:
     tag: str
     text: str
     image: Optional[bytes] = None
+
 @dataclass
 class Question:
     lang: str

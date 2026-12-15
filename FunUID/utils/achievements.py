@@ -9,6 +9,7 @@ from ..utils.water import unlocked_waters
 from ..utils.database.models import FunItem, FunMerit, FunKeybox, FunFishStat, FunFishRecord
 
 ACHV_PREFIX = 'achv_'
+
 @dataclass(frozen=True)
 class Achievement:
     key: str

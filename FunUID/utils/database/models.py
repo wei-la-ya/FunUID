@@ -15,6 +15,7 @@ from gsuid_core.utils.database.startup import exec_list
 from gsuid_core.utils.database.base_models import BaseModel, engine, async_maker, with_session, with_read_session
 
 BIG_MS = 10 ** 9
+
 class FunMeritWallet(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     nickname: str = Field(default='', title='昵称快照')
@@ -28,6 +29,7 @@ class FunMeritWallet(BaseModel, table=True):
     incense_date: str = Field(default='', title='上次补免费香烛的日期')
     knock_today: int = Field(default=0, title='今日敲木鱼所得功德')
     knock_date: str = Field(default='', title='敲木鱼计数日期')
+
 class FunPointWallet(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     nickname: str = Field(default='', title='昵称快照')
@@ -35,6 +37,7 @@ class FunPointWallet(BaseModel, table=True):
     earned: int = Field(default=0, title='累计获得')
     spent: int = Field(default=0, title='累计消耗')
     last_at: int = Field(default=0, title='最后变动时间戳')
+
 class FunMerit(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -267,6 +270,7 @@ class FunMerit(BaseModel, table=True):
         higher = select(func.count()).select_from(FunMeritWallet).where(FunMeritWallet.bot_id == bot_id).where(
             FunMeritWallet.merit > my_total)
         return int((await session.execute(higher)).scalar() or 0) + 1
+
 class FunFishRecord(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -324,6 +328,7 @@ class FunFishRecord(BaseModel, table=True):
         sold = min(stock, amount)
         row.sold += sold
         return (sold, True)
+
 class FunFishStat(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -394,6 +399,7 @@ class FunFishStat(BaseModel, table=True):
         row = await cls.get_or_create(user_id, bot_id, group_id)
         row.tickets = max(0, row.tickets + count)
         return row
+
 class FunItem(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -448,6 +454,7 @@ class FunItem(BaseModel, table=True):
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
         rows = (await session.execute(stmt)).scalars().all()
         return {row.item: row.count for row in rows if row.count > 0}
+
 class FunKeybox(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -539,6 +546,7 @@ class FunKeybox(BaseModel, table=True):
         if points > 0:
             await FunPoint.add_points(user_id, bot_id, group_id, points, nickname)
         return (box, merit, stat, True)
+
 class FunSuperpower(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     day: str = Field(default='', title='日期')
@@ -562,6 +570,7 @@ class FunSuperpower(BaseModel, table=True):
             row.will = will
             row.but = but
         return row
+
 class FunSuperpowerVote(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -600,6 +609,7 @@ class FunSuperpowerVote(BaseModel, table=True):
         press = sum((1 for row in rows if row.choice == 'press'))
         not_press = sum((1 for row in rows if row.choice == 'notPress'))
         return (press, not_press)
+
 class FunSuperpowerComment(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     day: str = Field(default='', title='日期')
@@ -697,6 +707,7 @@ def like_count(row: FunSuperpowerComment) -> int:
     return len([item for item in row.likes.split(',') if item])
 def dislike_count(row: FunSuperpowerComment) -> int:
     return len([item for item in row.dislikes.split(',') if item])
+
 class FunXieyinScore(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -792,6 +803,7 @@ class FunXieyinScore(BaseModel, table=True):
         higher = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id
             ).where(cls.score > row.score)
         return int((await session.execute(higher)).scalar() or 0) + 1
+
 class FunPigDaily(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -854,6 +866,7 @@ class FunPigDaily(BaseModel, table=True):
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id).where(cls.date == date)
         result = await session.execute(stmt)
         return list(result.scalars().all())
+
 class FunPigCollection(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     pig_id: str = Field(default='', title='小猪 ID')
@@ -898,6 +911,7 @@ class FunPigCollection(BaseModel, table=True):
             return None
         row.growth_bonus += 1
         return row
+
 class FunPigRoast(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -976,6 +990,7 @@ class FunPigRoast(BaseModel, table=True):
             desc(col(cls.id))).limit(50)
         result = await session.execute(stmt)
         return list(result.scalars().all())
+
 class FunPigCharge(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     charges: int = Field(default=0, title='剩余次数')
@@ -1018,6 +1033,7 @@ class FunPigCharge(BaseModel, table=True):
             return (row, False)
         row.charges -= 1
         return (row, True)
+
 class _BestBoard:
     _metric: ClassVar[str] = 'score'
     _higher: ClassVar[bool] = True
@@ -1094,6 +1110,7 @@ class _BestBoard:
         if not group_id:
             return 0
         return await cls._rank(session, user_id, bot_id, group_id)
+
 class _SumBoard:
     @classmethod
     async def _get_or_create(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str,
@@ -1149,6 +1166,7 @@ class _SumBoard:
         higher = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id
             ).where(cls.score > row.score)
         return int((await session.execute(higher)).scalar() or 0) + 1
+
 class FunSchulteRecord(_BestBoard, BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     _metric: ClassVar[str] = 'duration_ms'
@@ -1165,6 +1183,7 @@ class FunSchulteRecord(_BestBoard, BaseModel, table=True):
             created_at=created_at)
         session.add(row)
         return row
+
 class Fun2048Record(_BestBoard, BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     _metric: ClassVar[str] = 'score'
@@ -1181,6 +1200,7 @@ class Fun2048Record(_BestBoard, BaseModel, table=True):
             created_at)
         session.add(row)
         return row
+
 class FunMineRecord(_BestBoard, BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     _metric: ClassVar[str] = 'duration_ms'
@@ -1197,6 +1217,7 @@ class FunMineRecord(_BestBoard, BaseModel, table=True):
             created_at=created_at)
         session.add(row)
         return row
+
 class Fun24Score(_SumBoard, BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -1217,6 +1238,7 @@ class Fun24Score(_SumBoard, BaseModel, table=True):
         row = await cls._get_or_create(session, user_id, bot_id, group_id, nickname)
         row.failed += 1
         return row
+
 class FunIdiomScore(_SumBoard, BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -1231,6 +1253,7 @@ class FunIdiomScore(_SumBoard, BaseModel, table=True):
         row.score += 1
         row.longest = max(row.longest, chain_len)
         return row
+
 class FunPoint(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -1403,6 +1426,7 @@ class FunPoint(BaseModel, table=True):
         higher = select(func.count()).select_from(FunPointWallet).where(FunPointWallet.bot_id == bot_id).where(
             FunPointWallet.score > my_total)
         return int((await session.execute(higher)).scalar() or 0) + 1
+
 class FunShoreScore(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     nickname: str = Field(default='', title='昵称快照')
@@ -1492,6 +1516,7 @@ class FunShoreScore(BaseModel, table=True):
             row.nickname = nickname
         row.last_at = now
         return row
+
 class FunUserProfile(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='最近出现的群')
@@ -1555,6 +1580,7 @@ class FunUserProfile(BaseModel, table=True):
     async def get_profile(cls, session: AsyncSession, user_id: str, bot_id: str) -> Optional['FunUserProfile']:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
         return (await session.execute(stmt)).scalar_one_or_none()
+
 class FunSignIn(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     last_date: str = Field(default='', title='上次签到日期')
@@ -1870,6 +1896,7 @@ async def _ensure_funuid_schema() -> None:
             logger.debug(f'[FunUID] schema patch 失败: {statement} -> {result}')
         elif result:
             logger.debug(f'[FunUID] schema patch 跳过（已存在）: {result}')
+
 @on_core_start(priority=-60)
 async def _ensure_schema_on_start() -> None:
     await _ensure_funuid_schema()

@@ -26,6 +26,7 @@ def _question_buttons() -> List[List[Button]]:
         '📖 查看评论', '查看评论')]]
 def _panel(text: str, rows: Optional[List[List[Button]]]=None) -> List[Message]:
     return panel(text, rows if rows is not None else _question_buttons())
+
 @sv_superpower.on_regex('(刷新)?[今昨明][日天]超能力$', block=True)
 async def superpower_show(bot: Bot, ev: Event) -> None:
     if not cfg_bool('superpower_enable'):
@@ -48,6 +49,7 @@ async def superpower_show(bot: Bot, ev: Event) -> None:
         await sp.refresh_day(bot_id, sp.day_key(1))
     await bot.send(tip(await sp.tomorrow_text(bot_id), [[btn('今日超能力', '今日超能力'), btn('查看评论', '查看评论')],
         [btn('回首页', '首页')]]))
+
 @sv_superpower.on_fullmatch(('按下', '不按'))
 async def superpower_action(bot: Bot, ev: Event) -> None:
     if not cfg_bool('superpower_enable'):
@@ -55,6 +57,7 @@ async def superpower_action(bot: Bot, ev: Event) -> None:
     action = 'press' if ev.command == '按下' else 'notPress'
     select = await sp.set_action(str(ev.bot_id), str(ev.user_id), action)
     await bot.send(_panel(await sp.today_text(str(ev.bot_id), select)))
+
 @sv_superpower.on_command('评论', block=True)
 async def superpower_comment(bot: Bot, ev: Event) -> None:
     if not cfg_bool('superpower_enable'):
@@ -89,6 +92,7 @@ async def superpower_comment(bot: Bot, ev: Event) -> None:
             '首页')]]))
         return
     await bot.send(panel(sp.COMMIT_OK, [[btn('查看评论', '查看评论'), btn('今日超能力', '今日超能力')]]))
+
 @sv_superpower_review.on_fullmatch(('超能力联系主人', '超能力设置审核地点'), block=True)
 async def superpower_contact_master(bot: Bot, ev: Event) -> None:
     if not cfg_bool('superpower_enable'):
@@ -154,6 +158,7 @@ def _review_rows(segs: List[int], owner: str='') -> List[List[Button]]:
         rows.append([btn(f'…还有 {rest} 条', '待审核评论')])
     rows.append([btn('📋 全部待审', '待审核评论'), btn('✅ 一键通过', '一键通过评论')])
     return rows[:5]
+
 @sv_superpower.on_fullmatch('查看评论')
 async def superpower_view(bot: Bot, ev: Event) -> None:
     if not cfg_bool('superpower_enable'):
@@ -173,6 +178,7 @@ async def superpower_view(bot: Bot, ev: Event) -> None:
         rows.append([btn(f'…还有 {len(approved) - show} 条（点我填编号）', '点赞评论 ', action=2, enter=False)])
     rows.append([btn('今日超能力', '今日超能力'), btn('📝 评论', '评论 ', action=2, enter=False)])
     await bot.send(with_image(image, panel(f'> 点下面的按钮给对应评论点赞 / 点踩（共 {len(approved)} 条）', rows)))
+
 @sv_superpower.on_command(('点赞评论', '点踩评论'), block=True)
 async def superpower_react(bot: Bot, ev: Event) -> None:
     if not cfg_bool('superpower_enable'):
@@ -194,6 +200,7 @@ async def superpower_react(bot: Bot, ev: Event) -> None:
             [btn('回首页', '首页')]]))
         return
     await bot.send(panel(f'{op}成功~', [[btn('查看评论', '查看评论'), btn('今日超能力', '今日超能力')]]))
+
 @sv_superpower_review.on_command(('通过评论', '拒绝评论'), block=True)
 async def superpower_review(bot: Bot, ev: Event) -> None:
     raw = ev.text.strip()
@@ -214,11 +221,13 @@ async def superpower_review(bot: Bot, ev: Event) -> None:
         return
     await bot.send(tip(f"已{('通过' if status == 'approved' else '拒绝')} #{raw}", [[btn('今日超能力', '今日超能力'),
         btn('查看评论', '查看评论')], [btn('回首页', '首页')]]))
+
 @sv_superpower_review.on_fullmatch('一键通过评论')
 async def superpower_pass_all(bot: Bot, ev: Event) -> None:
     count = await sp.pass_all(str(ev.bot_id))
     await bot.send(tip(f'已通过 {count} 条评论~', [[btn('今日超能力', '今日超能力'), btn('查看评论', '查看评论')], [btn(
         '回首页', '首页')]]))
+
 @sv_superpower_review.on_fullmatch('待审核评论')
 async def superpower_pending(bot: Bot, ev: Event) -> None:
     rows = await sp.list_pending(str(ev.bot_id))
@@ -226,6 +235,7 @@ async def superpower_pending(bot: Bot, ev: Event) -> None:
         await bot.send(panel('没有待审核评论哦~', [[btn('今日超能力', '今日超能力')]]))
         return
     await bot.send(panel(f'待审核评论：\n{sp.pending_text(rows)}', _review_rows([row.seq for row in rows])))
+
 @sv_superpower_review.on_command(('通过审核', '拒绝审核'), block=True)
 async def superpower_review_pm(bot: Bot, ev: Event) -> None:
     raw = ev.text.strip()
@@ -245,6 +255,7 @@ async def superpower_review_pm(bot: Bot, ev: Event) -> None:
         return
     await bot.send(tip(f"已{('通过' if status == 'approved' else '拒绝')} #{raw}", [[btn('今日超能力', '今日超能力'),
         btn('查看评论', '查看评论')], [btn('回首页', '首页')]]))
+
 @sv_superpower_review.on_fullmatch('查看待审核')
 async def superpower_pending_pm(bot: Bot, ev: Event) -> None:
     rows: List[FunSuperpowerComment] = await sp.list_pending(str(ev.bot_id))

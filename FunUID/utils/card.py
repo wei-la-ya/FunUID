@@ -231,6 +231,7 @@ def _render_catalog(entries: Sequence['SheetEntry'], title: str, subtitle: str, 
         draw.text((x + cell_w // 2, y + cell_h - 20), f'EX Lv.{entry.level}', font=level_font, fill=MUTED_FG, anchor=
             'mm')
     return canvas.convert('RGB')
+
 @dataclass
 class SheetEntry:
     name: str

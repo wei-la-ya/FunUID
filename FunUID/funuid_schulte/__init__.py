@@ -11,6 +11,7 @@ from ..utils.event_fields import gid, is_private, sender_name
 
 sv_schulte: SV = FunSV('FunUID 舒尔特', pm=6, priority=5)
 CLICK_PATTERN = '^#?st\\|([0-9a-f]+)\\|([0-9a-f]+)\\|(\\d+)$'
+
 @sv_schulte.on_fullmatch(('开始训练', '舒尔特训练', '舒尔特方格'), block=True)
 async def schulte_start(bot: Bot, ev: Event) -> None:
     if not is_rich(str(ev.bot_id)):
@@ -20,6 +21,7 @@ async def schulte_start(bot: Bot, ev: Event) -> None:
         bot=bot)
     if messages:
         await bot.send(messages)
+
 @sv_schulte.on_regex('^#?st\\|([0-9a-f]+)\\|([0-9a-f]+)\\|(\\d+)$', block=True)
 async def schulte_click(bot: Bot, ev: Event) -> None:
     if len(ev.regex_group) < 3:
@@ -33,12 +35,15 @@ async def schulte_click(bot: Bot, ev: Event) -> None:
         is_private(ev))
     if image is not None or messages:
         await bot.send(with_image(image, messages or []))
+
 @sv_schulte.on_fullmatch(('结束训练', '放弃训练'), block=True)
 async def schulte_stop(bot: Bot, ev: Event) -> None:
     await bot.send(await stop(str(ev.user_id), str(ev.bot_id)))
+
 @sv_schulte.on_fullmatch(('舒尔特排行', '舒尔特排行榜'), block=True)
 async def schulte_rank(bot: Bot, ev: Event) -> None:
     await send_rank(bot, await rank_view(str(ev.bot_id), str(ev.user_id)))
+
 @sv_schulte.on_fullmatch(('本群舒尔特排行', '本群舒尔特排行榜'), block=True)
 async def schulte_rank_group(bot: Bot, ev: Event) -> None:
     if is_private(ev):
