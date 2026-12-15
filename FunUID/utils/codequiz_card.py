@@ -87,24 +87,19 @@ LANG_LABEL = {'js': 'JavaScript', 'python': 'Python', 'rust': 'Rust', 'go': 'Go'
     'c': 'C', 'cpp': 'C++', 'csharp': 'C#', 'sql': 'SQL', 'latex': 'LaTeX', 'chinese': '语文', 'math': '数学',
     'advmath': '高等数学', 'english': '英语', 'history': '历史', 'biology': '生物', 'chemistry': '化学',
     'physics': '物理'}
-
 def _label(lang: str) -> str:
     return LANG_LABEL.get(lang, lang)
-
 def _has_cjk(text: str) -> bool:
     return any(('一' <= ch <= '鿿' for ch in text))
-
 @lru_cache(maxsize=16)
 def _mono(size: int):
     from PIL import ImageFont
     return ImageFont.truetype(str(MONO_PATH), size)
-
 def _kw_pattern(lang: str) -> str:
     kws = _LANG_KW.get(lang, ())
     if not kws:
         return '(?!)'
     return '|'.join(sorted((re.escape(k) for k in kws), key=len, reverse=True))
-
 def _spans(line: str, lang: str) -> List[Tuple[str, Tuple[int, int, int]]]:
     if lang == 'python':
         comment = '#.*$'
@@ -129,21 +124,6 @@ def _spans(line: str, lang: str) -> List[Tuple[str, Tuple[int, int, int]]]:
     if pos < len(line):
         out.append((line[pos:], INK))
     return out or [('', INK)]
-
-def _wrap_mono(text: str, font, max_width: int) -> List[str]:
-    probe = ImageDraw.Draw(Image.new('RGB', (8, 8)))
-    out: List[str] = []
-    for raw in text.split('\n'):
-        cur = ''
-        for ch in raw:
-            if probe.textlength(cur + ch, font=font) > max_width and cur:
-                out.append(cur)
-                cur = ch
-            else:
-                cur += ch
-        out.append(cur)
-    return out
-
 def _code_size(lines: List[str], max_width: int) -> int:
     for size in (20, 19, 18, 17, 16, 15, 14):
         font = _mono(size)
@@ -151,10 +131,8 @@ def _code_size(lines: List[str], max_width: int) -> int:
         if max((probe.textlength(ln, font=font) for ln in lines)) <= max_width:
             return size
     return 14
-
 def _card(draw: ImageDraw.ImageDraw, box: Tuple[int, int, int, int], fill=CARD_BG, edge=CARD_EDGE) -> None:
     draw.rounded_rectangle(box, radius=RADIUS, fill=fill, outline=edge, width=1)
-
 def _header(canvas: Image.Image, draw: ImageDraw.ImageDraw, y: int, title: str, badge: str) -> int:
     h = 74
     band = _band((W - 2 * PAD, h))
@@ -168,7 +146,18 @@ def _header(canvas: Image.Image, draw: ImageDraw.ImageDraw, y: int, title: str, 
     draw.rounded_rectangle((bx, y + 22, bx + bw + 24, y + 52), radius=15, fill=(253, 250, 243))
     draw.text((bx + 12, y + 28), badge, font=bf, fill=(32, 48, 58))
     return y + h + GAP
-
+def _badge(draw: ImageDraw.ImageDraw, y: int, badge: str) -> None:
+    bf = core_font(15)
+    bw = draw.textlength(badge, font=bf)
+    draw.rounded_rectangle((W - PAD - 22 - bw - 20, y + 12, W - PAD - 22, y + 38), radius=13, fill=ACCENT_BAR)
+    draw.text((W - PAD - 22 - bw - 10, y + 17), badge, font=bf, fill=(255, 255, 255))
+def _opt_colors(opt, q: Question, user_ans: str, correct: bool):
+    if user_ans:
+        if opt.tag == q.answer:
+            return (OK_FILL, OK_EDGE, OK_INK)
+        if opt.tag == user_ans and (not correct):
+            return (BAD_FILL, BAD_EDGE, BAD_INK)
+    return (CARD_BG, CARD_EDGE, ACCENT_BAR)
 def _code_card(draw: ImageDraw.ImageDraw, y: int, code: str, lang: str) -> int:
     lines = code.split('\n')
     inner_w = W - 2 * PAD - 44
@@ -179,11 +168,7 @@ def _code_card(draw: ImageDraw.ImageDraw, y: int, code: str, lang: str) -> int:
     h = 46 + body_h + 18
     _card(draw, (PAD, y, W - PAD, y + h))
     draw.text((PAD + 22, y + 13), '代码', font=core_font(18), fill=INK)
-    badge = _label(lang)
-    bf = core_font(15)
-    bw = draw.textlength(badge, font=bf)
-    draw.rounded_rectangle((W - PAD - 22 - bw - 20, y + 12, W - PAD - 22, y + 38), radius=13, fill=ACCENT_BAR)
-    draw.text((W - PAD - 22 - bw - 10, y + 17), badge, font=bf, fill=(255, 255, 255))
+    _badge(draw, y, _label(lang))
     cx, cy = (PAD + 22, y + 46)
     _card(draw, (cx, cy, W - PAD - 22, cy + body_h), fill=CODE_BG, edge=CODE_EDGE)
     draw.rectangle((cx, cy + 6, cx + 3, cy + body_h - 6), fill=ACCENT_BAR)
@@ -197,7 +182,6 @@ def _code_card(draw: ImageDraw.ImageDraw, y: int, code: str, lang: str) -> int:
                 x += draw.textlength(text, font=lf)
         ty += line_h
     return y + h + GAP
-
 def _stem_card(draw: ImageDraw.ImageDraw, y: int, stem: str, lang: str) -> int:
     font = core_font(19)
     lines = _wrap(_plain(stem), font, W - 2 * PAD - 44)
@@ -205,24 +189,18 @@ def _stem_card(draw: ImageDraw.ImageDraw, y: int, stem: str, lang: str) -> int:
     h = 46 + body_h + 18
     _card(draw, (PAD, y, W - PAD, y + h))
     draw.text((PAD + 22, y + 13), '题目', font=core_font(18), fill=INK)
-    badge = _label(lang)
-    bf = core_font(15)
-    bw = draw.textlength(badge, font=bf)
-    draw.rounded_rectangle((W - PAD - 22 - bw - 20, y + 12, W - PAD - 22, y + 38), radius=13, fill=ACCENT_BAR)
-    draw.text((W - PAD - 22 - bw - 10, y + 17), badge, font=bf, fill=(255, 255, 255))
+    _badge(draw, y, _label(lang))
     ty = y + 46 + 12
     for ln in lines:
         draw.text((PAD + 22, ty), ln, font=font, fill=INK)
         ty += 30
     return y + h + GAP
-
 def _fit_image(png: bytes, max_w: int) -> Image.Image:
     im = Image.open(BytesIO(png)).convert('RGBA')
     if im.width > max_w:
         ratio = max_w / im.width
         im = im.resize((max_w, max(1, int(im.height * ratio))), Image.Resampling.LANCZOS)
     return im
-
 def _image_card(draw: ImageDraw.ImageDraw, canvas: Image.Image, y: int, png: bytes, lang: str) -> int:
     inner_w = W - 2 * PAD - 44
     im = _fit_image(png, inner_w - 24)
@@ -230,15 +208,10 @@ def _image_card(draw: ImageDraw.ImageDraw, canvas: Image.Image, y: int, png: byt
     h = 46 + body_h + 18
     _card(draw, (PAD, y, W - PAD, y + h))
     draw.text((PAD + 22, y + 13), '公式', font=core_font(18), fill=INK)
-    badge = _label(lang)
-    bf = core_font(15)
-    bw = draw.textlength(badge, font=bf)
-    draw.rounded_rectangle((W - PAD - 22 - bw - 20, y + 12, W - PAD - 22, y + 38), radius=13, fill=ACCENT_BAR)
-    draw.text((W - PAD - 22 - bw - 10, y + 17), badge, font=bf, fill=(255, 255, 255))
+    _badge(draw, y, _label(lang))
     cx = PAD + 22 + (inner_w - im.width) // 2
     canvas.paste(im, (cx, y + 46 + 12), im)
     return y + h + GAP
-
 def _options_image_card(draw: ImageDraw.ImageDraw, canvas: Image.Image, y: int, q: Question, user_ans: str='',
     correct: bool=False) -> int:
     inner_w = W - 2 * PAD - 44
@@ -252,12 +225,7 @@ def _options_image_card(draw: ImageDraw.ImageDraw, canvas: Image.Image, y: int, 
         row, col = divmod(idx, 2)
         bx = PAD + 22 + col * (cell_w + 16)
         by = y + 46 + row * (cell_h + 12)
-        fill, edge, tag_fill = (CARD_BG, CARD_EDGE, ACCENT_BAR)
-        if user_ans:
-            if opt.tag == q.answer:
-                fill, edge, tag_fill = (OK_FILL, OK_EDGE, OK_INK)
-            elif opt.tag == user_ans and (not correct):
-                fill, edge, tag_fill = (BAD_FILL, BAD_EDGE, BAD_INK)
+        fill, edge, tag_fill = _opt_colors(opt, q, user_ans, correct)
         _card(draw, (bx, by, bx + cell_w, by + cell_h), fill=fill, edge=edge)
         draw.rounded_rectangle((bx + 10, by + 8, bx + 42, by + 40), radius=9, fill=tag_fill)
         tf = core_font(18)
@@ -266,7 +234,6 @@ def _options_image_card(draw: ImageDraw.ImageDraw, canvas: Image.Image, y: int, 
         if im:
             canvas.paste(im, (bx + (cell_w - im.width) // 2, by + 40 + (cell_h - 46 - im.height) // 2), im)
     return y + h + GAP
-
 def _options_card(draw: ImageDraw.ImageDraw, y: int, q: Question, user_ans: str='', correct: bool=False) -> int:
     specs = []
     for opt in q.options:
@@ -275,7 +242,7 @@ def _options_card(draw: ImageDraw.ImageDraw, y: int, q: Question, user_ans: str=
             wrapped = _wrap(opt.text, f, W - 2 * PAD - 124)
         else:
             f, lh = (_mono(18), 28)
-            wrapped = _wrap_mono(opt.text, f, W - 2 * PAD - 124)
+            wrapped = _wrap(opt.text, f, W - 2 * PAD - 124)
         specs.append((f, lh, wrapped))
     rows: List[int] = [max(52, len(w) * lh + 22) for _f, lh, w in specs]
     h = 46 + sum(rows) + 12 * (len(rows) - 1) + 18
@@ -283,12 +250,7 @@ def _options_card(draw: ImageDraw.ImageDraw, y: int, q: Question, user_ans: str=
     draw.text((PAD + 22, y + 13), '选项', font=core_font(18), fill=INK)
     oy = y + 46
     for opt, rh, (font, line_h, wrapped) in zip(q.options, rows, specs):
-        fill, edge, tag_fill = (CARD_BG, CARD_EDGE, ACCENT_BAR)
-        if user_ans:
-            if opt.tag == q.answer:
-                fill, edge, tag_fill = (OK_FILL, OK_EDGE, OK_INK)
-            elif opt.tag == user_ans and (not correct):
-                fill, edge, tag_fill = (BAD_FILL, BAD_EDGE, BAD_INK)
+        fill, edge, tag_fill = _opt_colors(opt, q, user_ans, correct)
         _card(draw, (PAD + 22, oy, W - PAD - 22, oy + rh), fill=fill, edge=edge)
         draw.rounded_rectangle((PAD + 34, oy + (rh - 32) // 2, PAD + 66, oy + (rh - 32) // 2 + 32), radius=9, fill=
             tag_fill)
@@ -301,7 +263,6 @@ def _options_card(draw: ImageDraw.ImageDraw, y: int, q: Question, user_ans: str=
             ty += line_h
         oy += rh + 12
     return y + h + GAP
-
 def _wrap(text: str, font, max_width: int) -> List[str]:
     probe = ImageDraw.Draw(Image.new('RGB', (8, 8)))
     lines: List[str] = []
@@ -315,7 +276,6 @@ def _wrap(text: str, font, max_width: int) -> List[str]:
                 cur += ch
         lines.append(cur)
     return lines
-
 def _explain_card(draw: ImageDraw.ImageDraw, y: int, text: str) -> int:
     font = core_font(18)
     lines = _wrap(_plain(text), font, W - 2 * PAD - 44)
@@ -327,19 +287,16 @@ def _explain_card(draw: ImageDraw.ImageDraw, y: int, text: str) -> int:
         draw.text((PAD + 22, ty), ln, font=font, fill=INK)
         ty += 30
     return y + h + GAP
-
 def _footer(draw: ImageDraw.ImageDraw, y: int, lang: str) -> int:
     text = f'每日一题 · {_label(lang)}每日一题'
     font = core_font(14)
     tw = draw.textlength(text, font=font)
     draw.text(((W - tw) / 2, y), text, font=font, fill=MUTED)
     return y + 30
-
 def _to_bytes(canvas: Image.Image) -> bytes:
     buf = BytesIO()
     canvas.convert('RGB').save(buf, format='PNG', optimize=True)
     return buf.getvalue()
-
 def render_question(q: Question, timeout_s: int) -> bytes:
     from .msg import cmd_text
     hint = (f"发 {cmd_text('答A')} / {cmd_text('答B')} / {cmd_text('答C')} / {cmd_text('答D')}"
@@ -368,7 +325,6 @@ def render_question(q: Question, timeout_s: int) -> bytes:
     y += hint_h + GAP
     y = _footer(draw, y, q.lang)
     return _to_bytes(canvas.crop((0, 0, W, y + PAD)))
-
 def render_result(q: Question, user_ans: str, correct: bool) -> bytes:
     total = 2400
     canvas = _paper_bg((W, total))

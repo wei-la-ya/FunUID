@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
+from . import gamestore as gs
 from .msg import btn, tip, panel, inline, cmd_text, at_panel_head
 from .adapter import is_rich
 from .cooldown import RoundCooldown
@@ -21,7 +22,6 @@ _LINES = ((0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 
 EMPTY_MARK = '⬜'
 _FULLWIDTH = str.maketrans('０１２３４５６７８９', '0123456789')
 _FULLWIDTH_DIGITS = '０１２３４５６７８９'
-
 @dataclass
 class Game:
     key: Tuple[str, str]
@@ -34,41 +34,21 @@ _COOLDOWN = RoundCooldown('tictactoe_cooldown')
 TASKS = TaskGroup('井字棋')
 _CACHE: Dict[Tuple[Tuple[str, ...], str, int], int] = {}
 _CACHE_MAX = 50000
-
 def _cancel(game: Game) -> None:
-    TASKS.cancel(game.task)
-    game.task = None
-
+    gs.cancel(TASKS, game)
 def _arm(game: Game) -> None:
-    _cancel(game)
-    game.task = TASKS.schedule(_expire(game))
-
+    gs.arm(TASKS, game, _expire(game))
 def _finish(game: Game) -> None:
-    _cancel(game)
-    _COOLDOWN.mark(game.key)
-    if GAMES.get(game.key) is game:
-        GAMES.pop(game.key, None)
-
+    gs.finish(TASKS, _COOLDOWN, GAMES, game)
 async def _expire(game: Game) -> None:
-    await asyncio.sleep(_IDLE_TIMEOUT)
-    if GAMES.get(game.key) is not game or game.task is not asyncio.current_task():
-        return
-    game.task = None
-    GAMES.pop(game.key, None)
-    _COOLDOWN.mark(game.key)
-    if game.bot is not None:
-        at, at_msgs = at_panel_head(game.key[1], game.group_chat)
-        await game.bot.send(at_msgs + tip(f'{at}⏰ 一分钟没落子，这一局井字棋已取消。', [[btn('再来一局', '井字棋')]]))
-
+    await gs.expire(GAMES, _COOLDOWN, game, _IDLE_TIMEOUT, '⏰ 一分钟没落子，这一局井字棋已取消。', '井字棋')
 def winner(board: List[str]) -> Optional[str]:
     for first, second, third in _LINES:
         if board[first] and board[first] == board[second] == board[third]:
             return board[first]
     return None
-
 def _full(board: List[str]) -> bool:
     return all(board)
-
 def _minimax(board: List[str], turn: str, depth: int) -> int:
     win = winner(board)
     if win == SYS:
@@ -99,7 +79,6 @@ def _minimax(board: List[str], turn: str, depth: int) -> int:
         _CACHE.clear()
     _CACHE[key] = result
     return result
-
 def system_move(board: List[str]) -> int:
     empty = [index for index in range(9) if not board[index]]
     if not empty:
@@ -116,7 +95,6 @@ def system_move(board: List[str]) -> int:
 _CELL_GAP = '\u3000|\u3000'
 _ROW_GAP = '\n\n\u3000\n'
 _ROW_HEAD = '# '
-
 def _cell(board: List[str], index: int, rich: bool, live: bool) -> str:
     mark = board[index]
     if rich:
@@ -124,7 +102,6 @@ def _cell(board: List[str], index: int, rich: bool, live: bool) -> str:
             return mark
         return inline(EMPTY_MARK, f'井字棋{index + 1}') if live else EMPTY_MARK
     return mark or _FULLWIDTH_DIGITS[index + 1]
-
 def board_text(board: List[str], live: bool=True) -> str:
     rich = is_rich()
     rows = []
@@ -133,16 +110,12 @@ def board_text(board: List[str], live: bool=True) -> str:
         line = _CELL_GAP.join(cells)
         rows.append(f'{_ROW_HEAD}{line}' if rich else line)
     return _ROW_GAP.join(rows)
-
 def _hint() -> str:
     if is_rich():
         return '点格子落子'
     return f"发 {cmd_text('井字棋')} 加格子里的数字落子"
-
 def _cooldown_tip(left: float, user_id: str='', group_chat: bool=True) -> List[Message]:
-    at, at_msgs = at_panel_head(user_id, group_chat)
-    return at_msgs + tip(f'{at}⏳ 井字棋冷却中，还要等 {int(left) + 1} 秒。', [[btn('娱乐菜单', '娱乐菜单')]])
-
+    return gs.cooldown_tip('井字棋', left, user_id, group_chat)
 def _view(board: List[str], note: str='', again: bool=False, user_id: str='', group_chat: bool=True) -> List[Message]:
     at, at_msgs = at_panel_head(user_id, group_chat)
     content = f'{at}## 井字棋（你 {USR} · 系统 {SYS}）\n\n{board_text(board, live=not again)}'
@@ -150,13 +123,11 @@ def _view(board: List[str], note: str='', again: bool=False, user_id: str='', gr
         content += f'\n\n{note}'
     rows = [[btn('再来一局', '井字棋')]] if again else []
     return at_msgs + panel(content, rows)
-
 def parse_cell(text: str) -> int:
     arg = str(text or '').strip().translate(_FULLWIDTH)
     if len(arg) == 1 and arg in '123456789':
         return int(arg)
     return 0
-
 def _start(key: Tuple[str, str], bot: Bot, group_chat: bool=True) -> Game:
     old = GAMES.get(key)
     if old is not None:
@@ -164,13 +135,7 @@ def _start(key: Tuple[str, str], bot: Bot, group_chat: bool=True) -> Game:
     board = [EMPTY] * 9
     board[system_move(board)] = SYS
     game = Game(key=key, board=board, bot=bot, group_chat=group_chat)
-    GAMES[key] = game
-    while len(GAMES) > _GAMES_MAX:
-        stale = GAMES.pop(next(iter(GAMES)))
-        _cancel(stale)
-    _arm(game)
-    return game
-
+    return gs.register(GAMES, _cancel, _arm, game, _GAMES_MAX)
 async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True) -> List[Message]:
     key = (bot_id, user_id)
     arg = str(text or '').strip()

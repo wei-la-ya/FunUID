@@ -6,7 +6,6 @@ from ..utils.event_fields import gid, sender_name, sender_avatar
 from ..utils.database.models import FunUserProfile
 
 _SEEN: Dict[str, Tuple[str, str]] = {}
-
 async def remember(ev: Event) -> None:
     user_id = str(ev.user_id or '')
     bot_id = str(ev.bot_id or '')
@@ -23,6 +22,5 @@ async def remember(ev: Event) -> None:
     _SEEN[key] = (url, name)
     if len(_SEEN) > 5000:
         _SEEN.clear()
-
 async def profile_map(bot_id: str, user_ids: list[str]) -> Dict[str, Tuple[str, str]]:
     return await FunUserProfile.profile_map(bot_id, user_ids)

@@ -14,7 +14,6 @@ from ..utils.recipe_card import recipe_card
 RES_DIR = Path(__file__).resolve().parents[2] / 'resources'
 FOOD_DIR = RES_DIR / 'food'
 _INDEX: Optional[Dict] = None
-
 async def _index() -> Dict:
     global _INDEX
     if _INDEX is None:
@@ -39,7 +38,6 @@ _REF_HEAD_RE = re.compile('^(参考资料|参考[:：]|参考来自|做法参考
 _LABEL_ONLY_RE = re.compile('^.{1,12}[:：]$')
 _TIP_EMPTY_HEADS = {'备注说明', '流程图解', '成品', '技术总结', '营养成分', '其他变化', '参考资料', '一些参考图片',
     '参考'}
-
 def _tip_junk(text: str) -> bool:
     s = str(text or '').strip()
     if not s:
@@ -49,7 +47,6 @@ def _tip_junk(text: str) -> bool:
     if _REF_HEAD_RE.match(s) or _LABEL_ONLY_RE.match(s) or s in _TIP_EMPTY_HEADS:
         return True
     return False
-
 def _clean(text: str, limit: int=0, keep_brackets: bool=False) -> str:
     raw = _LINK_RE.sub('\\1', str(text or ''))
     if not keep_brackets:
@@ -60,16 +57,13 @@ def _clean(text: str, limit: int=0, keep_brackets: bool=False) -> str:
     if limit and len(raw) > limit:
         raw = f'{raw[:limit]}…'
     return raw
-
 def _diff_text(level: object) -> str:
     value = level if isinstance(level, (int, float)) else 1
     stars = max(1, min(5, int(value)))
     return '★' * stars + '☆' * (5 - stars)
-
 async def category_names() -> List[str]:
     data = await _index()
     return [str(item.get('name', '')) for item in data.get('categories', []) if item.get('name')]
-
 async def categories() -> List[Message]:
     data = await _index()
     cats = data.get('categories', [])
@@ -83,7 +77,6 @@ async def categories() -> List[Message]:
     if image is None:
         return panel(content, rows[:5])
     return with_image(image, panel(content, rows[:5]))
-
 async def _dish_detail(entry: Dict) -> Dict:
     dish_id = str(entry.get('id', ''))
     if not dish_id:
@@ -96,14 +89,12 @@ async def _dish_detail(entry: Dict) -> Dict:
         return json.loads(raw)
     except ValueError:
         return {}
-
 def _ingredients_text(detail: Dict, limit: int=8) -> str:
     items = detail.get('ingredients') or []
     if not isinstance(items, list):
         return ''
     picked = [str(item) for item in items[:limit]]
     return '、'.join(picked)
-
 def _steps_text(detail: Dict, max_items: int=12) -> List[str]:
     steps = detail.get('steps') or []
     if not isinstance(steps, list):
@@ -145,17 +136,14 @@ def _steps_text(detail: Dict, max_items: int=12) -> List[str]:
                     lines.append(f'…（共 {total} 步，其余省略）')
                 return lines
     return lines
-
 def _field(entry: Dict, key: str, default: str='?') -> str:
     value = entry.get(key)
     if value is None or value == '':
         return default
     return str(value)
-
 def _meta_line(entry: Dict) -> str:
     return (f"> {_field(entry, 'categoryName', '')}｜难度 {_diff_text(entry.get('difficulty'))}｜"
         f"{_field(entry, 'calories')} 千卡｜{_field(entry, 'time')}")
-
 def _card_payload(entry: Dict, detail: Dict) -> tuple:
     step_texts: List[str] = []
     for line in _steps_text(detail, max_items=60):
@@ -170,16 +158,13 @@ def _card_payload(entry: Dict, detail: Dict) -> tuple:
         _clean(part, keep_brackets=True)]
     name = str(entry.get('name', '这道菜'))
     return (f'🍽️ {name}', _meta_line(entry).lstrip('> '), ingredients, step_texts, tips)
-
 def _pick_detail_entries(detail: Dict) -> Dict:
     return detail
-
 def _desc_quote(entry: Dict) -> List[str]:
     desc = _clean(entry.get('desc') or '')
     if not desc:
         return []
     return [f'> {desc}', '']
-
 async def random_dish(category: str='') -> List[Message]:
     data = await _index()
     dishes = data.get('dishes') or []
@@ -200,7 +185,6 @@ async def random_dish(category: str='') -> List[Message]:
         '> 材料、做法、小贴士都在上面那张图里，可以直接存下来。'])
     return with_image(image, panel(caption, [[btn('换一道', '吃什么'), btn('分类', '吃什么 分类')], [btn('看全部菜名',
         '吃什么 全部'), btn('回首页', '首页')]]))
-
 async def all_names() -> List[Message]:
     data = await _index()
     dishes = data.get('dishes') or []
@@ -220,7 +204,6 @@ async def all_names() -> List[Message]:
     if image is None:
         return panel(content, buttons)
     return with_image(image, panel(content, buttons))
-
 async def by_name(keyword: str) -> List[Message]:
     data = await _index()
     keyword = keyword.strip()

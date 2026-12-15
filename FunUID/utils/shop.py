@@ -16,7 +16,6 @@ from ..utils.database.models import FunItem, FunMerit, FunPoint, FunKeybox, FunF
 
 _BUY_LOCKS: Dict[Tuple[str, str], asyncio.Lock] = {}
 CATEGORY_ORDER: Sequence[str] = ('材料', '鱼竿', '钥匙', '抛竿券', '道具', '纪念')
-
 @dataclass(frozen=True)
 class ShopItem:
     key: str
@@ -34,15 +33,12 @@ class ShopItem:
     merit_only: bool = False
     price_tier: str = ''
     price_kind: str = 'base'
-
 def _merit_ratio() -> float:
     point_anchor = max(1, cfg_int('key_price_point'))
     merit_anchor = max(1, cfg_int('key_price_merit'))
     return merit_anchor / point_anchor
-
 def merit_price(points: int) -> int:
     return max(1, int(round(points * _merit_ratio())))
-
 def price_point_of(item: ShopItem) -> int:
     if item.price_kind == 'key':
         return max(1, tier_of(item.price_tier).price)
@@ -52,7 +48,6 @@ def price_point_of(item: ShopItem) -> int:
     if item.price_kind == 'bait':
         return max(1, cfg_int('fish_bait_price'))
     return item.base_point
-
 def price_merit_of(item: ShopItem) -> int:
     if item.merit_only:
         return 0
@@ -60,7 +55,6 @@ def price_merit_of(item: ShopItem) -> int:
     if item.category in ('钥匙', '抛竿券'):
         return merit_price(point_price)
     return point_price
-
 def _build_items() -> List[ShopItem]:
     items: List[ShopItem] = [ShopItem(key='bait', name='鱼饵', emoji='🪱', category='材料', desc=
         '抛一竿用掉一个；每天免费送 5 个，这是补货用的。', kind='bait', price_kind='bait'), ShopItem(key='fragment',
@@ -111,7 +105,6 @@ for _tier in CHEST_TIERS:
         _ALIASES.setdefault(f'{_old}券', ticket_item(_tier))
         _ALIASES.setdefault(_old, key_item(_tier))
 _ALIASES.setdefault('香', 'incense_line')
-
 def find_item(text: str) -> Optional[ShopItem]:
     raw = text.strip().lstrip('#')
     if not raw:
@@ -131,22 +124,18 @@ def find_item(text: str) -> Optional[ShopItem]:
     if len(best) > 1:
         return None
     return next(iter(best.values()))
-
 def known_categories() -> Sequence[str]:
     return CATEGORY_ORDER
-
 def normalize_category(text: str) -> str:
     mapping = {'材料': '材料', '香': '材料', '线香': '材料', '鱼饵': '材料', '碎片': '材料', '鱼竿': '鱼竿',
         '竿': '鱼竿', '钓竿': '鱼竿', '钥匙': '钥匙', '券': '抛竿券', '抛竿券': '抛竿券', '稀有券': '抛竿券',
         '道具': '道具', '符': '道具', '铃': '道具', '纪念': '纪念', '皮肤': '纪念', '音效': '纪念'}
     return mapping.get(text.strip(), '')
-
 def item_of(key: str) -> Optional[ShopItem]:
     for item in SHOP_ITEMS:
         if item.key == key:
             return item
     return None
-
 async def _owned(user_id: str, bot_id: str, group_id: str, item: ShopItem) -> int:
     if item.kind == 'item' and item.item:
         return await FunItem.get_count(user_id, bot_id, group_id, item.item)
@@ -154,10 +143,8 @@ async def _owned(user_id: str, bot_id: str, group_id: str, item: ShopItem) -> in
         box = await FunKeybox.get_or_create(user_id, bot_id, group_id)
         return box.pieces
     return -1
-
 def _price_of(item: ShopItem, currency: str) -> int:
     return price_merit_of(item) if currency == 'merit' else price_point_of(item)
-
 async def shop_panel(user_id: str, bot_id: str, group_id: str, category: str='') -> List[Message]:
     if not cfg_bool('shop_enable'):
         return tip('商店未开启。', [[btn('回首页', '首页')]])
@@ -188,7 +175,6 @@ async def shop_panel(user_id: str, bot_id: str, group_id: str, category: str='')
     if image is None:
         return panel(caption, buttons)
     return with_image(image, panel(caption, buttons))
-
 async def _grant(user_id: str, bot_id: str, group_id: str, item: ShopItem, count: int) -> str:
     if item.kind == 'bait':
         stat = await FunFishStat.add_bait(user_id, bot_id, group_id, count, today_key(), max(0, cfg_int(
@@ -208,12 +194,10 @@ async def _grant(user_id: str, bot_id: str, group_id: str, item: ShopItem, count
         return f'功德 +{num(gain)}（现有 {num(row.merit)}）'
     total = await FunItem.add(user_id, bot_id, group_id, item.item, count * item.count)
     return f'{item.name} +{count * item.count}（背包 ×{total}）'
-
 async def buy_item(user_id: str, bot_id: str, group_id: str, keyword: str, count: int=1, currency: str='point') -> List[
     Message]:
     async with _buy_lock(user_id, bot_id):
         return await _buy_item_unlocked(user_id, bot_id, group_id, keyword, count, currency)
-
 def _buy_lock(user_id: str, bot_id: str) -> asyncio.Lock:
     key = (user_id, bot_id)
     lock = _BUY_LOCKS.get(key)
@@ -222,7 +206,6 @@ def _buy_lock(user_id: str, bot_id: str) -> asyncio.Lock:
             _BUY_LOCKS.clear()
         lock = _BUY_LOCKS[key] = asyncio.Lock()
     return lock
-
 async def _buy_item_unlocked(user_id: str, bot_id: str, group_id: str, keyword: str, count: int=1, currency: str='point'
     ) -> List[Message]:
     if not cfg_bool('shop_enable'):
@@ -310,7 +293,6 @@ _TAILS: Dict[str, Sequence[str]] = {'incense_line': ('老板说这香放久了�
     '老板没报价，只是把手套戴上了。',)}
 _USAGE: Dict[str, str] = {'charm_rare': f"想指定哪一竿用就发 `{cmd_text('用符')}`。",
     'charm_chest': f"下次 `{cmd_text('开宝箱')}` 自动生效。", 'skin_knock': '已永久生效。'}
-
 async def my_bag(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     inventory = await FunItem.list_of(user_id, bot_id, group_id)
     box = await FunKeybox.get_or_create(user_id, bot_id, group_id)
@@ -345,9 +327,7 @@ async def my_bag(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     caption = '\n'.join([caption, '', f"> 卖东西用 `{cmd_text('出售')}`（在仓库里），买东西用 `{cmd_text('商店')}`。"])
     return with_image(image, panel(caption, [[btn('商店', '商店'), btn('鱼竿', '鱼竿'), btn('仓库', '仓库')], [btn(
         '钥匙', '钥匙'), btn('成就', '成就'), btn('回首页', '首页')]]))
-
 def shop_currency_of(text: str) -> str:
     return 'merit' if '功德' in text else 'point'
-
 def incense_shop_line() -> str:
     return '\u3000'.join((f'{tier.emoji}{tier.name} {tier.price}' for tier in INCENSE_TIERS))

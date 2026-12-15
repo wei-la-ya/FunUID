@@ -15,7 +15,6 @@ from gsuid_core.utils.database.startup import exec_list
 from gsuid_core.utils.database.base_models import BaseModel, engine, async_maker, with_session, with_read_session
 
 BIG_MS = 10 ** 9
-
 class FunMeritWallet(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     nickname: str = Field(default='', title='昵称快照')
@@ -29,7 +28,6 @@ class FunMeritWallet(BaseModel, table=True):
     incense_date: str = Field(default='', title='上次补免费香烛的日期')
     knock_today: int = Field(default=0, title='今日敲木鱼所得功德')
     knock_date: str = Field(default='', title='敲木鱼计数日期')
-
 class FunPointWallet(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     nickname: str = Field(default='', title='昵称快照')
@@ -37,7 +35,6 @@ class FunPointWallet(BaseModel, table=True):
     earned: int = Field(default=0, title='累计获得')
     spent: int = Field(default=0, title='累计消耗')
     last_at: int = Field(default=0, title='最后变动时间戳')
-
 class FunMerit(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -49,7 +46,6 @@ class FunMerit(BaseModel, table=True):
     incense: int = Field(default=0, title='上香次数')
     knock_today: int = Field(default=0, title='今日敲木鱼所得功德')
     knock_date: str = Field(default='', title='敲木鱼计数日期')
-
     @classmethod
     async def _wallet(cls, session: AsyncSession, user_id: str, bot_id: str, create: bool=False) -> Optional[
         'FunMeritWallet']:
@@ -65,7 +61,6 @@ class FunMerit(BaseModel, table=True):
             knocks or 0), incense=int(incense or 0), nickname=str(nickname or ''))
         session.add(row)
         return row
-
     @classmethod
     @with_session
     async def ensure_member(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str=''
@@ -81,7 +76,6 @@ class FunMerit(BaseModel, table=True):
             await session.flush()
         except IntegrityError:
             await session.rollback()
-
     @classmethod
     async def _bump_group(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, amount: int,
         knock_delta: int=0, incense_delta: int=0, nickname: str='') -> Optional['FunMerit']:
@@ -98,13 +92,11 @@ class FunMerit(BaseModel, table=True):
         if nickname:
             row.nickname = nickname
         return row
-
     @classmethod
     @with_read_session
     async def get_merit(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str='') -> Optional[
         'FunMeritWallet']:
         return await cls._wallet(session, user_id, bot_id, create=False)
-
     @classmethod
     @with_session
     async def add_merit(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, amount: int,
@@ -125,7 +117,6 @@ class FunMerit(BaseModel, table=True):
             row.nickname = nickname
         await cls._bump_group(session, user_id, bot_id, group_id, amount, knock_delta, incense_delta, nickname)
         return row
-
     @classmethod
     @with_session
     async def spend_merit(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, price: int) -> int:
@@ -138,7 +129,6 @@ class FunMerit(BaseModel, table=True):
             return 0
         await cls._bump_group(session, user_id, bot_id, group_id, -price)
         return price
-
     @classmethod
     @with_session
     async def refund_merit(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, amount: int) -> None:
@@ -149,7 +139,6 @@ class FunMerit(BaseModel, table=True):
             return
         row.merit += amount
         await cls._bump_group(session, user_id, bot_id, group_id, amount)
-
     @classmethod
     @with_session
     async def add_knock_merit(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, amount: int,
@@ -175,7 +164,6 @@ class FunMerit(BaseModel, table=True):
             row.nickname = nickname
         await cls._bump_group(session, user_id, bot_id, group_id, gain, 1, 0, nickname)
         return (row, gain)
-
     @classmethod
     @with_session
     async def burn_incense(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, value: int,
@@ -190,7 +178,6 @@ class FunMerit(BaseModel, table=True):
             row.nickname = nickname
         await cls._bump_group(session, user_id, bot_id, group_id, 0, 0, 1, nickname)
         return (row, before)
-
     @classmethod
     @with_session
     async def claim_free_incense(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, today_key: str,
@@ -206,7 +193,6 @@ class FunMerit(BaseModel, table=True):
         if item:
             await FunItem.add(user_id, bot_id, group_id, item, count)
         return count
-
     @classmethod
     @with_read_session
     async def top_members(cls, session: AsyncSession, bot_id: str, group_id: str, limit: int=10) -> List[
@@ -217,7 +203,6 @@ class FunMerit(BaseModel, table=True):
             FunMeritWallet.user_id))).limit(limit)
         result = await session.execute(stmt)
         return list(result.scalars().all())
-
     @classmethod
     @with_read_session
     async def top_global(cls, session: AsyncSession, bot_id: str, limit: int=10) -> List[Tuple[str, str, int]]:
@@ -226,19 +211,16 @@ class FunMerit(BaseModel, table=True):
             FunMeritWallet.user_id))).limit(limit)
         result = await session.execute(stmt)
         return [(row[0], row[1] or '', int(row[2] or 0)) for row in result.all()]
-
     @classmethod
     @with_read_session
     async def group_total_of(cls, session: AsyncSession, bot_id: str, group_id: str) -> int:
         stmt = select(func.coalesce(func.sum(cls.merit), 0)).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
         return int((await session.execute(stmt)).scalar() or 0)
-
     @classmethod
     @with_read_session
     async def count_rows(cls, session: AsyncSession) -> int:
         stmt = select(func.count()).select_from(FunMeritWallet)
         return int((await session.execute(stmt)).scalar() or 0)
-
     @classmethod
     @with_read_session
     async def rank_of(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> int:
@@ -253,7 +235,6 @@ class FunMerit(BaseModel, table=True):
         higher = select(func.count()).select_from(FunMeritWallet).where(FunMeritWallet.bot_id == bot_id).where(col(
             FunMeritWallet.user_id).in_(member_ids)).where(FunMeritWallet.merit > my_merit)
         return int((await session.execute(higher)).scalar() or 0) + 1
-
     @classmethod
     @with_read_session
     async def group_merit_of(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> int:
@@ -262,14 +243,12 @@ class FunMerit(BaseModel, table=True):
         stmt = select(cls.merit).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls
             .group_id == group_id)
         return int((await session.execute(stmt)).scalar() or 0)
-
     @classmethod
     @with_read_session
     async def total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
         stmt = select(FunMeritWallet.merit).where(FunMeritWallet.user_id == user_id).where(FunMeritWallet
             .bot_id == bot_id)
         return int((await session.execute(stmt)).scalar() or 0)
-
     @classmethod
     @with_read_session
     async def progress_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
@@ -279,7 +258,6 @@ class FunMerit(BaseModel, table=True):
         if row is None:
             return 0
         return max(int(row[0] or 0), int(row[1] or 0))
-
     @classmethod
     @with_read_session
     async def rank_global_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
@@ -289,33 +267,28 @@ class FunMerit(BaseModel, table=True):
         higher = select(func.count()).select_from(FunMeritWallet).where(FunMeritWallet.bot_id == bot_id).where(
             FunMeritWallet.merit > my_total)
         return int((await session.execute(higher)).scalar() or 0) + 1
-
 class FunFishRecord(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
     fish_id: str = Field(default='', title='鱼种 ID')
     count: int = Field(default=0, title='钓到次数')
     sold: int = Field(default=0, title='已出售数量')
-
     @classmethod
     @with_read_session
     async def count_rows(cls, session: AsyncSession) -> int:
         stmt = select(func.count()).select_from(cls)
         return int((await session.execute(stmt)).scalar() or 0)
-
     @classmethod
     @with_read_session
     async def total_catches(cls, session: AsyncSession) -> int:
         stmt = select(func.coalesce(func.sum(cls.count), 0))
         return int((await session.execute(stmt)).scalar() or 0)
-
     @classmethod
     @with_read_session
     async def get_dex(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> List['FunFishRecord']:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
         result = await session.execute(stmt)
         return list(result.scalars().all())
-
     @classmethod
     @with_session
     async def add_catch(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, fish_id: str
@@ -329,14 +302,12 @@ class FunFishRecord(BaseModel, table=True):
         else:
             row.count += 1
         return row
-
     @classmethod
     @with_read_session
     async def warehouse(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> Dict[str, int]:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
         rows = (await session.execute(stmt)).scalars().all()
         return {row.fish_id: row.count - row.sold for row in rows if row.count - row.sold > 0}
-
     @classmethod
     @with_session
     async def sell(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, fish_id: str, amount: int
@@ -353,7 +324,6 @@ class FunFishRecord(BaseModel, table=True):
         sold = min(stock, amount)
         row.sold += sold
         return (sold, True)
-
 class FunFishStat(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -364,7 +334,6 @@ class FunFishStat(BaseModel, table=True):
     tickets: int = Field(default=0, title='稀有抛竿券')
     bait: int = Field(default=0, title='鱼饵数量')
     bait_date: str = Field(default='', title='鱼饵发放日期')
-
     @classmethod
     @with_session
     async def get_or_create(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> 'FunFishStat':
@@ -375,7 +344,6 @@ class FunFishStat(BaseModel, table=True):
             row = cls(user_id=user_id, bot_id=bot_id, group_id='')
             session.add(row)
         return row
-
     @classmethod
     @with_session
     async def ensure_daily_bait(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, today_key: str,
@@ -385,7 +353,6 @@ class FunFishStat(BaseModel, table=True):
             row.bait_date = today_key
             row.bait = max(row.bait, max(0, daily))
         return row
-
     @classmethod
     @with_session
     async def consume_bait(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, today_key: str,
@@ -395,7 +362,6 @@ class FunFishStat(BaseModel, table=True):
             return (row, False)
         row.bait -= 1
         return (row, True)
-
     @classmethod
     @with_session
     async def add_bait(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, count: int, today_key: str,
@@ -403,7 +369,6 @@ class FunFishStat(BaseModel, table=True):
         row = await cls.ensure_daily_bait(user_id, bot_id, group_id, today_key, daily)
         row.bait = max(0, row.bait + count)
         return row
-
     @classmethod
     @with_session
     async def consume_cast(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, today_key: str
@@ -415,7 +380,6 @@ class FunFishStat(BaseModel, table=True):
         row.today_casts += 1
         row.total_casts += 1
         return row
-
     @classmethod
     @with_session
     async def set_water(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, water: str
@@ -423,7 +387,6 @@ class FunFishStat(BaseModel, table=True):
         row = await cls.get_or_create(user_id, bot_id, group_id)
         row.water = water
         return row
-
     @classmethod
     @with_session
     async def add_tickets(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, count: int
@@ -431,13 +394,11 @@ class FunFishStat(BaseModel, table=True):
         row = await cls.get_or_create(user_id, bot_id, group_id)
         row.tickets = max(0, row.tickets + count)
         return row
-
 class FunItem(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
     item: str = Field(default='', title='物品 id')
     count: int = Field(default=0, title='数量')
-
     @classmethod
     @with_session
     async def add(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, item: str, delta: int) -> int:
@@ -448,7 +409,6 @@ class FunItem(BaseModel, table=True):
             session.add(row)
         row.count = max(0, row.count + delta)
         return row.count
-
     @classmethod
     @with_session
     async def claim_once(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, item: str) -> bool:
@@ -466,7 +426,6 @@ class FunItem(BaseModel, table=True):
             await session.rollback()
             return False
         return True
-
     @classmethod
     @with_session
     async def spend(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, item: str, amount: int
@@ -477,22 +436,18 @@ class FunItem(BaseModel, table=True):
             return (row.count if row is not None else 0, False)
         row.count -= amount
         return (row.count, True)
-
     @classmethod
     @with_read_session
     async def get_count(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, item: str) -> int:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.item == item)
         row = (await session.execute(stmt)).scalar_one_or_none()
         return row.count if row is not None else 0
-
     @classmethod
     @with_read_session
     async def list_of(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> Dict[str, int]:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
         rows = (await session.execute(stmt)).scalars().all()
         return {row.item: row.count for row in rows if row.count > 0}
-
-
 class FunKeybox(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -501,7 +456,6 @@ class FunKeybox(BaseModel, table=True):
     last_drop: str = Field(default='', title='上次掉落日期')
     keys: int = Field(default=0, title='持有钥匙')
     opens: int = Field(default=0, title='累计开箱')
-
     @classmethod
     @with_session
     async def get_or_create(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> 'FunKeybox':
@@ -512,7 +466,6 @@ class FunKeybox(BaseModel, table=True):
             row = cls(user_id=user_id, bot_id=bot_id, group_id='')
             session.add(row)
         return row
-
     @classmethod
     @with_session
     async def add_fragment(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, today_key: str,
@@ -530,7 +483,6 @@ class FunKeybox(BaseModel, table=True):
                 await FunItem.add(user_id, bot_id, group_id, key_item, 1)
             return (row, True, True)
         return (row, True, False)
-
     @classmethod
     @with_session
     async def use_key(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> tuple['FunKeybox', bool]:
@@ -540,14 +492,12 @@ class FunKeybox(BaseModel, table=True):
         row.keys -= 1
         row.opens += 1
         return (row, True)
-
     @classmethod
     @with_session
     async def add_open(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> 'FunKeybox':
         row = await cls.get_or_create(user_id, bot_id, group_id)
         row.opens += 1
         return row
-
     @classmethod
     @with_session
     async def add_pieces(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, count: int, need: int=3
@@ -560,14 +510,12 @@ class FunKeybox(BaseModel, table=True):
             row.pieces -= per_key
             merged += 1
         return (row, merged)
-
     @classmethod
     @with_session
     async def add_keys(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, count: int) -> 'FunKeybox':
         row = await cls.get_or_create(user_id, bot_id, group_id)
         row.keys = max(0, row.keys + count)
         return row
-
     @classmethod
     @with_session
     async def open_rewards(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, merit_amount: int,
@@ -591,20 +539,17 @@ class FunKeybox(BaseModel, table=True):
         if points > 0:
             await FunPoint.add_points(user_id, bot_id, group_id, points, nickname)
         return (box, merit, stat, True)
-
 class FunSuperpower(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     day: str = Field(default='', title='日期')
     will: str = Field(default='', title='超能力')
     but: str = Field(default='', title='代价')
-
     @classmethod
     @with_read_session
     async def get_day(cls, session: AsyncSession, bot_id: str, day: str) -> Optional['FunSuperpower']:
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
         result = await session.execute(stmt)
         return result.scalar_one_or_none()
-
     @classmethod
     @with_session
     async def put_day(cls, session: AsyncSession, bot_id: str, day: str, will: str, but: str) -> 'FunSuperpower':
@@ -617,13 +562,11 @@ class FunSuperpower(BaseModel, table=True):
             row.will = will
             row.but = but
         return row
-
 class FunSuperpowerVote(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
     day: str = Field(default='', title='日期')
     choice: str = Field(default='', title='press / notPress')
-
     @classmethod
     @with_read_session
     async def get_choice(cls, session: AsyncSession, bot_id: str, day: str, user_id: str) -> Optional[str]:
@@ -631,7 +574,6 @@ class FunSuperpowerVote(BaseModel, table=True):
         result = await session.execute(stmt)
         row = result.scalar_one_or_none()
         return row.choice if row is not None else None
-
     @classmethod
     @with_session
     async def set_choice(cls, session: AsyncSession, bot_id: str, day: str, user_id: str, choice: str) -> None:
@@ -643,14 +585,12 @@ class FunSuperpowerVote(BaseModel, table=True):
             session.add(row)
         else:
             row.choice = choice
-
     @classmethod
     @with_read_session
     async def choices_of(cls, session: AsyncSession, bot_id: str, day: str) -> Dict[str, str]:
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
         result = await session.execute(stmt)
         return {row.user_id: row.choice for row in result.scalars().all()}
-
     @classmethod
     @with_read_session
     async def tally(cls, session: AsyncSession, bot_id: str, day: str) -> tuple[int, int]:
@@ -660,7 +600,6 @@ class FunSuperpowerVote(BaseModel, table=True):
         press = sum((1 for row in rows if row.choice == 'press'))
         not_press = sum((1 for row in rows if row.choice == 'notPress'))
         return (press, not_press)
-
 class FunSuperpowerComment(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     day: str = Field(default='', title='日期')
@@ -671,14 +610,12 @@ class FunSuperpowerComment(BaseModel, table=True):
     likes: str = Field(default='', title='点赞用户，逗号分隔')
     dislikes: str = Field(default='', title='点踩用户，逗号分隔')
     created_at: int = Field(default=0, title='创建时间戳')
-
     @classmethod
     @with_read_session
     async def list_all(cls, session: AsyncSession, bot_id: str, day: str) -> List['FunSuperpowerComment']:
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day).order_by(asc(col(cls.seq)))
         result = await session.execute(stmt)
         return list(result.scalars().all())
-
     @classmethod
     async def _by_status(cls, session: AsyncSession, bot_id: str, day: str, status: str) -> List['FunSuperpowerComment'
         ]:
@@ -686,7 +623,6 @@ class FunSuperpowerComment(BaseModel, table=True):
             col(cls.seq)))
         result = await session.execute(stmt)
         return list(result.scalars().all())
-
     @classmethod
     @with_read_session
     async def list_by_status(cls, session: AsyncSession, bot_id: str, day: str, status: str) -> List[
@@ -695,7 +631,6 @@ class FunSuperpowerComment(BaseModel, table=True):
             col(cls.seq)))
         result = await session.execute(stmt)
         return list(result.scalars().all())
-
     @classmethod
     @with_session
     async def add_comment(cls, session: AsyncSession, bot_id: str, day: str, user_id: str, avatar: str, message: str,
@@ -707,19 +642,16 @@ class FunSuperpowerComment(BaseModel, table=True):
             created_at=now_ts)
         session.add(row)
         return row
-
     @classmethod
     async def _by_seq(cls, session: AsyncSession, bot_id: str, day: str, seq: int) -> Optional['FunSuperpowerComment']:
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day).where(cls.seq == seq)
         result = await session.execute(stmt)
         return result.scalar_one_or_none()
-
     @classmethod
     @with_read_session
     async def get_by_seq(cls, session: AsyncSession, bot_id: str, day: str, seq: int) -> Optional['FunSuperpowerComment'
         ]:
         return await cls._by_seq(session, bot_id, day, seq)
-
     @classmethod
     @with_session
     async def review_comment(cls, session: AsyncSession, bot_id: str, day: str, seq: int, status: str) -> Optional[
@@ -733,7 +665,6 @@ class FunSuperpowerComment(BaseModel, table=True):
             .values(status=status))
         await session.flush()
         return await cls._by_seq(session, bot_id, day, seq)
-
     @classmethod
     @with_session
     async def pass_all(cls, session: AsyncSession, bot_id: str, day: str) -> int:
@@ -744,7 +675,6 @@ class FunSuperpowerComment(BaseModel, table=True):
             .status == 'pending').values(status='approved'))
         await session.flush()
         return len(pending)
-
     @classmethod
     @with_session
     async def toggle_like(cls, session: AsyncSession, bot_id: str, day: str, seq: int, user_id: str, kind: str
@@ -763,13 +693,10 @@ class FunSuperpowerComment(BaseModel, table=True):
         else:
             row.dislikes = joined
         return (True, row)
-
 def like_count(row: FunSuperpowerComment) -> int:
     return len([item for item in row.likes.split(',') if item])
-
 def dislike_count(row: FunSuperpowerComment) -> int:
     return len([item for item in row.dislikes.split(',') if item])
-
 class FunXieyinScore(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -778,7 +705,6 @@ class FunXieyinScore(BaseModel, table=True):
     solved: int = Field(default=0, title='抢答成功次数（与答对同步）')
     robbed: int = Field(default=0, title='被抢答次数')
     failed: int = Field(default=0, title='答错次数')
-
     @classmethod
     async def _get_or_create(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str=''
         ) -> 'FunXieyinScore':
@@ -792,7 +718,6 @@ class FunXieyinScore(BaseModel, table=True):
         row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id, nickname=nickname)
         session.add(row)
         return row
-
     @classmethod
     @with_session
     async def add_correct(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str=''
@@ -801,7 +726,6 @@ class FunXieyinScore(BaseModel, table=True):
         row.score += 1
         row.solved += 1
         return row
-
     @classmethod
     @with_session
     async def add_stat(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, field: str, nickname: str=
@@ -812,7 +736,6 @@ class FunXieyinScore(BaseModel, table=True):
         elif field == 'failed':
             row.failed += 1
         return row
-
     @classmethod
     @with_read_session
     async def get_score(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> Optional[
@@ -820,7 +743,6 @@ class FunXieyinScore(BaseModel, table=True):
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
         result = await session.execute(stmt)
         return result.scalar_one_or_none()
-
     @classmethod
     @with_read_session
     async def stats_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> Tuple[int, int, int, int]:
@@ -829,7 +751,6 @@ class FunXieyinScore(BaseModel, table=True):
         rows = list(result.scalars().all())
         return (sum((row.score for row in rows)), sum((row.solved for row in rows)), sum((row.robbed for row in rows)),
             sum((row.failed for row in rows)))
-
     @classmethod
     @with_read_session
     async def top(cls, session: AsyncSession, bot_id: str, limit: int=10) -> List[Tuple[str, str, int, int]]:
@@ -840,7 +761,6 @@ class FunXieyinScore(BaseModel, table=True):
             ), asc(totals.c.user_id)).limit(limit)
         result = await session.execute(stmt)
         return [(row[0], row[1] or '', int(row[2] or 0), int(row[3] or 0)) for row in result.all()]
-
     @classmethod
     @with_read_session
     async def top_group(cls, session: AsyncSession, bot_id: str, group_id: str, limit: int=10) -> List['FunXieyinScore'
@@ -849,7 +769,6 @@ class FunXieyinScore(BaseModel, table=True):
             desc(col(cls.score)), asc(col(cls.user_id))).limit(limit)
         result = await session.execute(stmt)
         return list(result.scalars().all())
-
     @classmethod
     @with_read_session
     async def rank_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
@@ -861,7 +780,6 @@ class FunXieyinScore(BaseModel, table=True):
             .user_id).subquery()
         higher = select(func.count()).select_from(totals).where(totals.c.total > my_total)
         return int((await session.execute(higher)).scalar() or 0) + 1
-
     @classmethod
     @with_read_session
     async def rank_group_of(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> int:
@@ -874,7 +792,6 @@ class FunXieyinScore(BaseModel, table=True):
         higher = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id
             ).where(cls.score > row.score)
         return int((await session.execute(higher)).scalar() or 0) + 1
-
 class FunPigDaily(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -884,7 +801,6 @@ class FunPigDaily(BaseModel, table=True):
     copies_after: int = Field(default=0, title='抽完后的累计次数')
     growth: int = Field(default=0, title='本次成长 EX 等级')
     makeup: bool = Field(default=False, title='是否补签')
-
     @classmethod
     @with_read_session
     async def get_daily(cls, session: AsyncSession, user_id: str, bot_id: str, date: str) -> Optional['FunPigDaily']:
@@ -892,7 +808,6 @@ class FunPigDaily(BaseModel, table=True):
             asc(col(cls.id)))
         result = await session.execute(stmt)
         return result.scalars().first()
-
     @classmethod
     @with_session
     async def create_daily(cls, session: AsyncSession, user_id: str, bot_id: str, date: str, pig_id: str, group_id: str=
@@ -915,7 +830,6 @@ class FunPigDaily(BaseModel, table=True):
                 return (existing, False)
             raise
         return (row, True)
-
     @classmethod
     @with_session
     async def update_daily(cls, session: AsyncSession, user_id: str, bot_id: str, date: str, is_new: bool,
@@ -927,7 +841,6 @@ class FunPigDaily(BaseModel, table=True):
             row.is_new = is_new
             row.copies_after = copies_after
             row.growth = growth
-
     @classmethod
     @with_read_session
     async def list_recent(cls, session: AsyncSession, user_id: str, bot_id: str, limit: int=7) -> List['FunPigDaily']:
@@ -935,21 +848,18 @@ class FunPigDaily(BaseModel, table=True):
             limit)
         result = await session.execute(stmt)
         return list(result.scalars().all())
-
     @classmethod
     @with_read_session
     async def list_group_date(cls, session: AsyncSession, bot_id: str, group_id: str, date: str) -> List['FunPigDaily']:
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id).where(cls.date == date)
         result = await session.execute(stmt)
         return list(result.scalars().all())
-
 class FunPigCollection(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     pig_id: str = Field(default='', title='小猪 ID')
     copies: int = Field(default=0, title='抽到次数')
     growth_bonus: int = Field(default=0, title='加餐成长')
     first_date: str = Field(default='', title='首次获得日期')
-
     @classmethod
     @with_read_session
     async def get_one(cls, session: AsyncSession, user_id: str, bot_id: str, pig_id: str) -> Optional['FunPigCollection'
@@ -957,7 +867,6 @@ class FunPigCollection(BaseModel, table=True):
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.pig_id == pig_id)
         result = await session.execute(stmt)
         return result.scalar_one_or_none()
-
     @classmethod
     @with_read_session
     async def list_all(cls, session: AsyncSession, user_id: str, bot_id: str) -> List['FunPigCollection']:
@@ -965,7 +874,6 @@ class FunPigCollection(BaseModel, table=True):
             asc(col(cls.pig_id)))
         result = await session.execute(stmt)
         return list(result.scalars().all())
-
     @classmethod
     @with_session
     async def add_copy(cls, session: AsyncSession, user_id: str, bot_id: str, pig_id: str, date: str
@@ -979,7 +887,6 @@ class FunPigCollection(BaseModel, table=True):
         else:
             row.copies += 1
         return row
-
     @classmethod
     @with_session
     async def add_growth(cls, session: AsyncSession, user_id: str, bot_id: str, pig_id: str) -> Optional[
@@ -991,7 +898,6 @@ class FunPigCollection(BaseModel, table=True):
             return None
         row.growth_bonus += 1
         return row
-
 class FunPigRoast(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -1001,7 +907,6 @@ class FunPigRoast(BaseModel, table=True):
     result: str = Field(default='', title='结果 success/escape/backfire')
     kind: str = Field(default='', title='类型 self/other/urgent')
     created_at: int = Field(default=0, title='时间戳（秒）')
-
     @classmethod
     @with_session
     async def add_roast(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, target_id: str,
@@ -1010,7 +915,6 @@ class FunPigRoast(BaseModel, table=True):
             date, result=result, kind=kind, created_at=created_at)
         session.add(row)
         return row
-
     @classmethod
     @with_session
     async def claim_urgent_roast(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, target_id: str,
@@ -1022,7 +926,6 @@ class FunPigRoast(BaseModel, table=True):
         session.add(cls(user_id=user_id, bot_id=bot_id, group_id=group_id, target_id=target_id, target_name=target_name,
             date=date, result='success', kind='urgent', created_at=created_at))
         return True
-
     @classmethod
     @with_session
     async def add_roast_feed(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, target_id: str,
@@ -1044,7 +947,6 @@ class FunPigRoast(BaseModel, table=True):
         if collection is not None:
             collection.growth_bonus += 1
         return (row, collection)
-
     @classmethod
     @with_session
     async def claim_self_roast(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, pig_id: str,
@@ -1060,7 +962,6 @@ class FunPigRoast(BaseModel, table=True):
         if collection is not None:
             collection.growth_bonus += 1
         return (True, collection)
-
     @classmethod
     @with_read_session
     async def list_by_date(cls, session: AsyncSession, bot_id: str, group_id: str, date: str) -> List['FunPigRoast']:
@@ -1068,7 +969,6 @@ class FunPigRoast(BaseModel, table=True):
             desc(col(cls.id))).limit(500)
         result = await session.execute(stmt)
         return list(result.scalars().all())
-
     @classmethod
     @with_read_session
     async def list_user_date(cls, session: AsyncSession, user_id: str, bot_id: str, date: str) -> List['FunPigRoast']:
@@ -1076,19 +976,16 @@ class FunPigRoast(BaseModel, table=True):
             desc(col(cls.id))).limit(50)
         result = await session.execute(stmt)
         return list(result.scalars().all())
-
 class FunPigCharge(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     charges: int = Field(default=0, title='剩余次数')
     updated_at: int = Field(default=0, title='上次结算时间戳')
-
     @classmethod
     @with_read_session
     async def get_charge(cls, session: AsyncSession, user_id: str, bot_id: str) -> Optional['FunPigCharge']:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
         result = await session.execute(stmt)
         return result.scalar_one_or_none()
-
     @classmethod
     @with_session
     async def save_charge(cls, session: AsyncSession, user_id: str, bot_id: str, charges: int, updated_at: int
@@ -1103,7 +1000,6 @@ class FunPigCharge(BaseModel, table=True):
             row.charges = charges
             row.updated_at = updated_at
         return row
-
     @classmethod
     @with_session
     async def consume_charge(cls, session: AsyncSession, user_id: str, bot_id: str, now: int, cap: int, recover: int
@@ -1122,23 +1018,18 @@ class FunPigCharge(BaseModel, table=True):
             return (row, False)
         row.charges -= 1
         return (row, True)
-
 class _BestBoard:
     _metric: ClassVar[str] = 'score'
     _higher: ClassVar[bool] = True
-
     @classmethod
     def _m(cls):
         return getattr(cls, cls._metric)
-
     @classmethod
     def _agg(cls):
         return func.max if cls._higher else func.min
-
     @classmethod
     def _ord(cls):
         return desc if cls._higher else asc
-
     @classmethod
     @with_read_session
     async def best_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> Optional[Self]:
@@ -1146,7 +1037,6 @@ class _BestBoard:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(m > 0).order_by(
             cls._ord()(col(m))).limit(1)
         return (await session.execute(stmt)).scalar_one_or_none()
-
     @classmethod
     async def _top_rows(cls, session: AsyncSession, bot_id: str, limit: int, group_id: str = ''):
         m = cls._m()
@@ -1157,20 +1047,17 @@ class _BestBoard:
         stmt = select(best.c.user_id, best.c.nickname, best.c.best).order_by(cls._ord()(best.c.best),
             asc(best.c.user_id)).limit(limit)
         return (await session.execute(stmt)).all()
-
     @classmethod
     @with_read_session
     async def top(cls, session: AsyncSession, bot_id: str, limit: int = 10) -> List[Self]:
         rows = await cls._top_rows(session, bot_id, limit)
         return [cls(user_id=r[0], bot_id=bot_id, nickname=r[1] or '', **{cls._metric: int(r[2])}) for r in rows]
-
     @classmethod
     @with_read_session
     async def top_group(cls, session: AsyncSession, bot_id: str, group_id: str, limit: int = 10) -> List[Self]:
         rows = await cls._top_rows(session, bot_id, limit, group_id)
         return [cls(user_id=r[0], bot_id=bot_id, group_id=group_id, nickname=r[1] or '', **{cls._metric: int(r[2])})
             for r in rows]
-
     @classmethod
     @with_read_session
     async def group_best_of(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> Optional[Self]:
@@ -1180,13 +1067,11 @@ class _BestBoard:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id
             ).where(m > 0).order_by(cls._ord()(col(m))).limit(1)
         return (await session.execute(stmt)).scalar_one_or_none()
-
     @classmethod
     @with_read_session
     async def count_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
         stmt = select(func.count()).select_from(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
         return int((await session.execute(stmt)).scalar() or 0)
-
     @classmethod
     async def _rank(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str = '') -> int:
         m = cls._m()
@@ -1199,20 +1084,16 @@ class _BestBoard:
         cond = best.c.best > mine if cls._higher else best.c.best < mine
         higher = select(func.count()).select_from(best).where(cond)
         return int((await session.execute(higher)).scalar() or 0) + 1
-
     @classmethod
     @with_read_session
     async def rank_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
         return await cls._rank(session, user_id, bot_id)
-
     @classmethod
     @with_read_session
     async def rank_group_of(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> int:
         if not group_id:
             return 0
         return await cls._rank(session, user_id, bot_id, group_id)
-
-
 class _SumBoard:
     @classmethod
     async def _get_or_create(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str,
@@ -1226,13 +1107,11 @@ class _SumBoard:
         row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id, nickname=nickname)
         session.add(row)
         return row
-
     @classmethod
     @with_read_session
     async def get_score(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> Optional[Self]:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
         return (await session.execute(stmt)).scalar_one_or_none()
-
     @classmethod
     @with_read_session
     async def top(cls, session: AsyncSession, bot_id: str, limit: int = 10) -> List[Tuple[str, str, int]]:
@@ -1241,14 +1120,12 @@ class _SumBoard:
         stmt = select(totals.c.user_id, totals.c.nickname, totals.c.score).order_by(desc(totals.c.score),
             asc(totals.c.user_id)).limit(limit)
         return [(r[0], r[1] or '', int(r[2] or 0)) for r in (await session.execute(stmt)).all()]
-
     @classmethod
     @with_read_session
     async def top_group(cls, session: AsyncSession, bot_id: str, group_id: str, limit: int = 10) -> List[Self]:
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id).where(cls.score > 0).order_by(
             desc(col(cls.score)), asc(col(cls.user_id))).limit(limit)
         return list((await session.execute(stmt)).scalars().all())
-
     @classmethod
     @with_read_session
     async def rank_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
@@ -1260,7 +1137,6 @@ class _SumBoard:
             return 0
         higher = select(func.count()).select_from(totals).where(totals.c.total > mine)
         return int((await session.execute(higher)).scalar() or 0) + 1
-
     @classmethod
     @with_read_session
     async def rank_group_of(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> int:
@@ -1273,8 +1149,6 @@ class _SumBoard:
         higher = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id
             ).where(cls.score > row.score)
         return int((await session.execute(higher)).scalar() or 0) + 1
-
-
 class FunSchulteRecord(_BestBoard, BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     _metric: ClassVar[str] = 'duration_ms'
@@ -1283,7 +1157,6 @@ class FunSchulteRecord(_BestBoard, BaseModel, table=True):
     nickname: str = Field(default='', title='昵称快照')
     duration_ms: int = Field(default=0, title='用时（毫秒）')
     created_at: int = Field(default=0, title='完成时间戳（秒）')
-
     @classmethod
     @with_session
     async def add_record(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str,
@@ -1292,8 +1165,6 @@ class FunSchulteRecord(_BestBoard, BaseModel, table=True):
             created_at=created_at)
         session.add(row)
         return row
-
-
 class Fun2048Record(_BestBoard, BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     _metric: ClassVar[str] = 'score'
@@ -1302,7 +1173,6 @@ class Fun2048Record(_BestBoard, BaseModel, table=True):
     nickname: str = Field(default='', title='昵称快照')
     score: int = Field(default=0, title='本局得分')
     created_at: int = Field(default=0, title='时间戳（秒）')
-
     @classmethod
     @with_session
     async def add_record(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str,
@@ -1311,8 +1181,6 @@ class Fun2048Record(_BestBoard, BaseModel, table=True):
             created_at)
         session.add(row)
         return row
-
-
 class FunMineRecord(_BestBoard, BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     _metric: ClassVar[str] = 'duration_ms'
@@ -1321,7 +1189,6 @@ class FunMineRecord(_BestBoard, BaseModel, table=True):
     nickname: str = Field(default='', title='昵称快照')
     duration_ms: int = Field(default=0, title='用时（毫秒）')
     created_at: int = Field(default=0, title='完成时间戳（秒）')
-
     @classmethod
     @with_session
     async def add_record(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str,
@@ -1330,15 +1197,12 @@ class FunMineRecord(_BestBoard, BaseModel, table=True):
             created_at=created_at)
         session.add(row)
         return row
-
-
 class Fun24Score(_SumBoard, BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
     nickname: str = Field(default='', title='昵称快照')
     score: int = Field(default=0, title='答对次数')
     failed: int = Field(default=0, title='答错次数')
-
     @classmethod
     @with_session
     async def add_correct(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str = ''
@@ -1346,7 +1210,6 @@ class Fun24Score(_SumBoard, BaseModel, table=True):
         row = await cls._get_or_create(session, user_id, bot_id, group_id, nickname)
         row.score += 1
         return row
-
     @classmethod
     @with_session
     async def add_failed(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str = ''
@@ -1354,15 +1217,12 @@ class Fun24Score(_SumBoard, BaseModel, table=True):
         row = await cls._get_or_create(session, user_id, bot_id, group_id, nickname)
         row.failed += 1
         return row
-
-
 class FunIdiomScore(_SumBoard, BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
     nickname: str = Field(default='', title='昵称快照')
     score: int = Field(default=0, title='接龙成功次数')
     longest: int = Field(default=0, title='参与过的最长链长度')
-
     @classmethod
     @with_session
     async def add_success(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, chain_len: int,
@@ -1371,8 +1231,6 @@ class FunIdiomScore(_SumBoard, BaseModel, table=True):
         row.score += 1
         row.longest = max(row.longest, chain_len)
         return row
-
-
 class FunPoint(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -1381,7 +1239,6 @@ class FunPoint(BaseModel, table=True):
     earned: int = Field(default=0, title='累计获得')
     spent: int = Field(default=0, title='累计消耗')
     last_at: int = Field(default=0, title='最后变动时间戳')
-
     @classmethod
     async def _wallet(cls, session: AsyncSession, user_id: str, bot_id: str, create: bool=False) -> Optional[
         'FunPointWallet']:
@@ -1398,7 +1255,6 @@ class FunPoint(BaseModel, table=True):
             spent or 0), last_at=int(last_at or 0), nickname=str(nickname or ''))
         session.add(row)
         return row
-
     @classmethod
     @with_session
     async def ensure_member(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str=''
@@ -1414,7 +1270,6 @@ class FunPoint(BaseModel, table=True):
             await session.flush()
         except IntegrityError:
             await session.rollback()
-
     @classmethod
     async def _bump_group(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, amount: int,
         nickname: str='') -> Optional['FunPoint']:
@@ -1436,7 +1291,6 @@ class FunPoint(BaseModel, table=True):
             row.nickname = nickname
         row.last_at = int(time.time())
         return row
-
     @classmethod
     @with_session
     async def add_points(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, amount: int,
@@ -1456,7 +1310,6 @@ class FunPoint(BaseModel, table=True):
         row.last_at = int(time.time())
         await cls._bump_group(session, user_id, bot_id, group_id, amount, nickname)
         return row
-
     @classmethod
     @with_session
     async def spend_points(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, amount: int) -> int:
@@ -1473,7 +1326,6 @@ class FunPoint(BaseModel, table=True):
             if group_id:
                 await cls._bump_group(session, user_id, bot_id, group_id, -spent)
         return spent
-
     @classmethod
     @with_session
     async def refund_points(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, amount: int) -> None:
@@ -1491,13 +1343,11 @@ class FunPoint(BaseModel, table=True):
             if grow is not None:
                 grow.score += amount
                 grow.spent = max(0, grow.spent - amount)
-
     @classmethod
     @with_read_session
     async def get_points(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str='') -> Optional[
         'FunPointWallet']:
         return await cls._wallet(session, user_id, bot_id, create=False)
-
     @classmethod
     @with_read_session
     async def top(cls, session: AsyncSession, bot_id: str, limit: int=10) -> List[Tuple[str, str, int]]:
@@ -1506,7 +1356,6 @@ class FunPoint(BaseModel, table=True):
             FunPointWallet.user_id))).limit(limit)
         result = await session.execute(stmt)
         return [(row[0], row[1] or '', int(row[2] or 0)) for row in result.all()]
-
     @classmethod
     @with_read_session
     async def top_group(cls, session: AsyncSession, bot_id: str, group_id: str, limit: int=10) -> List['FunPointWallet'
@@ -1517,7 +1366,6 @@ class FunPoint(BaseModel, table=True):
             FunPointWallet.user_id))).limit(limit)
         result = await session.execute(stmt)
         return list(result.scalars().all())
-
     @classmethod
     @with_read_session
     async def rank_of(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> int:
@@ -1532,7 +1380,6 @@ class FunPoint(BaseModel, table=True):
         higher = select(func.count()).select_from(FunPointWallet).where(FunPointWallet.bot_id == bot_id).where(col(
             FunPointWallet.user_id).in_(member_ids)).where(FunPointWallet.score > my_score)
         return int((await session.execute(higher)).scalar() or 0) + 1
-
     @classmethod
     @with_read_session
     async def group_score_of(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> int:
@@ -1541,14 +1388,12 @@ class FunPoint(BaseModel, table=True):
         stmt = select(cls.score).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls
             .group_id == group_id)
         return int((await session.execute(stmt)).scalar() or 0)
-
     @classmethod
     @with_read_session
     async def total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
         stmt = select(FunPointWallet.score).where(FunPointWallet.user_id == user_id).where(FunPointWallet
             .bot_id == bot_id)
         return int((await session.execute(stmt)).scalar() or 0)
-
     @classmethod
     @with_read_session
     async def rank_global_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
@@ -1558,7 +1403,6 @@ class FunPoint(BaseModel, table=True):
         higher = select(func.count()).select_from(FunPointWallet).where(FunPointWallet.bot_id == bot_id).where(
             FunPointWallet.score > my_total)
         return int((await session.execute(higher)).scalar() or 0) + 1
-
 class FunShoreScore(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     nickname: str = Field(default='', title='昵称快照')
@@ -1567,7 +1411,6 @@ class FunShoreScore(BaseModel, table=True):
     failed: int = Field(default=0, title='失败次数')
     best_ms: int = Field(default=0, title='最快成功（毫秒，0=无）')
     last_at: int = Field(default=0, title='上次开局时间戳')
-
     @classmethod
     @with_read_session
     async def rank_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
@@ -1584,7 +1427,6 @@ class FunShoreScore(BaseModel, table=True):
             cls.best_ms > 0).where(cls.best_ms < my_eff)
         count += int((await session.execute(same)).scalar() or 0)
         return count + 1
-
     @classmethod
     @with_session
     async def settle(cls, session: AsyncSession, user_id: str, bot_id: str, nickname: str, win: bool, elapsed_ms: int,
@@ -1607,7 +1449,6 @@ class FunShoreScore(BaseModel, table=True):
             row.score = max(0, row.score - max(0, penalty))
         row.last_at = now
         return row
-
     @classmethod
     @with_read_session
     async def top_success(cls, session: AsyncSession, bot_id: str, limit: int=10) -> List['FunShoreScore']:
@@ -1616,7 +1457,6 @@ class FunShoreScore(BaseModel, table=True):
             eff_best), asc(col(cls.user_id))).limit(limit)
         result = await session.execute(stmt)
         return list(result.scalars().all())
-
     @classmethod
     @with_read_session
     async def top_speed(cls, session: AsyncSession, bot_id: str, limit: int=10) -> List['FunShoreScore']:
@@ -1624,14 +1464,12 @@ class FunShoreScore(BaseModel, table=True):
             cls.success)), asc(col(cls.user_id))).limit(limit)
         result = await session.execute(stmt)
         return list(result.scalars().all())
-
     @classmethod
     @with_read_session
     async def get_score(cls, session: AsyncSession, user_id: str, bot_id: str) -> Optional['FunShoreScore']:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
         result = await session.execute(stmt)
         return result.scalar_one_or_none()
-
     @classmethod
     @with_session
     async def clear_cooldown(cls, session: AsyncSession, user_id: str, bot_id: str) -> None:
@@ -1640,7 +1478,6 @@ class FunShoreScore(BaseModel, table=True):
         row = result.scalar_one_or_none()
         if row is not None:
             row.last_at = 0
-
     @classmethod
     @with_session
     async def mark_start(cls, session: AsyncSession, user_id: str, bot_id: str, nickname: str, now: int
@@ -1655,14 +1492,12 @@ class FunShoreScore(BaseModel, table=True):
             row.nickname = nickname
         row.last_at = now
         return row
-
 class FunUserProfile(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='最近出现的群')
     nickname: str = Field(default='', title='昵称快照')
     avatar_url: str = Field(default='', title='头像 URL')
     updated_at: int = Field(default=0, title='更新时间戳')
-
     @classmethod
     @with_read_session
     async def names_of(cls, session: AsyncSession, bot_id: str, user_ids: List[str]) -> Dict[str, str]:
@@ -1671,7 +1506,6 @@ class FunUserProfile(BaseModel, table=True):
         stmt = select(cls).where(cls.bot_id == bot_id).where(col(cls.user_id).in_(list(user_ids)))
         result = await session.execute(stmt)
         return {row.user_id: row.nickname for row in result.scalars().all() if row.nickname}
-
     @classmethod
     @with_session
     async def touch(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str='', nickname: str='',
@@ -1698,7 +1532,6 @@ class FunUserProfile(BaseModel, table=True):
         if changed:
             row.updated_at = int(time.time())
         return row
-
     @classmethod
     @with_read_session
     async def avatar_map(cls, session: AsyncSession, bot_id: str, user_ids: List[str]) -> Dict[str, str]:
@@ -1708,7 +1541,6 @@ class FunUserProfile(BaseModel, table=True):
             )).where(cls.avatar_url != '')
         rows = (await session.execute(stmt)).all()
         return {str(user_id): str(url) for user_id, url in rows}
-
     @classmethod
     @with_read_session
     async def profile_map(cls, session: AsyncSession, bot_id: str, user_ids: List[str]) -> Dict[str, tuple[str, str]]:
@@ -1718,20 +1550,17 @@ class FunUserProfile(BaseModel, table=True):
             list(user_ids)))
         rows = (await session.execute(stmt)).all()
         return {str(user_id): (str(url or ''), str(nickname or '')) for user_id, url, nickname in rows}
-
     @classmethod
     @with_read_session
     async def get_profile(cls, session: AsyncSession, user_id: str, bot_id: str) -> Optional['FunUserProfile']:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
         return (await session.execute(stmt)).scalar_one_or_none()
-
 class FunSignIn(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     last_date: str = Field(default='', title='上次签到日期')
     streak: int = Field(default=0, title='连续天数')
     best_streak: int = Field(default=0, title='最长连续')
     total_days: int = Field(default=0, title='累计签到天数')
-
     @classmethod
     @with_session
     async def check_in(cls, session: AsyncSession, user_id: str, bot_id: str, today: str, yesterday: str) -> tuple[
@@ -1757,33 +1586,28 @@ class FunSignIn(BaseModel, table=True):
                 return (existing, False, existing.streak)
             raise
         return (row, True, 1)
-
     @classmethod
     @with_read_session
     async def get_row(cls, session: AsyncSession, user_id: str, bot_id: str) -> Optional['FunSignIn']:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
         return (await session.execute(stmt)).scalar_one_or_none()
-
     @classmethod
     @with_read_session
     async def count_today(cls, session: AsyncSession, bot_id: str, today: str) -> int:
         stmt = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.last_date == today)
         return int((await session.execute(stmt)).scalar() or 0)
-
     @classmethod
     @with_read_session
     async def top_total(cls, session: AsyncSession, bot_id: str, limit: int=10) -> List['FunSignIn']:
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.total_days > 0).order_by(desc(col(cls.total_days)),
             desc(col(cls.streak)), asc(col(cls.user_id))).limit(limit)
         return list((await session.execute(stmt)).scalars().all())
-
     @classmethod
     @with_read_session
     async def top_streak(cls, session: AsyncSession, bot_id: str, limit: int=10) -> List['FunSignIn']:
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.streak > 0).order_by(desc(col(cls.streak)), desc(col(
             cls.total_days)), asc(col(cls.user_id))).limit(limit)
         return list((await session.execute(stmt)).scalars().all())
-
     @classmethod
     @with_read_session
     async def rank_total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
@@ -1793,7 +1617,6 @@ class FunSignIn(BaseModel, table=True):
             return 0
         higher = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.total_days > mine)
         return int((await session.execute(higher)).scalar() or 0) + 1
-
     @classmethod
     @with_read_session
     async def rank_streak_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
@@ -1803,7 +1626,6 @@ class FunSignIn(BaseModel, table=True):
             return 0
         higher = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.streak > mine)
         return int((await session.execute(higher)).scalar() or 0) + 1
-
 _ADMIN_SPECS = [
     ('FunItemAdmin', 'FunItem', 'FunUID 背包', 'fa fa-suitcase'),
     ('FunSignInAdmin', 'FunSignIn', 'FunUID 签到', 'fa fa-calendar-check-o'),
@@ -1876,16 +1698,13 @@ _MERGE_PLAN: List[Tuple[str, Tuple[str, ...], Tuple[str, ...]]] = [('FunFishReco
     'FunItem', ('item',), ('count',)), ('FunFishStat', (), ('today_casts', 'total_casts', 'tickets', 'bait')), (
     'FunKeybox', (), ('pieces', 'keys', 'opens')), ('FunPigDaily', ('date',), ()), ('FunPigCollection', ('pig_id',), (
     'copies', 'growth_bonus')), ('FunPigCharge', (), ('charges',)), ('FunUserProfile', (), ())]
-
 def _dialect_name() -> str:
     eng: object = engine
     if isinstance(eng, (AsyncEngine, Engine)):
         return eng.dialect.name
     return 'sqlite'
-
 def _rowcount(result: object) -> int:
     return result.rowcount if isinstance(result, CursorResult) else 0
-
 def _insert_ignore(table: str, cols: str, select_sql: str) -> str:
     name = _dialect_name()
     if name == 'mysql':
@@ -1893,7 +1712,6 @@ def _insert_ignore(table: str, cols: str, select_sql: str) -> str:
     if name == 'postgresql':
         return f'INSERT INTO {table} ({cols}) {select_sql} ON CONFLICT DO NOTHING'
     return f'INSERT OR IGNORE INTO {table} ({cols}) {select_sql}'
-
 async def _merge_group_rows(model: type, keys: Tuple[str, ...], sums: Tuple[str, ...]) -> int:
     table = model.__table__.name
     key_cols = ('user_id', 'bot_id', *keys)
@@ -1939,13 +1757,11 @@ _PER_USER_INDEXES = ['CREATE UNIQUE INDEX IF NOT EXISTS uq_funfishstat_owner ON 
 _PRE_INDEX_DEDUP = ['DELETE FROM funsignin WHERE id NOT IN (SELECT MAX(id) FROM funsignin GROUP BY user_id, bot_id)',
     'DELETE FROM funsuperpowervote WHERE id NOT IN (SELECT MAX(id) FROM funsuperpowervote GROUP BY '
     'user_id, bot_id, day)']
-
 async def _ensure_per_user_indexes() -> None:
     async with async_maker() as session:
         for statement in _PRE_INDEX_DEDUP + _PER_USER_INDEXES:
             await session.execute(text(statement))
         await session.commit()
-
 async def _seed_wallets() -> None:
     from sqlalchemy import text as _text
 
@@ -1979,7 +1795,6 @@ async def _seed_wallets() -> None:
         if seeded:
             logger.info(f'[FunUID] 钱包补齐 {seeded} 条（历史账本 → 按人余额）')
 _FAKE_GROUP_TABLES = ('FunMerit', 'FunPoint')
-
 async def _cleanup_fake_groups() -> None:
     from sqlalchemy import delete
 
@@ -1997,7 +1812,6 @@ async def _cleanup_fake_groups() -> None:
         await session.commit()
         if removed:
             logger.info(f"[FunUID] 清理假群记录 {removed} 条（'None' / 空群号）")
-
 async def _seed_membership() -> None:
     from sqlalchemy import text as _text
 
@@ -2016,7 +1830,6 @@ async def _seed_membership() -> None:
         await session.commit()
         if seeded:
             logger.info(f'[FunUID] 本群名册补齐 {seeded} 条（来自用户档案）')
-
 async def _migrate_per_user_tables() -> None:
     for name, keys, sums in _MERGE_PLAN:
         model = globals().get(name)
@@ -2027,7 +1840,6 @@ async def _migrate_per_user_tables() -> None:
         count = await _merge_group_rows(model, keys, sums)
         if count:
             logger.info(f'[FunUID] {name} 合并历史群记录 {count} 条 → 按人一份')
-
 async def _apply_schema_patch(statement: str) -> Optional[str]:
     async with async_maker() as session:
         result = (await asyncio.gather(session.execute(text(statement)), return_exceptions=True))[0]
@@ -2037,7 +1849,6 @@ async def _apply_schema_patch(statement: str) -> Optional[str]:
         await session.commit()
         return None
 _SCHEMA_CHECK_DONE = False
-
 async def _ensure_funuid_schema() -> None:
     global _SCHEMA_CHECK_DONE
     if not hasattr(engine, 'begin'):
@@ -2059,7 +1870,6 @@ async def _ensure_funuid_schema() -> None:
             logger.debug(f'[FunUID] schema patch 失败: {statement} -> {result}')
         elif result:
             logger.debug(f'[FunUID] schema patch 跳过（已存在）: {result}')
-
 @on_core_start(priority=-60)
 async def _ensure_schema_on_start() -> None:
     await _ensure_funuid_schema()

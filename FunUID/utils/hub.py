@@ -67,7 +67,6 @@ async def wallet(user_id: str, bot_id: str, group_id: str) -> List[Message]:
         btn('猪圈', '猪圈')], [btn('舒尔特', '开始训练'), btn('守岸人', '找守岸人'), btn('鱼竿', '鱼竿'), btn('商店',
         '商店')], [btn('我的积分', '我的积分'), btn('成就', '成就'), btn('今日超能力', '今日超能力'), btn('吃什么',
         '吃什么'), btn('每日密码', '每日密码')]])
-
 async def maybe_drop_fragment(user_id: str, bot_id: str, group_id: str) -> str:
     if not cfg_bool('keybox_enable'):
         return ''
@@ -80,11 +79,9 @@ async def maybe_drop_fragment(user_id: str, bot_id: str, group_id: str) -> str:
     if earned:
         return f"\n\n🗝️ **碎片集齐，合成了一把普通钥匙！** 发 `{cmd_text('开宝箱')}` 打开它。"
     return f'\n\n🔑 掉了一片钥匙碎片（{box.pieces}/{need}）'
-
 def _tier_merit(tier) -> tuple[int, int]:
     base = max(1, tier.price)
     return (int(base * 0.3), int(base * 0.8))
-
 async def open_box(user_id: str, bot_id: str, group_id: str, nickname: str='', tier_key: str='wood') -> List[Message]:
     if not cfg_bool('keybox_enable'):
         return tip('钥匙宝箱未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]])
@@ -117,11 +114,9 @@ CHEST_LOOT_COUNT: Dict[int, tuple] = {1: (40, 45, 12, 3), 2: (32, 45, 17, 6), 3:
     5: (8, 27, 38, 27)}
 CHEST_LOOT_POOL: tuple = ((50, 'ticket', (1,)), (12, 'ticket', (2,)), (18, 'piece', (1, 2)), (14, 'points', (10, 30)), (
     4, 'key', (1,)), (2, 'ticket_lower', (1,)))
-
 def _lower_tier(tier):
     index = CHEST_TIERS.index(tier)
     return CHEST_TIERS[index - 1] if index > 0 else tier
-
 def _roll_loot_count(tier, force_two: bool=False) -> int:
     level = max(1, min(len(CHEST_LOOT_COUNT), tier.level))
     weights = list(CHEST_LOOT_COUNT[level])
@@ -129,7 +124,6 @@ def _roll_loot_count(tier, force_two: bool=False) -> int:
     if force_two and count < 2:
         count = 2
     return count
-
 def _roll_one_loot(tier) -> tuple:
     weights = [row[0] for row in CHEST_LOOT_POOL]
     _weight, kind, params = random.choices(CHEST_LOOT_POOL, weights=weights, k=1)[0]
@@ -142,15 +136,12 @@ def _roll_one_loot(tier) -> tuple:
     if kind == 'points':
         return ('points', random.randint(params[0], params[1]) * tier.level)
     return ('key', params[0])
-
 def _roll_chest_loot(tier, force_two: bool=False) -> List[tuple]:
     count = _roll_loot_count(tier, force_two=force_two)
     return [_roll_one_loot(tier) for _ in range(count)]
-
 async def _apply_chest_loot(user_id: str, bot_id: str, group_id: str, tier, loot: List[tuple]) -> tuple[List[List[str]],
     int]:
     agg: Dict[tuple, int] = {}
-
     def tally(label: str, unit: str, amount: int) -> None:
         key = (label, unit)
         agg[key] = agg.get(key, 0) + amount
@@ -197,17 +188,14 @@ CHEST_INTRO: Dict[str, tuple] = {'wood': ('箱子发出一声闷响，木头渣�
     '光线先是从缝隙渗出来，然后箱子才开。', '你确定自己关过门，但它就是自己开了。',
     '里面没有任何东西在反光，却亮得刺眼。', '金属表面浮着一层看不懂的纹路，正在慢慢退去。',
     '有那么一瞬间，你忘了自己是来拿东西的。')}
-
 def _chest_intro(tier) -> str:
     pool = CHEST_INTRO.get(tier.key) or CHEST_INTRO['wood']
     return random.choice(pool)
-
 def _key_unit_price(tier, currency: str='point') -> int:
     base = max(1, tier.price)
     if currency != 'merit':
         return base
     return merit_price(base)
-
 async def buy_key(user_id: str, bot_id: str, group_id: str, count: int=1, currency: str='point', tier_key: str='wood'
     ) -> List[Message]:
     if not cfg_bool('keybox_enable'):
@@ -242,7 +230,6 @@ async def buy_key(user_id: str, bot_id: str, group_id: str, count: int=1, curren
     return panel('\n'.join([f'## {tier.emoji} 买到了{tier.name}钥匙', '',
         f'> 数量：**+{count}**\u3000现有 **{num(total)}** 把', f'> 花费：**{num(price)}** {unit_name}（{unit}/把）', '',
         *hints]), [[btn('开宝箱', '开宝箱'), btn('回首页', '首页')]])
-
 async def craft_key(user_id: str, bot_id: str, group_id: str, tier_key: str='wood', times: int=1) -> List[Message]:
     if not cfg_bool('keybox_enable'):
         return tip('钥匙宝箱未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]])
@@ -261,7 +248,6 @@ async def craft_key(user_id: str, bot_id: str, group_id: str, tier_key: str='woo
         f'> {upper.name}钥匙 **+{times}**（现有 {total}）', '',
         f"> 发 `{cmd_text('开宝箱')} {upper.name}` 打开{upper.name}宝箱。"]), [[btn('开宝箱', '开宝箱'), btn('看钥匙',
         '钥匙')]])
-
 async def event_panel() -> List[Message]:
     from ..utils.logic import (
         next_event,
@@ -290,6 +276,5 @@ async def event_panel() -> List[Message]:
         '倍率'], [['钓鱼稀有率', f'×{rare:g}'], ['功德收益（已含夜间）', f'×{gain:g}']], ['left', 'right']), '', hr(),
         f'> 下一场：**{upcoming.name}**', '', f'> 现在最划算：{advice}']
     return panel('\n'.join(lines), [[btn('去钓鱼', '抛竿'), btn('敲木鱼', '木鱼')], [btn('回首页', '首页')]])
-
 async def home(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     return await wallet(user_id, bot_id, group_id)

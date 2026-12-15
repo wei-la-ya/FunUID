@@ -13,14 +13,12 @@ ACCOUNT: Sequence[Feature] = (('⭐ 我的积分', '我的积分'), ('🏠 我�
 ALL_FEATURES: Sequence[Feature] = (*ECONOMY, *DAILY, *SKILL, *ACCOUNT)
 EXTRA_LINKS: Sequence[Feature] = (('手性碳', '手性碳'), ('每日一题', '每日一题'), ('井字棋', '井字棋'), ('五子棋',
     '五子棋'), ('猜拳', '猜拳'), ('2048', '2048'), ('扫雷', '扫雷'), ('24点', '24点'), ('成语接龙', '成语接龙'))
-
 def _rows(features: Sequence[Feature], per_row: int=3) -> List[List]:
     rows: List[List] = []
     for index in range(0, len(features), per_row):
         chunk = features[index:index + per_row]
         rows.append([btn(label, command) for label, command in chunk])
     return rows
-
 def menu_messages() -> List[Message]:
     links = ' | '.join((inline_md(label, cmd) for label, cmd in EXTRA_LINKS))
     content = f'## 🎏 娱乐菜单\n{links}'

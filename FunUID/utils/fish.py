@@ -80,20 +80,15 @@ CAST_FLAVOR: Dict[str, Tuple[str, ...]] = {'common': ('浮漂抖了两下就沉�
 MISS_LINES = ['浮漂动了一下，又不动了。你等了很久，什么都没发生。', '收线的时候轻得像没挂东西——确实没有。',
     '钩子回来的时候，饵没了，鱼也没了。', '水面很平静，平静得像在嘲笑你。', '你换了个姿势，又等了十分钟。还是空的。',
     '旁边的人钓上来第三条了，你还在第一竿。', '这一竿只钓上来一点水。', '线松了。你叹了口气，重新挂饵。']
-
 def _cast_flavor(rarity: str) -> str:
     pool = CAST_FLAVOR.get(rarity) or CAST_FLAVOR['common']
     return random.choice(pool)
-
 def _merit_of(row: FunMeritWallet | None) -> int:
     return row.merit if row is not None else 0
-
 def _daily_bait() -> int:
     return max(0, cfg_int('fish_bait_daily'))
-
 def _bait_price(currency: str='point') -> int:
     return max(1, cfg_int('fish_bait_price'))
-
 async def buy_bait(user_id: str, bot_id: str, group_id: str, count: int=1, currency: str='point') -> List[Message]:
     if not cfg_bool('fish_enable'):
         return tip('钓鱼功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]])
@@ -121,21 +116,17 @@ async def buy_bait(user_id: str, bot_id: str, group_id: str, count: int=1, curre
     return panel('\n'.join(['## 🪱 买了鱼饵', '', f'> 数量：**+{count}**\u3000现有 **{stat.bait}** 个',
         f"> 花费：**{price}** {('功德' if currency == 'merit' else '积分')}"]), [[btn('抛竿', '抛竿'), btn('仓库',
         '仓库')], [btn('回首页', '首页')]])
-
 async def _consume_best_ticket(user_id: str, bot_id: str, group_id: str) -> Optional[ChestTier]:
     for tier in reversed(CHEST_TIERS):
         _left, ok = await FunItem.spend(user_id, bot_id, group_id, ticket_item(tier), 1)
         if ok:
             return tier
     return None
-
 def _ticket_summary(inventory: Dict[str, int]) -> str:
     parts = [f'{tier.name}×{inventory[ticket_item(tier)]}' for tier in CHEST_TIERS if inventory.get(ticket_item(tier))]
     return '、'.join(parts) if parts else '无'
-
 async def _inventory(user_id: str, bot_id: str, group_id: str) -> Dict[str, int]:
     return await FunItem.list_of(user_id, bot_id, group_id)
-
 async def _take_rod(user_id: str, bot_id: str, group_id: str) -> tuple[Optional[RodTier], int]:
     for rod in reversed(ROD_TIERS):
         if await FunItem.get_count(user_id, bot_id, group_id, rod.item) <= 0:
@@ -144,19 +135,16 @@ async def _take_rod(user_id: str, bot_id: str, group_id: str) -> tuple[Optional[
         if ok:
             return (rod, left)
     return (None, 0)
-
 def _bait_label(used_plus: bool) -> str:
     if used_plus:
         return f'**高级饵**（×{BAIT_TIERS[1].boost:g}）'
     return '普通饵'
-
 def _rod_label(rod: Optional[RodTier], left: int, broken: bool) -> str:
     if rod is None:
         return f"徒手（无加成，`{cmd_text('商店 鱼竿')}` 有卖）"
     if broken:
         return f"**{rod.name}鱼竿断了**（耐久耗尽，`{cmd_text('商店 鱼竿')}` 换一根）"
     return f'{rod.name}鱼竿（×{rod.boost:g}，剩 **{left}** 竿）'
-
 @dataclass
 class Round:
     sid: str
@@ -196,7 +184,6 @@ _RECALL_DELAY = 1.0
 DONE_SIDS: Dict[str, float] = {}
 _DONE_TTL = 60.0
 _DONE_MAX = 64
-
 def _remember_done(sid: str) -> None:
     now = time.monotonic()
     DONE_SIDS[sid] = now
@@ -206,14 +193,11 @@ def _remember_done(sid: str) -> None:
                 DONE_SIDS.pop(old_sid, None)
         while len(DONE_SIDS) > _DONE_MAX:
             DONE_SIDS.pop(next(iter(DONE_SIDS)), None)
-
 def _recently_done(sid: str) -> bool:
     stamp = DONE_SIDS.get(sid)
     return stamp is not None and time.monotonic() - stamp <= _DONE_TTL
-
 def _user_key(bot_id: str, user_id: str) -> str:
     return f'{bot_id}:{user_id}'
-
 def _round_of(user_id: str, bot_id: str) -> Optional[Round]:
     sid = USER_INDEX.get(_user_key(bot_id, user_id))
     round_ = ROUNDS.get(sid) if sid else None
@@ -223,7 +207,6 @@ def _round_of(user_id: str, bot_id: str) -> Optional[Round]:
         _drop(round_)
         return None
     return round_
-
 def _drop(round_: Round) -> None:
     round_.done = True
     ROUNDS.pop(round_.sid, None)
@@ -235,20 +218,16 @@ def _drop(round_: Round) -> None:
         if task is not current and (not task.done()):
             task.cancel()
     _remember_done(round_.sid)
-
 def _finish(round_: Round) -> None:
     _drop(round_)
     if round_.recallable:
         TASKS.schedule(_recall_later(round_))
-
 def _window() -> int:
     return max(5, cfg_int('fish_bite_window'))
-
 def _delay() -> float:
     low = max(0, cfg_int('fish_bite_delay_min'))
     high = max(low, cfg_int('fish_bite_delay_max'))
     return random.uniform(low, high)
-
 def _grid_rows(round_: Round) -> List[List]:
     owner = round_.user_id if round_.group_chat else ''
     rows: List[List] = []
@@ -260,12 +239,10 @@ def _grid_rows(round_: Round) -> List[List]:
             row.append(btn(label, f'fk|{round_.sid}|{round_.nonce}|{index}', action=1, owner=owner))
         rows.append(row)
     return rows
-
 def _at_head_msgs(user_id: str, group_chat: bool) -> List[Message]:
     if not group_chat or not user_id:
         return []
     return at_head(user_id, is_rich())
-
 async def _recall(round_: Round) -> None:
     bot = round_.bot
     if bot is None:
@@ -284,17 +261,14 @@ async def _recall(round_: Round) -> None:
         return
     round_.message_ids.clear()
     await recall(bot, ids, '钓鱼')
-
 async def _recall_later(round_: Round) -> None:
     await asyncio.sleep(_RECALL_DELAY)
     await _recall(round_)
-
 async def _fragment_tip(round_: Round) -> str:
     from .hub import maybe_drop_fragment
     return await maybe_drop_fragment(round_.user_id, round_.bot_id, round_.group_id)
 _MISS_REASON: Dict[str, str] = {'wrong': f'点错了：{SPLASH} 是水花，{HOOK} 才是鱼竿。',
     'timeout': '没来得及点，鱼跑了。', 'nobite': '', 'empty': '这个钓点好像没有鱼……换个钓点看看。'}
-
 async def _settle_miss(round_: Round, reason: str) -> Tuple[Optional[bytes], List[Message]]:
     user_id, bot_id, group_id = (round_.user_id, round_.bot_id, round_.group_id)
     stat = await FunFishStat.get_or_create(user_id, bot_id, group_id)
@@ -320,7 +294,6 @@ async def _settle_miss(round_: Round, reason: str) -> Tuple[Optional[bytes], Lis
     messages = at_msgs + panel(f'{at}' + '\n'.join(lines), [[btn('再钓一次', '钓鱼'), btn('钓点', '钓点'), btn('图鉴',
         '图鉴')]])
     return (None, messages)
-
 async def _settle_catch(round_: Round) -> Tuple[Optional[bytes], List[Message]]:
     user_id, bot_id, group_id = (round_.user_id, round_.bot_id, round_.group_id)
     today = today_key()
@@ -387,7 +360,6 @@ async def _settle_catch(round_: Round) -> Tuple[Optional[bytes], List[Message]]:
         '钓点', '钓点'), btn('图鉴', '图鉴')]])
     picture_data = await asyncio.to_thread(_strip_png, fish.id)
     return (picture_data, messages)
-
 async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, group_id: str, group_chat: bool=True,
     force_ticket: bool=False, force_charm: bool=False) -> List[Message]:
     if not cfg_bool('fish_enable'):
@@ -464,7 +436,6 @@ async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
     round_.tasks.append(TASKS.schedule(_reveal(bot, round_.sid)))
     round_.tasks.append(TASKS.schedule(_timeout(bot, round_.sid)))
     return []
-
 async def _reveal(bot: Bot, sid: str) -> None:
     round_ = ROUNDS.get(sid)
     if round_ is None:
@@ -507,7 +478,6 @@ async def _reveal(bot: Bot, sid: str) -> None:
         return
     round_.revealed = True
     round_.reveal_event.set()
-
 async def _timeout(bot: Bot, sid: str) -> None:
     round_ = ROUNDS.get(sid)
     if round_ is None:
@@ -529,7 +499,6 @@ async def _timeout(bot: Bot, sid: str) -> None:
     _finish(round_)
     image, messages = await _settle_miss(round_, 'timeout')
     await bot.send(with_image(image, messages))
-
 async def click(sid: str, nonce: str, index: int, user_id: str, bot_id: str, group_chat: bool=True) -> Tuple[Optional[
     bytes], List[Message]]:
     round_ = ROUNDS.get(sid)
@@ -562,7 +531,6 @@ async def click(sid: str, nonce: str, index: int, user_id: str, bot_id: str, gro
     if index != round_.target:
         return await _settle_miss(round_, 'wrong')
     return await _settle_catch(round_)
-
 async def hook_text(user_id: str, bot_id: str) -> Optional[Tuple[Optional[bytes], List[Message]]]:
     round_ = _round_of(user_id, bot_id)
     if round_ is None or round_.done:
@@ -582,7 +550,6 @@ async def hook_text(user_id: str, bot_id: str) -> Optional[Tuple[Optional[bytes]
         return await _settle_miss(round_, 'timeout')
     _finish(round_)
     return await _settle_catch(round_)
-
 def _strip_png(fish_id: str) -> Optional[bytes]:
     picture = sprite_strip(fish_id, max_width=240)
     if picture is None:
@@ -590,7 +557,6 @@ def _strip_png(fish_id: str) -> Optional[bytes]:
     buffer = io.BytesIO()
     picture.save(buffer, format='PNG')
     return buffer.getvalue()
-
 async def rod_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     inventory = await FunItem.list_of(user_id, bot_id, group_id)
     rows: List[Sequence[str]] = []
@@ -606,14 +572,12 @@ async def rod_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     content = '\n'.join(['## 🎣 我的鱼竿', '', f'> 当前：{current}', '', md_table(['鱼竿', '稀有率', '耐久', '剩余',
         '价格'], rows, ['left', 'right', 'right', 'right', 'right'])])
     return panel(content, [[btn('商店 鱼竿', '商店 鱼竿'), btn('抛一竿', '抛竿')], [btn('回首页', '首页')]])
-
 async def achievement_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     from ..utils.achievements import achievement_panel as build
     got, rows = await build(user_id, bot_id, group_id)
     content = '\n'.join([f'## 🏅 成就（{got}）', '', md_table(['', '成就', '条件', '奖励'], rows, ['center', 'left',
         'left', 'right'])])
     return panel(content, [[btn('抛一竿', '抛竿'), btn('看图鉴', '图鉴')], [btn('回首页', '首页')]])
-
 async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     if not cfg_bool('fish_enable'):
         return tip('钓鱼功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]])
@@ -649,7 +613,6 @@ async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Mess
         f"` 一键清仓。"])
     return panel('\n'.join(lines), [[btn('全部出售', '出售 全部'), btn('钓鱼', '钓鱼'), btn('图鉴', '图鉴')], [btn(
         '鱼竿', '鱼竿'), btn('回首页', '首页')]])
-
 def parse_sell(raw: str) -> Tuple[str, int]:
     tokens = str(raw or '').split()
     amount = 1
@@ -663,7 +626,6 @@ def parse_sell(raw: str) -> Tuple[str, int]:
     if keyword.isdigit():
         keyword = ''
     return (keyword, max(1, amount))
-
 async def sell_items(user_id: str, bot_id: str, group_id: str, keyword: str, amount: int=1) -> List[Message]:
     if not cfg_bool('fish_enable'):
         return tip('钓鱼功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]])
@@ -710,7 +672,6 @@ async def sell_items(user_id: str, bot_id: str, group_id: str, keyword: str, amo
     _gain, total_points = await award_points(user_id, bot_id, group_id, total_gain)
     return panel('\n'.join(['## 💰 出售完成', '', f'> 卖出 **{total_sold}** 件，获得 **+{total_gain}** 积分',
         f'> 当前积分 **{num(total_points)}**']), [[btn('背包', '背包'), btn('钓鱼', '钓鱼')], [btn('回首页', '首页')]])
-
 async def water_list(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     if not cfg_bool('fish_enable'):
         return tip('钓鱼功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]])
@@ -737,7 +698,6 @@ async def water_list(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     return panel(content, [[btn('池塘', '切池塘'), btn('河湾', '切河湾'), btn('月牙湖', '切月牙湖')], [btn('外海',
         '切外海'), btn('温泉', '切温泉'), btn('雾泽', '切雾泽'), btn('深渊', '切深渊')], *water_buttons[:2], [btn(
         '回首页', '首页')]])
-
 async def switch_water(user_id: str, bot_id: str, group_id: str, water_key: str) -> List[Message]:
     if not cfg_bool('fish_enable'):
         return tip('钓鱼功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]])
@@ -751,7 +711,6 @@ async def switch_water(user_id: str, bot_id: str, group_id: str, water_key: str)
             f'解锁{short}', f'解锁钓点 {short}'), btn('换钓点', '钓点')]])
     await FunFishStat.set_water(user_id, bot_id, group_id, water_key)
     return tip(f'已切换到 {WATERS[water_key].name}。', [[btn('抛竿', '抛竿'), btn('钓点', '钓点')]])
-
 async def unlock_water(user_id: str, bot_id: str, group_id: str, water_key: str, currency: str='merit') -> List[Message
     ]:
     water = WATERS.get(water_key)
@@ -786,7 +745,6 @@ async def unlock_water(user_id: str, bot_id: str, group_id: str, water_key: str,
         f'花费：**{num(price)}** {unit}（一次买断，永久有效）', '',
         f"> 已经切到 {water.name}，直接 `{cmd_text('抛竿')}` 就行。"]), [[btn('抛竿', '抛竿'), btn('图鉴',
         f"图鉴 {water.name.split(' ')[-1]}")], [btn('钓点', '钓点'), btn('回首页', '首页')]])
-
 async def dex_overview(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     if not cfg_bool('fish_enable'):
         return tip('钓鱼功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]])
@@ -818,7 +776,6 @@ async def dex_overview(user_id: str, bot_id: str, group_id: str) -> List[Message
     if image is None:
         return panel(caption, buttons)
     return with_image(image, panel(caption, buttons))
-
 async def dex_of_water(user_id: str, bot_id: str, group_id: str, water_key: str, rarity_key: str='all') -> List[Message
     ]:
     if not cfg_bool('fish_enable'):
@@ -848,7 +805,6 @@ async def dex_of_water(user_id: str, bot_id: str, group_id: str, water_key: str,
         '全部', '全部'))]]
     return [Message(type='image', data=f'base64://{encoded}'), *panel(caption, [*rarity_buttons, [btn('总览', '图鉴'),
         btn('抛竿', '抛竿'), btn('回首页', '首页')]])]
-
 async def fish_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     if not cfg_bool('fish_enable'):
         return tip('钓鱼功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]])
@@ -875,7 +831,6 @@ async def fish_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     return panel(content, [[btn('抛竿', '抛竿'), btn('图鉴', '图鉴'), btn('换钓点', '钓点')], [btn('鱼竿', '鱼竿'), btn(
         '用券', '用券'), btn('用符', '用符')], [btn('买鱼饵', '买鱼饵'), btn('仓库', '仓库'), btn('商店', '商店')], [
         btn('钥匙', '钥匙'), btn('成就', '成就'), btn('回首页', '首页')]])
-
 async def keybox_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     need = max(1, cfg_int('keybox_fragments'))
     box = await FunKeybox.get_or_create(user_id, bot_id, group_id)

@@ -15,15 +15,12 @@ async def award_points(user_id: str, bot_id: str, group_id: str, base: int, nick
         return (0, row.score if row is not None else 0)
     row = await FunPoint.add_points(user_id, bot_id, group_id, base, nickname)
     return (base, row.score)
-
 async def deduct_points(user_id: str, bot_id: str, group_id: str, amount: int) -> int:
     if amount <= 0:
         return 0
     return await FunPoint.spend_points(user_id, bot_id, group_id, amount)
-
 def point_line(gain: int, total: int) -> str:
     return f'积分 **+{gain}**\u3000当前 **{total}**'
-
 async def rank_view(bot_id: str, user_id: str='', group_id: str='', nickname: str='') -> RankDelivery:
     if group_id:
         rows_db = await FunPoint.top_group(bot_id, group_id, RANK_LIMIT)
@@ -60,7 +57,6 @@ async def rank_view(bot_id: str, user_id: str='', group_id: str='', nickname: st
         my_value = await FunPoint.total_of(user_id, bot_id)
     return RankDelivery(image, panel(my_rank_line(my_rank, my_value), nav([[btn('我的积分', '我的积分'), btn(
         '全服积分榜', '积分榜')], [btn('本群积分榜', '本群积分榜'), btn('回首页', '首页')]])))
-
 async def rank_msgs(bot_id: str, limit: int=10, group_id: str='') -> List[Message]:
     limit = max(3, min(20, limit))
     if group_id:
@@ -78,7 +74,6 @@ async def rank_msgs(bot_id: str, limit: int=10, group_id: str='') -> List[Messag
             f"` 试试。", [[btn('谐音梗', '谐音梗挑战'), btn('找守岸人', '找守岸人')]])
     return panel('\n'.join([f'## ⭐ {title}', '', md_table(['名次', '玩家', '积分'], table, ['left', 'left', 'right'])]
         ), [[btn('我的积分', '我的积分'), btn('本群积分榜', '本群积分榜')]])
-
 async def my_points(user_id: str, bot_id: str, group_id: str, nickname: str='') -> List[Message]:
     row = await FunPoint.get_points(user_id, bot_id, group_id)
     name = nickname or (row.nickname if row is not None and row.nickname else '') or short_uid(user_id, '玩家')

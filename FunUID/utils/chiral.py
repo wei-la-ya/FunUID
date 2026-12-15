@@ -20,7 +20,6 @@ from ..funuid_config import cfg_int, cfg_str, cfg_bool
 DEFAULT_API = 'https://carbon.crystelf.top'
 API_PATH = '/captcha/chiralCarbon/getChiralCarbonCaptcha'
 _SPLIT = re.compile('[,，、\\s]+')
-
 @dataclass
 class Round:
     regions: Set[str]
@@ -32,16 +31,12 @@ class Round:
 ROUNDS: Dict[Tuple[str, str, str], Round] = {}
 _ROUNDS_MAX = 500
 TASKS = TaskGroup('手性碳')
-
 def _key(bot_id: str, group_id: str, user_id: str) -> Tuple[str, str, str]:
     return (bot_id, group_id, '') if group_id else (bot_id, '', user_id)
-
 def _timeout_seconds() -> int:
     return max(10, cfg_int('chiral_timeout') or 120)
-
 def _max_attempts() -> int:
     return max(1, cfg_int('chiral_attempts') or 3)
-
 async def fetch_question() -> Optional[Tuple[bytes, List[str]]]:
     url = (cfg_str('chiral_api_url').strip() or DEFAULT_API).rstrip('/')
     try:
@@ -75,24 +70,20 @@ async def fetch_question() -> Optional[Tuple[bytes, List[str]]]:
     if not image or not answer:
         return None
     return (image, answer)
-
 def normalize(text: str) -> List[str]:
     import unicodedata
     plain = unicodedata.normalize('NFKC', str(text or ''))
     return [part for part in _SPLIT.split(plain.strip().upper()) if part]
-
 def judge(user: List[str], correct: Set[str], hard: bool) -> bool:
     picked = set(user)
     if not picked:
         return False
     return correct.issubset(picked) if hard else bool(correct & picked)
-
 def _prompt(region_count: int) -> str:
     lines = ['上图中有一块或多块区域含有手性碳原子（连四个不同基团的碳）。',
         f"发 `{cmd_text('手性碳答 区域代号')}` 作答，多个用逗号隔开（如 `{cmd_text('手性碳答 B3,D3')}" f"`）。"]
     lines.append(f'提示：本图共有 **{region_count}** 块手性碳区域。')
     return '\n'.join(lines)
-
 async def start(bot: Bot, bot_id: str, group_id: str, user_id: str) -> List[Message]:
     if not cfg_bool('chiral_enable'):
         return tip('手性碳猜谜未开启。', [[btn('娱乐菜单', '娱乐菜单')]])
@@ -113,7 +104,6 @@ async def start(bot: Bot, bot_id: str, group_id: str, user_id: str) -> List[Mess
     TASKS.schedule(_expire(key, round_))
     head = at_head(user_id, is_rich()) if group_id else []
     return with_image(image, head + panel(_prompt(len(answer)), [[btn('答', '手性碳答 ', action=2, enter=False)]]))
-
 async def _expire(key: Tuple[str, str, str], round_: Round) -> None:
     await asyncio.sleep(_timeout_seconds())
     if ROUNDS.get(key) is not round_ or round_.done:
@@ -124,7 +114,6 @@ async def _expire(key: Tuple[str, str, str], round_: Round) -> None:
         await round_.bot.send(tip(
             f"⏰ {_timeout_seconds()} 秒到，本局手性碳作废。答案是 **{'、'.join(sorted(round_.regions))}**。", [[btn(
             '再来一局', '手性碳'), btn('娱乐菜单', '娱乐菜单')]]))
-
 async def answer(bot: Bot, bot_id: str, group_id: str, user_id: str, text: str) -> List[Message]:
     key = _key(bot_id, group_id, user_id)
     at, at_msgs = at_panel_head(user_id, bool(group_id))

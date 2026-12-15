@@ -11,10 +11,8 @@ EMOJI = {'剪刀': '✌️', '石头': '✊', '布': '✋'}
 COUNTER = {'剪刀': '石头', '石头': '布', '布': '剪刀'}
 _REWARD = 2
 _COOLDOWN = RoundCooldown('rps_cooldown')
-
 def _buttons() -> List[List]:
     return [[btn(f'{EMOJI[hand]} {hand}', f'猜拳 {hand}') for hand in HANDS]]
-
 async def play(bot_id: str, user_id: str, group_id: str, text: str, group_chat: bool=True) -> List[Message]:
     at, at_msgs = at_panel_head(user_id, group_chat)
     left = _COOLDOWN.left((bot_id, user_id))

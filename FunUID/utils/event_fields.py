@@ -6,7 +6,6 @@ from .namefilter import mask_name
 
 _NAME_KEYS: Final[tuple[str, ...]] = ('card', 'nickname')
 _GROUP_NAME_KEYS: Final[tuple[str, ...]] = ('group_name', 'group')
-
 def group_name(ev: Event) -> str:
     sender = ev.sender
     if not isinstance(sender, dict):
@@ -16,7 +15,6 @@ def group_name(ev: Event) -> str:
         if isinstance(value, str) and value.strip():
             return value.strip()
     return ''
-
 def sender_name(ev: Event) -> str:
     sender = ev.sender
     if not isinstance(sender, dict):
@@ -31,17 +29,13 @@ def sender_name(ev: Event) -> str:
         if name:
             return mask_name(name)
     return ''
-
 def gid(ev: Event) -> str:
     return str(ev.group_id) if ev.group_id else ''
-
 def is_private(ev: Event) -> bool:
     return str(ev.user_type or '') == 'direct'
-
 def short_uid(user_id: str, prefix: str='用户') -> str:
     uid = str(user_id) if user_id is not None else ''
     return f'{prefix}{uid[-4:]}' if uid else prefix
-
 def sender_avatar(ev: Event) -> str:
     sender = ev.sender
     if not isinstance(sender, dict):

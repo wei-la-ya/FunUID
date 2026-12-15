@@ -24,13 +24,10 @@ TILE_COLORS = {0: (205, 193, 180), 2: (238, 228, 218), 4: (237, 224, 200), 8: (2
 SUPER_BG = (60, 58, 50)
 DARK_TEXT = (119, 110, 101)
 LIGHT_TEXT = (249, 246, 242)
-
 def _tile_color(value: int) -> Tuple[int, int, int]:
     return TILE_COLORS.get(value, SUPER_BG)
-
 def _text_color(value: int) -> Tuple[int, int, int]:
     return DARK_TEXT if value in (2, 4) else LIGHT_TEXT
-
 def _num_size(digits: int) -> int:
     if digits <= 2:
         return 50
@@ -39,7 +36,6 @@ def _num_size(digits: int) -> int:
     if digits == 4:
         return 34
     return 28
-
 def render_board(board: List[int], score: int) -> Image.Image:
     canvas = _paper_bg((W, H))
     draw = ImageDraw.Draw(canvas)
@@ -60,7 +56,6 @@ def render_board(board: List[int], score: int) -> Image.Image:
             draw.text((x + CELL // 2, y + CELL // 2), text, font=core_font(_num_size(len(text))), fill=_text_color(value
                 ), anchor='mm')
     return canvas
-
 async def board_image(board: List[int], score: int) -> bytes:
     canvas = await asyncio.to_thread(render_board, board, score)
     return await convert_img(canvas)

@@ -8,22 +8,21 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 from gsuid_core.message_models import Button
 
-from .msg import btn, nav, tip, panel, at_head, cmd_text, with_image, at_panel_head
+from . import gamestore as gs
+from .msg import btn, tip, panel, at_head, cmd_text, with_image, at_panel_head
 from .points import point_line, award_points
 from .recall import MsgId, recall
 from .adapter import is_rich
 from .cooldown import RoundCooldown
 from .lifecycle import TaskGroup
 from .mine_card import COLS, FLAG, OPEN, HIDDEN, board_image
-from .rank_card import RANK_LIMIT, RankRow, RankDelivery, rank_card, my_rank_line
-from .event_fields import short_uid
+from .rank_card import RankDelivery, record_rank_view
 from ..funuid_config import cfg_int, cfg_bool
 from .database.models import FunMineRecord
 
 _GAMES_MAX = 500
 _FULLWIDTH = str.maketrans('０１２３４５６７８９', '0123456789')
 _FULLWIDTH_LETTERS = str.maketrans('ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰ', 'ABCDEFGHIJKLMNOP')
-
 @dataclass
 class Game:
     key: Tuple[str, str]
@@ -43,19 +42,14 @@ GAMES: Dict[Tuple[str, str], Game] = {}
 _COOLDOWN = RoundCooldown('mine_cooldown')
 LAST_IDS: Dict[Tuple[str, str], List[MsgId]] = {}
 TASKS = TaskGroup('扫雷')
-
 def _size() -> int:
     return max(2, min(16, cfg_int('mine_size') or 9))
-
 def _mine_count(size: int) -> int:
     return max(1, min(cfg_int('mine_count') or 10, size * size - 9))
-
 def _timeout() -> float:
     return float(cfg_int('mine_timeout') or 300)
-
 def coord_name(row: int, col: int, size: int) -> str:
     return f'{COLS[col]}{row + 1}'
-
 def parse_coord(text: str, size: int) -> Optional[Tuple[int, int]]:
     arg = str(text or '').strip().translate(_FULLWIDTH).translate(_FULLWIDTH_LETTERS)
     arg = arg.replace(' ', '').upper()
@@ -66,7 +60,6 @@ def parse_coord(text: str, size: int) -> Optional[Tuple[int, int]]:
     if not 1 <= row <= size:
         return None
     return (row - 1, cols.index(arg[0]))
-
 def _neighbors(index: int, size: int) -> List[int]:
     row, col = divmod(index, size)
     out: List[int] = []
@@ -78,7 +71,6 @@ def _neighbors(index: int, size: int) -> List[int]:
             if 0 <= r < size and 0 <= c < size:
                 out.append(r * size + c)
     return out
-
 def _place_mines(game: Game, first: int) -> None:
     size = game.size
     total = size * size
@@ -90,7 +82,6 @@ def _place_mines(game: Game, first: int) -> None:
         index not in game.mines}
     game.placed = True
     game.started_at = time.monotonic()
-
 def _flood(game: Game, index: int) -> None:
     stack = [index]
     while stack:
@@ -102,61 +93,31 @@ def _flood(game: Game, index: int) -> None:
             for nb in _neighbors(current, game.size):
                 if game.board[nb] == HIDDEN:
                     stack.append(nb)
-
 def _is_win(game: Game) -> bool:
     return all((game.board[index] == OPEN for index in range(game.size * game.size) if index not in game.mines))
-
 def _cancel(game: Game) -> None:
-    TASKS.cancel(game.task)
-    game.task = None
-
+    gs.cancel(TASKS, game)
 def _arm(game: Game) -> None:
-    _cancel(game)
-    game.task = TASKS.schedule(_expire(game))
-
+    gs.arm(TASKS, game, _expire(game))
 def _finish(game: Game) -> None:
-    _cancel(game)
-    _COOLDOWN.mark(game.key)
-    if GAMES.get(game.key) is game:
-        GAMES.pop(game.key, None)
-
+    gs.finish(TASKS, _COOLDOWN, GAMES, game)
 async def _expire(game: Game) -> None:
-    await asyncio.sleep(_timeout())
-    if GAMES.get(game.key) is not game or game.task is not asyncio.current_task():
-        return
-    game.task = None
-    GAMES.pop(game.key, None)
-    _COOLDOWN.mark(game.key)
-    if game.bot is not None:
-        at, at_msgs = at_panel_head(game.key[1], game.group_chat)
-        await game.bot.send(at_msgs + tip(f'{at}⏰ 太久没操作，这一局扫雷已取消。', [[btn('再来一局', '扫雷')]]))
-
+    await gs.expire(GAMES, _COOLDOWN, game, _timeout(), '⏰ 太久没操作，这一局扫雷已取消。', '扫雷')
 def _start(key: Tuple[str, str], bot: Bot, group_chat: bool, size: int, nickname: str, group_id: str) -> Game:
     old = GAMES.get(key)
     if old is not None:
         _cancel(old)
     game = Game(key=key, size=size, board=[HIDDEN] * (size * size), bot=bot, group_chat=group_chat, nickname=nickname,
         group_id=group_id)
-    GAMES[key] = game
-    while len(GAMES) > _GAMES_MAX:
-        stale = GAMES.pop(next(iter(GAMES)))
-        _cancel(stale)
-    _arm(game)
-    return game
-
+    return gs.register(GAMES, _cancel, _arm, game, _GAMES_MAX)
 def _cooldown_tip(left: float, user_id: str='', group_chat: bool=True) -> List[Message]:
-    at, at_msgs = at_panel_head(user_id, group_chat)
-    return at_msgs + tip(f'{at}⏳ 扫雷冷却中，还要等 {int(left) + 1} 秒。', [[btn('娱乐菜单', '娱乐菜单')]])
-
+    return gs.cooldown_tip('扫雷', left, user_id, group_chat)
 def _open_button() -> Button:
     return btn('翻开', '扫雷 ', enter=False)
-
 def _flag_button() -> Button:
     return btn('标旗', '标旗 ', enter=False)
-
 async def _recall(bot: Optional[Bot], key: Tuple[str, str]) -> None:
     await recall(bot, LAST_IDS.pop(key, []), '扫雷')
-
 async def _send_board(game: Game, note: str, again: bool=False, reveal: bool=False) -> None:
     bot = game.bot
     if bot is None:
@@ -169,12 +130,7 @@ async def _send_board(game: Game, note: str, again: bool=False, reveal: bool=Fal
         rows = [[_open_button(), _flag_button(), btn('重开', '扫雷')]]
     head = at_head(game.key[1], is_rich()) if game.group_chat else []
     messages: List[Message] = with_image(image, head + panel(f'## 💣 扫雷 {game.size}×{game.size}\n\n{note}', rows))
-    ids = await bot.send(messages, wait_recall=True)
-    if ids:
-        LAST_IDS[game.key] = list(ids)
-        while len(LAST_IDS) > _GAMES_MAX:
-            LAST_IDS.pop(next(iter(LAST_IDS)))
-
+    gs.remember_ids(LAST_IDS, game.key, await bot.send(messages, wait_recall=True), _GAMES_MAX)
 async def _settle_win(game: Game) -> None:
     duration_ms = max(1, int((time.monotonic() - game.started_at) * 1000))
     user_id, bot_id = (game.key[1], game.key[0])
@@ -189,7 +145,6 @@ async def _settle_win(game: Game) -> None:
     lines = [f'> 本次用时：**{duration_ms / 1000:.2f} 秒**', f'> {point_line(point_gain, point_total)}',
         f'> 个人最佳：**{best_ms / 1000:.2f} 秒**', f'> 通关次数：{played} 次']
     await _send_board(game, '🎉 通关！所有非雷格都翻开了。\n\n' + '\n'.join(lines), again=True)
-
 async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True, nickname: str='', group_id: str=''
     ) -> None:
     key = (bot_id, user_id)
@@ -247,7 +202,6 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
     opened = sum((1 for state in game.board if state == OPEN))
     safe = size * size - len(game.mines)
     await _send_board(game, f"翻开 {coord_name(row, col, size)}（{opened}/{safe}），继续发 `{cmd_text('扫雷')}` 加坐标")
-
 async def flag(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True) -> None:
     key = (bot_id, user_id)
     arg = str(text or '').strip()
@@ -282,33 +236,8 @@ async def flag(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
     game.last = index
     _arm(game)
     await _send_board(game, note)
-
 async def rank_view(bot_id: str, user_id: str='', group_id: str='') -> RankDelivery:
-    if group_id:
-        rows_db = await FunMineRecord.top_group(bot_id, group_id, RANK_LIMIT)
-        title = '💣 本群扫雷排行'
-        subtitle = f'本群 Top {len(rows_db)}（按最快用时）'
-    else:
-        rows_db = await FunMineRecord.top(bot_id, RANK_LIMIT)
-        title = '💣 扫雷全服排行'
-        subtitle = f'全服 Top {len(rows_db)}（按最快用时）'
-    rows = [RankRow(row.user_id, row.nickname or short_uid(row.user_id, '玩家'), row.duration_ms) for row in rows_db]
-    nav_rows = [[btn('扫雷开局', '扫雷'), btn('全服排行', '扫雷排行')], [btn('本群排行', '本群扫雷排行'), btn('回首页',
-        '首页')]]
-    if not rows:
-        where = '本群' if group_id else '全服'
-        return RankDelivery(None, panel(f"{where}还没有人通关过扫雷，发 `{cmd_text('扫雷')}` 抢个第一。", nav(nav_rows))
-            )
-    image = await rank_card(title, subtitle, rows, bot_id, 'ms')
-    my_value = 0
-    my_rank = 0
-    if user_id:
-        if group_id:
-            group_best = await FunMineRecord.group_best_of(user_id, bot_id, group_id)
-            my_value = group_best.duration_ms if group_best is not None else 0
-            my_rank = await FunMineRecord.rank_group_of(user_id, bot_id, group_id)
-        else:
-            best = await FunMineRecord.best_of(user_id, bot_id)
-            my_value = best.duration_ms if best is not None else 0
-            my_rank = await FunMineRecord.rank_of(user_id, bot_id)
-    return RankDelivery(image, panel(my_rank_line(my_rank, my_value, 'ms'), nav(nav_rows)))
+    return await record_rank_view(FunMineRecord, bot_id, user_id, group_id, 'duration_ms', (
+        '💣 本群扫雷排行', '💣 扫雷全服排行'), '按最快用时', 'ms', '玩家',
+        f"还没有人通关过扫雷，发 `{cmd_text('扫雷')}` 抢个第一。", [[btn('扫雷开局', '扫雷'), btn('全服排行',
+        '扫雷排行')], [btn('本群排行', '本群扫雷排行'), btn('回首页', '首页')]])

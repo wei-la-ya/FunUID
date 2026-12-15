@@ -31,13 +31,11 @@ _JS_WRAPPER = ("\nconst vm = require('vm');\nlet input = '';\nprocess.stdin.on('
     "> outputs.push(a.map(fmt).join(' ')) } });\n  try {\n    vm.runInContext(code, ctx, { timeout:"
     " 1000 });\n    process.stdout.write(outputs.join('\\n'));\n  } catch (e) {\n    process.stdout"
     ".write('Error: ' + e.message);\n  }\n});\n")
-
 @dataclass
 class Option:
     tag: str
     text: str
     image: Optional[bytes] = None
-
 @dataclass
 class Question:
     lang: str
@@ -55,10 +53,8 @@ LANGS = ('js', 'python', 'rust', 'go', 'java', 'php', 'c', 'cpp', 'csharp', 'sql
     'advmath', 'english', 'history', 'biology', 'chemistry', 'physics')
 ROUNDS: Dict[Tuple[str, str], Question] = {}
 _ROUNDS_MAX = 500
-
 def _timeout_seconds() -> int:
     return max(10, cfg_int('dailyquiz_timeout') or 120)
-
 def load_templates() -> Dict[str, List[Dict]]:
     global _TPL_CACHE
     if _TPL_CACHE is not None:
@@ -80,10 +76,8 @@ def load_templates() -> Dict[str, List[Dict]]:
         cache[lang] = merged
     _TPL_CACHE = cache
     return cache
-
 def _rand_var() -> str:
     return random.choice(VAR_CHARS) + random.choice(VAR_CHARS)
-
 def _gen_var(defn: Dict, existing: Dict) -> object:
     kind = defn.get('type')
     if kind == 'var':
@@ -102,19 +96,16 @@ def _gen_var(defn: Dict, existing: Dict) -> object:
     excluded = [existing[k] for k in defn.get('exclude', []) if k in existing]
     filtered = [v for v in pool if v not in excluded]
     return random.choice(filtered or pool)
-
 def _gen_vars(vars_def: Dict) -> Dict:
     vars_: Dict = {}
     for key, defn in (vars_def or {}).items():
         vars_[key] = _gen_var(defn if isinstance(defn, dict) else {}, vars_)
     return vars_
-
 def render_template(tpl: str, vars_: Dict) -> str:
     if not tpl:
         return ''
     import re
     return re.sub('\\$\\{(\\w+)\\}', lambda m: str(vars_[m.group(1)]) if m.group(1) in vars_ else m.group(0), tpl)
-
 async def _exec_js(code: str) -> str:
     node = shutil.which('node')
     if node is None:
@@ -127,7 +118,6 @@ async def _exec_js(code: str) -> str:
         proc.kill()
         return 'Error'
     return out.decode('utf-8', 'replace')
-
 async def _exec_py(code: str) -> str:
     proc = await asyncio.create_subprocess_exec(sys.executable, '-I', '-c', code, stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL)
@@ -137,7 +127,6 @@ async def _exec_py(code: str) -> str:
         proc.kill()
         return 'Error'
     return out.decode('utf-8', 'replace').strip()
-
 def _shuffle(correct: str, wrongs: List[str]) -> Tuple[List[Option], str]:
     seen = {correct}
     pool: List[str] = []
@@ -158,7 +147,6 @@ def _shuffle(correct: str, wrongs: List[str]) -> Tuple[List[Option], str]:
     return (options, answer)
 _LATEX_MANIFEST: Optional[Dict[str, str]] = None
 _LATEX_IMG_CACHE: Dict[str, bytes] = {}
-
 def latex_manifest() -> Dict[str, str]:
     global _LATEX_MANIFEST
     if _LATEX_MANIFEST is None:
@@ -168,7 +156,6 @@ def latex_manifest() -> Dict[str, str]:
         except (OSError, ValueError):
             _LATEX_MANIFEST = {}
     return _LATEX_MANIFEST
-
 def latex_image(img_id: str) -> Optional[bytes]:
     if img_id in _LATEX_IMG_CACHE:
         return _LATEX_IMG_CACHE[img_id]
@@ -179,7 +166,6 @@ def latex_image(img_id: str) -> Optional[bytes]:
         return None
     _LATEX_IMG_CACHE[img_id] = data
     return data
-
 def _generate_latex(tpl: Dict) -> Optional[Question]:
     kind = tpl.get('kind', 'know')
     man = latex_manifest()
@@ -213,7 +199,6 @@ def _generate_latex(tpl: Dict) -> Optional[Question]:
     options, answer = _shuffle(str(tpl['answer']), [str(w) for w in tpl.get('wrongs') or []])
     return Question(lang='latex', title=tpl.get('title') or '选什么？', code='', options=options, answer=answer,
         explanation=tpl.get('explanation', ''), mode='preset', started_at=time.monotonic(), stem=tpl.get('stem', ''))
-
 def _generate(lang: str) -> Optional[Question]:
     tpls = load_templates().get(lang) or []
     if not tpls:
@@ -232,10 +217,8 @@ def _generate(lang: str) -> Optional[Question]:
     return Question(lang=lang, title=tpl.get('title') or ('输出什么？' if code else '选什么？'), code=code, options=
         options, answer=answer, explanation=render_template(tpl.get('explanation', ''), vars_), mode='preset',
         started_at=time.monotonic(), stem=stem)
-
 async def generate(lang: str) -> Optional[Question]:
     return await asyncio.to_thread(_generate, lang)
-
 async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
     from .msg import btn, tip, panel, at_head, cmd_text, at_panel_head
     from .adapter import is_rich, is_private_context
@@ -265,7 +248,6 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
         '答D')], [btn('再来一题', '再来一题')]])
     head = [] if is_private_context() else at_head(user_id, is_rich(bot_id))
     return (img, head + msgs)
-
 async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes], List]:
     from .msg import btn, tip, panel, at_head, cmd_text, at_panel_head
     from .adapter import is_rich, is_private_context

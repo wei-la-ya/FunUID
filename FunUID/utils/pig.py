@@ -34,12 +34,10 @@ ROAST_ESCAPE_TEXTS = ['💨【{target}】一个滑铲躲开了，炉子空烧一
 ROAST_BACKFIRE_TEXTS = ['💥 反噬！【{target}】反手把炉子掀了，你被熏了一脸灰。', '🌪️ 翻车了：【{target}】没事，你糊了。'
     ]
 URGENT_TEXTS = ['🚀 加急生火！【{target}】连反应的时间都没有。', '🧨 一把猛火下去，【{target}】直接熟透。']
-
 @dataclass
 class PigDelivery:
     image: Optional[bytes]
     messages: List[Message]
-
 @dataclass
 class TodayResult:
     pig: Pig
@@ -51,20 +49,16 @@ class TodayResult:
     analysis: str
     image: Optional[Path]
     point_text: str = ''
-
 def _percent(owned: int, total: int) -> int:
     if total <= 0:
         return 0
     return min(100, int(owned / total * 100))
-
 def ex_level(copies: int, growth_bonus: int=0) -> int:
     return min(max(int(copies) - 1 + int(growth_bonus), 0), MAX_EX)
-
 def _level_up_text(pig_name: str, old: int, new: int) -> str:
     if old == new:
         return random.choice(SAME_LEVEL_TEXTS).format(pig=pig_name, level=new)
     return random.choice(LEVEL_UP_TEXTS).format(pig=pig_name, old=old, new=new)
-
 async def _duplicate_streak(user_id: str, bot_id: str) -> int:
     recent = await FunPigDaily.list_recent(user_id, bot_id, 14)
     streak = 0
@@ -73,7 +67,6 @@ async def _duplicate_streak(user_id: str, bot_id: str) -> int:
             break
         streak += 1
     return streak
-
 async def _pick_pig(user_id: str, bot_id: str) -> Optional[Pig]:
     pool = catalog()
     if not pool:
@@ -83,7 +76,6 @@ async def _pick_pig(user_id: str, bot_id: str) -> Optional[Pig]:
     bonus = min(streak * DUPLICATE_STEP, DUPLICATE_CAP)
     weights = [1.0 + bonus if pig['id'] not in owned else 1.0 for pig in pool]
     return random.choices(pool, weights=weights, k=1)[0]
-
 async def _shown_result(user_id: str, bot_id: str, row: FunPigDaily) -> Optional[TodayResult]:
     pig = pig_of(row.pig_id)
     if pig is None:
@@ -95,7 +87,6 @@ async def _shown_result(user_id: str, bot_id: str, row: FunPigDaily) -> Optional
     look = appearance(pig, level)
     return TodayResult(pig=pig, copies=copies, ex_level=level, created=False, growth_text='', description=look
         .description, analysis=look.analysis, image=look.image)
-
 async def today_pig(user_id: str, bot_id: str, group_id: str) -> Optional[TodayResult]:
     if not cfg_bool('pig_enable'):
         return None
@@ -128,19 +119,16 @@ async def today_pig(user_id: str, bot_id: str, group_id: str) -> Optional[TodayR
         description=look.description, analysis=look.analysis, image=look.image, point_text=point_text)
 _KEYCAP = {'0': '0️⃣', '1': '1️⃣', '2': '2️⃣', '3': '3️⃣', '4': '4️⃣', '5': '5️⃣', '6': '6️⃣', '7': '7️⃣', '8': '8️⃣',
     '9': '9️⃣'}
-
 def _keycap(value: str) -> str:
     text = str(value)
     if not text or not text.isdigit():
         return text
     return ''.join((_KEYCAP.get(ch, ch) for ch in text))
-
 def _pig_number(pig_id: str) -> str:
     for index, pig in enumerate(catalog(), start=1):
         if pig['id'] == pig_id:
             return _keycap(str(index))
     return _keycap(pig_id)
-
 def _display_uid(user_id: str) -> str:
     text = str(user_id or '').strip()
     if not text:
@@ -148,7 +136,6 @@ def _display_uid(user_id: str) -> str:
     if text.isdigit() and len(text) <= 12:
         return text
     return ''
-
 async def today_panel(result: TodayResult, user_id: str='', group_name: str='') -> PigDelivery:
     lines: List[str] = []
     head = f'❄ | 🌾{group_name}' if group_name else '❄'
@@ -165,7 +152,6 @@ async def today_panel(result: TodayResult, user_id: str='', group_name: str='') 
     image = await read_image(result.image) if result.image is not None else None
     return PigDelivery(image=image, messages=panel('\n\n'.join(lines), [[btn('烤猪', '烤猪'), btn('猪圈', '猪圈')], [
         btn('昨日小猪', '昨日小猪'), btn('本群小猪排行', '小猪排行')]]))
-
 async def random_panel() -> Optional[PigDelivery]:
     if not cfg_bool('pig_enable'):
         return None
@@ -177,7 +163,6 @@ async def random_panel() -> Optional[PigDelivery]:
     image = await random_pig_card(pig_name=pig['name'], description=look.description, analysis=look.analysis,
         image_path=look.image, total=len(pool))
     return PigDelivery(image=image, messages=panel('> 随机小猪', [[btn('今日小猪', '今日小猪'), btn('猪圈', '猪圈')]]))
-
 async def lookup_panel(keyword: str) -> PigDelivery:
     if not cfg_bool('pig_enable'):
         return PigDelivery(None, tip('小猪功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]]))
@@ -190,13 +175,10 @@ async def lookup_panel(keyword: str) -> PigDelivery:
                 '今日小猪'), btn('猪圈', '猪圈')]]))
     return PigDelivery(image=None, messages=tip(f'图鉴里没有叫「{keyword}」的猪。', [[btn('今日小猪', '今日小猪'), btn(
         '本群小猪排行', '小猪排行')]]))
-
 def _max_charges() -> int:
     return max(1, cfg_int('pig_roast_charges'))
-
 def _recover_seconds() -> int:
     return max(1, cfg_int('pig_roast_recover_hours')) * 3600
-
 async def charges_left(user_id: str, bot_id: str) -> Tuple[int, int]:
     now = int(time.time())
     row = await FunPigCharge.get_charge(user_id, bot_id)
@@ -212,7 +194,6 @@ async def charges_left(user_id: str, bot_id: str) -> Tuple[int, int]:
         updated = now if charges >= cap else updated + int(gained) * recover
     wait = 0 if charges >= cap else max(0, recover - (now - updated))
     return (charges, wait)
-
 def _roll_outcome() -> str:
     roll = random.random()
     if roll < ROAST_SUCCESS:
@@ -220,7 +201,6 @@ def _roll_outcome() -> str:
     if roll < ROAST_SUCCESS + ROAST_ESCAPE:
         return 'escape'
     return 'backfire'
-
 async def roast_self(user_id: str, bot_id: str, group_id: str) -> PigDelivery:
     if not cfg_bool('pig_enable'):
         return PigDelivery(None, tip('小猪功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]]))
@@ -245,7 +225,6 @@ async def roast_self(user_id: str, bot_id: str, group_id: str) -> PigDelivery:
     image = await roast_card(headline=headline, lines=[line for line in lines if line], image_path=look.image, title=
         '🍳 今日烤猪')
     return PigDelivery(image, panel('> 今日烤猪已出锅', [[btn('今日小猪', '今日小猪'), btn('猪圈', '猪圈')]]))
-
 async def roast_other(user_id: str, bot_id: str, group_id: str, target_id: str, target_name: str, urgent: bool=False
     ) -> PigDelivery:
     if not cfg_bool('pig_enable'):
@@ -299,7 +278,6 @@ async def roast_other(user_id: str, bot_id: str, group_id: str, target_id: str, 
         )
     return PigDelivery(image, panel(f'> {head}', [[btn('今日小猪', '今日小猪'), btn('本群小猪排行', '小猪排行')], [btn(
         '加急生火', '加急生火'), btn('猪圈', '猪圈')]]))
-
 async def yesterday_pig(user_id: str, bot_id: str, group_id: str) -> PigDelivery:
     if not cfg_bool('pig_enable'):
         return PigDelivery(None, tip('小猪功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]]))
@@ -329,7 +307,6 @@ async def yesterday_pig(user_id: str, bot_id: str, group_id: str) -> PigDelivery
         makeup=makeup)
     caption = f"> 昨日回顾：**{pig['name']}**" + ('（已补签）' if makeup else '')
     return PigDelivery(image, panel(caption, [[btn('今日小猪', '今日小猪'), btn('猪圈', '猪圈')]]))
-
 async def pigsty(user_id: str, bot_id: str) -> PigDelivery:
     if not cfg_bool('pig_enable'):
         return PigDelivery(None, tip('小猪功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]]))
@@ -353,7 +330,6 @@ async def pigsty(user_id: str, bot_id: str) -> PigDelivery:
     image = await catalog_card(entries, owned, total)
     return PigDelivery(image, panel(content, [[btn('今日小猪', '今日小猪'), btn('烤猪', '烤猪')], [btn('图鉴详情',
         '小猪图鉴详情 ', enter=False), btn('本群小猪排行', '小猪排行')]]))
-
 async def group_rank(bot_id: str, group_id: str, group_label: str='', user_id: str='') -> PigDelivery:
     if not cfg_bool('pig_enable'):
         return PigDelivery(None, tip('小猪功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]]))

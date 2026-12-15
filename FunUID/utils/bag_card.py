@@ -7,7 +7,7 @@ from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
 from ..utils.sprites import icon as sprite_icon
-from ..utils.rank_card import INK, MUTED, CARD_BG, CARD_EDGE, _band, _plain, _paper_bg
+from ..utils.rank_card import INK, MUTED, CARD_BG, CARD_EDGE, _plain, _banner_card
 
 W = 940
 PAD = 26
@@ -21,7 +21,6 @@ ICON = 64
 PLACEHOLDER = (238, 230, 214)
 PLACEHOLDER_INK = (150, 134, 104)
 Entry = Tuple[Optional[str], str, str]
-
 def _draw_cell(canvas: Image.Image, draw: ImageDraw.ImageDraw, left: int, top: int, entry: Entry) -> None:
     sprite_id, name, amount = entry
     right, bottom = (left + CELL_W, top + CELL_H)
@@ -38,23 +37,11 @@ def _draw_cell(canvas: Image.Image, draw: ImageDraw.ImageDraw, left: int, top: i
         label = f'{label[:6]}…'
     draw.text((center_x, top + 84), label, font=core_font(16), fill=INK, anchor='mm')
     draw.text((center_x, top + 108), amount, font=core_font(15), fill=MUTED, anchor='mm')
-
 def _render(title: str, subtitle: str, entries: Sequence[Entry]) -> Image.Image:
     rows = (len(entries) + COLUMNS - 1) // COLUMNS
     grid_h = rows * CELL_H + max(0, rows - 1) * GAP
     height = BANNER_H + PAD * 2 + grid_h + 28
-    canvas = _paper_bg((W, height))
-    draw = ImageDraw.Draw(canvas)
-    draw.rounded_rectangle([PAD, PAD, W - PAD, height - PAD], radius=RADIUS, fill=CARD_BG, outline=CARD_EDGE)
-    band = _band((W - PAD * 2, BANNER_H))
-    mask = Image.new('L', band.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, band.width - 1, BANNER_H * 2], radius=RADIUS, fill=255)
-    band.putalpha(mask)
-    canvas.alpha_composite(band, (PAD, PAD))
-    draw = ImageDraw.Draw(canvas)
-    draw.text((PAD + 26, PAD + 16), 'FUNUID 行囊', font=core_font(13), fill=(201, 185, 143))
-    draw.text((PAD + 26, PAD + 36), title, font=core_font(30), fill=(253, 250, 243))
-    draw.text((PAD + 26, PAD + 70), subtitle, font=core_font(16), fill=(207, 216, 207))
+    canvas, draw = _banner_card(W, height, PAD, BANNER_H, RADIUS, 'FUNUID 行囊', title, subtitle)
     grid_top = PAD + BANNER_H + 16
     for index, entry in enumerate(entries):
         row, col = divmod(index, COLUMNS)
@@ -62,12 +49,10 @@ def _render(title: str, subtitle: str, entries: Sequence[Entry]) -> Image.Image:
         top = grid_top + row * (CELL_H + GAP)
         _draw_cell(canvas, draw, left, top, entry)
     return canvas.convert('RGB')
-
 async def bag_card(title: str, subtitle: str, entries: Sequence[Entry]) -> Optional[bytes]:
     if not entries:
         return None
     canvas = await asyncio.to_thread(_render, title, subtitle, entries)
     return await convert_img(canvas)
-
 def entries_of(rows: List[Tuple[str, str, int]]) -> List[Entry]:
     return [(sprite_id, name, f'×{count}') for sprite_id, name, count in rows if count > 0]

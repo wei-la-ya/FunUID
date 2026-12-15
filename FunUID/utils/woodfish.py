@@ -62,7 +62,6 @@ DRAGON_BLESSINGS = ['这一炷烧完，你求的那件事会有一个答案。',
     '愿你想见的人，会在一个不奇怪的日子里出现。', '愿有人记得你做过的事，并且说出口。',
     '愿你的名字，被念起时是好的意思。', '愿那条一直没走通的路，忽然通了。', '愿你不必赢，也能被接住。',
     '愿你终于能原谅那个当时的自己。', '愿这一次，轮到好运来找你。', '愿烟散之后，你心里踏实了——不管结果如何。']
-
 def _random_text(pool: Sequence[str]) -> str:
     return pool[random.randrange(len(pool))]
 EXTRA_KNOCK_TEXTS = ['咚——（低音，像敲在整块木头上）', '咚、咚（这一对很有节奏）', '声音比平时圆一点',
@@ -70,7 +69,6 @@ EXTRA_KNOCK_TEXTS = ['咚——（低音，像敲在整块木头上）', '咚、
     '这声儿贵，你听得出区别', '敲下去的时候，木头回了一点力', '咚——然后是很长的安静']
 _SKIN_CACHE: Dict[Tuple[str, str], Tuple[bool, float]] = {}
 _SKIN_TTL = 60.0
-
 async def _sound_pools(user_id: str, bot_id: str, group_id: str) -> Tuple[Sequence[str], Sequence[str]]:
     key = (user_id, bot_id)
     now = time.monotonic()
@@ -87,24 +85,20 @@ async def _sound_pools(user_id: str, bot_id: str, group_id: str) -> Tuple[Sequen
     if owns_skin:
         return ([*KNOCK_TEXTS, *EXTRA_KNOCK_TEXTS], COMBO_TEXTS)
     return (KNOCK_TEXTS, COMBO_TEXTS)
-
 def _blessing() -> Tuple[str, str]:
     theme = random.choice(list(BLESSING_THEMES))
     return (theme, _random_text(BLESSING_THEMES[theme]))
-
 def _blessing_of(tier) -> Tuple[str, str]:
     if tier.key == 'aloe':
         return ('沉香', _random_text(ALOE_BLESSINGS))
     if tier.key == 'dragon':
         return ('龙涎', _random_text(DRAGON_BLESSINGS))
     return _blessing()
-
 def next_incense_milestone(value: int) -> Optional[Tuple[int, str, int]]:
     for step in INCENSE_MILESTONES:
         if value < step[0]:
             return step
     return None
-
 def _milestone_text(step: Tuple[int, str, int]) -> str:
     value, item_id, count = step
     if item_id == 'merit':
@@ -112,7 +106,6 @@ def _milestone_text(step: Tuple[int, str, int]) -> str:
     if item_id.startswith('key_'):
         return f'香火值 {value} → {tier_of(item_id[4:]).name}钥匙 **×{count}**'
     return f'香火值 {value} → {tier_of(item_id[7:]).name}抛竿券 **×{count}**'
-
 async def knock(user_id: str, bot_id: str, group_id: str, times: int, nickname: str='') -> ActionResult:
     if not cfg_bool('woodfish_enable'):
         return ActionResult(tip('木鱼功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]]))
@@ -133,14 +126,11 @@ async def knock(user_id: str, bot_id: str, group_id: str, times: int, nickname: 
         ['敲击', f'{num(row.knocks)} 次']], ['left', 'right']), '', hr(), f'> {event_line()}']
     return ActionResult(panel('\n'.join(lines), [[btn('再敲一下', '敲'), btn('连敲十下', '连敲十下'), btn('上香', '上香'
         )], [btn('功德榜', '功德榜'), btn('回首页', '首页')]]), succeeded=True)
-
 async def _incense_stock(user_id: str, bot_id: str, group_id: str) -> Dict[str, int]:
     inventory = await FunItem.list_of(user_id, bot_id, group_id)
     return {tier.key: inventory.get(tier.item, 0) for tier in INCENSE_TIERS}
-
 def _incense_price_line() -> str:
     return '\u3000'.join((f'{t.emoji}{t.name} **{t.price}**' for t in INCENSE_TIERS))
-
 async def incense(user_id: str, bot_id: str, group_id: str, nickname: str='', tier_key: str='') -> Tuple[List[Message],
     bool]:
     today = today_key()
@@ -199,7 +189,6 @@ async def incense(user_id: str, bot_id: str, group_id: str, nickname: str='', ti
     lines.extend(['', hr(), _random_text(INCENSE_TAILS)])
     return (panel('\n'.join(lines), [[btn('再上一炷', '上香'), btn('换个香', '上香 沉香'), btn('商店', '商店')], [btn(
         '敲一下', '敲'), btn('回首页', '首页')]]), True)
-
 async def rank_global(bot_id: str, limit: int=10) -> List[Message]:
     rows = await FunMerit.top_global(bot_id, max(3, min(20, limit)))
     if not rows:
@@ -208,7 +197,6 @@ async def rank_global(bot_id: str, limit: int=10) -> List[Message]:
         in enumerate(rows)]
     return panel('\n'.join([f'## 🏆 全服功德榜（Top {len(table)}）', '', md_table(['名次', '施主', '功德'], table, [
         'left', 'left', 'right'])]), [[btn('本群功德榜', '功德榜'), btn('敲一下', '敲')]])
-
 async def rank_view(user_id: str, bot_id: str, group_id: str, group_label: str='') -> RankDelivery:
     rows_db = await FunMerit.top_members(bot_id, group_id, RANK_LIMIT)
     if not rows_db:
@@ -230,7 +218,6 @@ async def rank_view(user_id: str, bot_id: str, group_id: str, group_label: str='
     my_value = await FunMerit.total_of(user_id, bot_id)
     return RankDelivery(image, panel(my_rank_line(my_rank, my_value, '功德'), nav([[btn('敲一下', '敲'), btn(
         '全服功德榜', '功德全服榜')], [btn('回首页', '首页')]])))
-
 async def rank_global_view(bot_id: str, user_id: str='') -> RankDelivery:
     rows_raw = await FunMerit.top_global(bot_id, RANK_LIMIT)
     if not rows_raw:
@@ -242,7 +229,6 @@ async def rank_global_view(bot_id: str, user_id: str='') -> RankDelivery:
     my_value = await FunMerit.total_of(user_id, bot_id) if user_id else 0
     return RankDelivery(image, panel(my_rank_line(my_rank, my_value, '功德'), nav([[btn('本群功德榜', '功德榜'), btn(
         '敲一下', '敲')], [btn('回首页', '首页')]])))
-
 async def rank(user_id: str, bot_id: str, group_id: str, group_label: str='') -> List[Message]:
     rows_db = await FunMerit.top_members(bot_id, group_id, 10)
     if not rows_db:
@@ -259,7 +245,6 @@ async def rank(user_id: str, bot_id: str, group_id: str, group_label: str='') ->
     lines = ['## 🏆 功德榜', '', md_table(['名次', '施主', '功德'], table_rows, ['center', 'left', 'right']), '', hr(),
         f'本群累计功德 **{num(total)}**', my_line]
     return panel('\n'.join(lines), [[btn('敲一下', '敲'), btn('连敲十下', '连敲十下')]])
-
 async def woodfish_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     row = await FunMerit.get_merit(user_id, bot_id, group_id)
     merit = row.merit if row is not None else 0

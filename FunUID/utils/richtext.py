@@ -9,7 +9,6 @@ _EMOJI_PATHS = ('C:/Windows/Fonts/seguiemj.ttf', '/usr/share/fonts/truetype/noto
 _EMOJI_CHAR = re.compile('[🀀-\U0001faff⬀-⯿🇦-🇿☀-➿↔-↙↩↪⌚⌛⌨⏏⏩-⏺Ⓜ▪▫▶◀◻-◾⤴⤵〰〽㊗㊙]')
 _FONT_CACHE: dict = {}
 _AVAILABLE: Optional[bool] = None
-
 def emoji_font(size: int) -> Optional[ImageFont.FreeTypeFont]:
     global _AVAILABLE
     if _AVAILABLE is False:
@@ -30,10 +29,8 @@ def emoji_font(size: int) -> Optional[ImageFont.FreeTypeFont]:
     _AVAILABLE = True
     _FONT_CACHE[size] = font
     return font
-
 def is_emoji(char: str) -> bool:
     return bool(_EMOJI_CHAR.match(char))
-
 def split_runs(text: str) -> List[Tuple[str, bool]]:
     runs: List[Tuple[str, bool]] = []
     for char in str(text):
@@ -43,14 +40,12 @@ def split_runs(text: str) -> List[Tuple[str, bool]]:
         else:
             runs.append((char, flag))
     return runs
-
 def rich_width(draw: ImageDraw.ImageDraw, text: str, font, size: int) -> int:
     total = 0.0
     for run, flag in split_runs(text):
         use = emoji_font(size) if flag else None
         total += draw.textlength(run, font=use or font)
     return int(total)
-
 def draw_rich(draw: ImageDraw.ImageDraw, xy: Tuple[int, int], text: str, font, size: int, fill) -> int:
     x, y = xy
     for run, flag in split_runs(text):
@@ -61,7 +56,6 @@ def draw_rich(draw: ImageDraw.ImageDraw, xy: Tuple[int, int], text: str, font, s
             draw.text((x, y), run, font=font, fill=fill)
         x += int(draw.textlength(run, font=use or font))
     return x
-
 def wrap_rich(draw: ImageDraw.ImageDraw, text: str, font, size: int, max_width: int) -> List[str]:
     lines: List[str] = []
     current = ''
@@ -100,7 +94,6 @@ def wrap_rich(draw: ImageDraw.ImageDraw, text: str, font, size: int, max_width: 
     if current or not lines:
         lines.append(current)
     return [line for line in lines if line] or ['']
-
 def clip_rich(draw: ImageDraw.ImageDraw, text: str, font, size: int, max_width: int) -> str:
     if rich_width(draw, text, font, size) <= max_width:
         return text

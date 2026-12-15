@@ -11,7 +11,6 @@ from ..utils.msg import btn, tip, panel
 API = 'http://sjz-mrmm.api.xt-url.com/'
 CACHE_TTL = 6 * 60 * 60
 _CACHE: Dict[str, Tuple[float, Dict]] = {}
-
 async def _fetch() -> Dict:
     hit = _CACHE.get('data')
     if hit and time.time() - hit[0] < CACHE_TTL:
@@ -30,7 +29,6 @@ async def _fetch() -> Dict:
         return hit[1] if hit else {}
     _CACHE['data'] = (time.time(), data)
     return data
-
 async def daily_password() -> List[Message]:
     data = await _fetch()
     passwords = data.get('passwords') or {}

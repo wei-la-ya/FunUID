@@ -23,18 +23,15 @@ BUNDLED_CATALOG: Path = PLUGIN_ROOT / 'resources' / 'pig.json'
 _RESOURCE_ROOT: Path = RESOURCE_DIR.resolve()
 _SYNC_LOCK = asyncio.Lock()
 BATCH = 8
-
 class Pig(TypedDict):
     id: str
     name: str
     description: str
     analysis: str
-
 class VariantLevel(TypedDict):
     image: str
     description: str
     analysis: str
-
 class SyncResult(TypedDict):
     ok: bool
     version: str
@@ -43,7 +40,6 @@ class SyncResult(TypedDict):
     skipped: int
     failed: int
     dir: str
-
 @dataclass
 class Appearance:
     description: str
@@ -57,25 +53,20 @@ _IMAGE_INDEX: Dict[str, str] = {}
 _INDEX_SOURCE = ''
 _SYNC_TASK: Optional[asyncio.Task] = None
 track_tasks('pig_sync', lambda: [_SYNC_TASK] if _SYNC_TASK is not None else [])
-
 def manifest_url() -> str:
     configured = cfg_str('pig_resource_url').strip()
     return configured or MANIFEST_DEFAULT
-
 def catalog_path() -> Path:
     synced = RESOURCE_DIR / 'pig.json'
     if synced.exists():
         return synced
     return BUNDLED_CATALOG
-
 def has_images() -> bool:
     return IMAGE_DIR.is_dir() and any(IMAGE_DIR.iterdir())
-
 class FileEntry(TypedDict):
     path: str
     size: int
     sha256: str
-
 def _safe_relative(path: str) -> Optional[Path]:
     if not ('..' in path or path.startswith('/') or path.startswith('\\')):
         target = (RESOURCE_DIR / path).resolve()
@@ -83,7 +74,6 @@ def _safe_relative(path: str) -> Optional[Path]:
             return target
     logger.warning(f'[FunUID] 小猪资源路径越界，已跳过: {path}')
     return None
-
 def _as_entry(item: object) -> Optional[FileEntry]:
     if not isinstance(item, dict):
         return None
@@ -97,7 +87,6 @@ def _as_entry(item: object) -> Optional[FileEntry]:
     if not isinstance(size, int) or size < 0:
         return None
     return {'path': path, 'size': size, 'sha256': digest if isinstance(digest, str) else ''}
-
 def _collect_entries(manifest: object) -> Tuple[List[FileEntry], str]:
     if not isinstance(manifest, dict):
         return ([], '')
@@ -117,7 +106,6 @@ def _collect_entries(manifest: object) -> Tuple[List[FileEntry], str]:
             if entry is not None:
                 entries.append(entry)
     return (entries, version if isinstance(version, str) else '')
-
 def _as_pig(item: object) -> Optional[Pig]:
     if not isinstance(item, dict):
         return None
@@ -129,7 +117,6 @@ def _as_pig(item: object) -> Optional[Pig]:
     analysis = item.get('analysis')
     return {'id': raw_id, 'name': name.strip(), 'description': description.strip() if isinstance(description, str) else
         '', 'analysis': analysis.strip() if isinstance(analysis, str) else ''}
-
 def _as_variant_level(item: object) -> Optional[VariantLevel]:
     if not isinstance(item, dict):
         return None
@@ -140,14 +127,12 @@ def _as_variant_level(item: object) -> Optional[VariantLevel]:
         return None
     return {'image': image.strip() if isinstance(image, str) else '', 'description': description.strip() if isinstance(
         description, str) else '', 'analysis': analysis.strip() if isinstance(analysis, str) else ''}
-
 def _load_json(path: Path) -> object:
     try:
         return json.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError) as exc:
         logger.warning(f'[FunUID] 小猪资源文件损坏或不可读: {path}（{exc}）')
         return None
-
 def catalog() -> List[Pig]:
     global _CATALOG, _CATALOG_SOURCE
     path = catalog_path()
@@ -165,13 +150,11 @@ def catalog() -> List[Pig]:
         return _CATALOG
     _CATALOG = [pig for pig in map(_as_pig, raw) if pig is not None]
     return _CATALOG
-
 def pig_of(pig_id: str) -> Optional[Pig]:
     for pig in catalog():
         if pig['id'] == pig_id:
             return pig
     return None
-
 def variants() -> Dict[str, Dict[int, VariantLevel]]:
     global _VARIANTS, _VARIANTS_SOURCE
     path = RESOURCE_DIR / 'pig_ex_variants.json'
@@ -204,7 +187,6 @@ def variants() -> Dict[str, Dict[int, VariantLevel]]:
         if table:
             _VARIANTS[pig_id] = table
     return _VARIANTS
-
 def _image_index() -> Dict[str, str]:
     global _IMAGE_INDEX, _INDEX_SOURCE
     key = str(MANIFEST_PATH)
@@ -228,7 +210,6 @@ def _image_index() -> Dict[str, str]:
         if isinstance(pig_id, str) and isinstance(filename, str) and pig_id and filename:
             _IMAGE_INDEX[pig_id] = filename
     return _IMAGE_INDEX
-
 def image_path(pig_id: str, level: int=0) -> Optional[Path]:
     levels = variants().get(pig_id, {})
     chosen = 0
@@ -242,7 +223,6 @@ def image_path(pig_id: str, level: int=0) -> Optional[Path]:
     filename = _image_index().get(pig_id, f'{pig_id}.png')
     base = IMAGE_DIR / filename
     return base if base.exists() else None
-
 def appearance(pig: Pig, level: int) -> Appearance:
     levels = variants().get(pig['id'], {})
     chosen = 0
@@ -258,19 +238,14 @@ def appearance(pig: Pig, level: int) -> Appearance:
         if variant['analysis']:
             analysis = variant['analysis']
     return Appearance(description=description, analysis=analysis, image=image_path(pig['id'], level))
-
 async def _get(client: httpx.AsyncClient, url: str) -> httpx.Response:
     return await client.get(url)
-
 async def _parse_json(text: str) -> object:
     return json.loads(text)
-
 def _sha256(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
-
 def _target_path(relative: str) -> Optional[Path]:
     return _safe_relative(relative)
-
 async def _download_one(client: httpx.AsyncClient, base: str, entry: FileEntry) -> str:
     target = _target_path(entry['path'])
     if target is None:
@@ -296,11 +271,9 @@ async def _download_one(client: httpx.AsyncClient, base: str, entry: FileEntry) 
     await asyncio.to_thread(tmp.write_bytes, payload)
     await asyncio.to_thread(os.replace, tmp, target)
     return 'downloaded'
-
 async def sync(force: bool=False) -> SyncResult:
     async with _SYNC_LOCK:
         return await _sync_locked(force)
-
 async def _sync_locked(force: bool) -> SyncResult:
     url = manifest_url()
     base = url.rsplit('/', 1)[0]
@@ -339,7 +312,6 @@ async def _sync_locked(force: bool) -> SyncResult:
     logger.info(f"[FunUID] 小猪资源同步完成 version={result['version']} 下载 {result['downloaded']} / 跳过 "
         f"{result['skipped']} / 失败 {result['failed']}")
     return result
-
 def _forget_cache() -> None:
     global _CATALOG, _CATALOG_SOURCE, _VARIANTS, _VARIANTS_SOURCE
     global _IMAGE_INDEX, _INDEX_SOURCE
@@ -349,11 +321,9 @@ def _forget_cache() -> None:
     _VARIANTS_SOURCE = ''
     _IMAGE_INDEX = {}
     _INDEX_SOURCE = ''
-
 def _retire(task: asyncio.Task) -> None:
     if not task.cancelled():
         task.exception()
-
 async def ensure_ready() -> bool:
     global _SYNC_TASK
     if catalog_path().exists() and has_images():

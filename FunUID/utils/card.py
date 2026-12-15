@@ -30,18 +30,15 @@ ACCENT_SCHULTE = ((233, 30, 99), (255, 138, 178))
 ACCENT_SHORE = ((0, 150, 199), (79, 195, 247))
 ACCENT_XIEYIN = ((124, 77, 255), (179, 136, 255))
 NAME_MAX = 12
-
 def _plain(text: str) -> str:
     cleaned = str(text).replace('**', '').replace('`', '').replace('__', '')
     return strip_emoji(cleaned)
-
 def _gradient(size: Tuple[int, int], colors: Tuple[Tuple[int, int, int], Tuple[int, int, int]]) -> Image.Image:
     left, right = colors
     strip = Image.new('RGB', (2, 1))
     strip.putpixel((0, 0), left)
     strip.putpixel((1, 0), right)
     return strip.resize(size, Image.Resampling.BILINEAR)
-
 def _wrap(draw: ImageDraw.ImageDraw, text: str, font, max_width: int, max_lines: int=0) -> List[str]:
     if not text:
         return []
@@ -64,10 +61,8 @@ def _wrap(draw: ImageDraw.ImageDraw, text: str, font, max_width: int, max_lines:
     elif current:
         lines.append(current)
     return lines
-
 def _clip(text: str, limit: int=NAME_MAX) -> str:
     return text if len(text) <= limit else f'{text[:limit - 1]}…'
-
 def _round_image(path: Optional[Path], box: int, radius: int=20, bg: Tuple[int, int, int]=CARD_BG) -> Optional[Image
     .Image]:
     if path is None or not path.exists():
@@ -81,14 +76,12 @@ def _round_image(path: Optional[Path], box: int, radius: int=20, bg: Tuple[int, 
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, image.width - 1, image.height - 1], radius=radius, fill=255)
     canvas.putalpha(mask)
     return canvas
-
 def _shadow(canvas: Image.Image, box: Sequence[int], radius: int=RADIUS) -> None:
     layer = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
     draw.rounded_rectangle([box[0], box[1] + 4, box[2], box[3] + 4], radius=radius, fill=(20, 26, 40, 26))
     layer = layer.filter(ImageFilter.GaussianBlur(8))
     canvas.alpha_composite(layer)
-
 def _pill(draw: ImageDraw.ImageDraw, origin: Tuple[int, int], text: str, font, bg: Tuple[int, int, int], fg: Tuple[int,
     int, int]=TITLE_FG) -> int:
     width = int(draw.textlength(_plain(text), font=font)) + 26
@@ -97,7 +90,6 @@ def _pill(draw: ImageDraw.ImageDraw, origin: Tuple[int, int], text: str, font, b
     draw.rounded_rectangle([x, y, x + width, y + height], radius=height // 2, fill=bg)
     draw.text((x + width // 2, y + height // 2), _plain(text), font=font, fill=fg, anchor='mm')
     return width
-
 def _banner(canvas: Image.Image, title: str, subtitle: str, colors) -> None:
     banner = _gradient((canvas.width, BANNER_H), colors)
     canvas.paste(banner, (0, 0))
@@ -105,7 +97,6 @@ def _banner(canvas: Image.Image, title: str, subtitle: str, colors) -> None:
     draw.text((PAD, 34), _plain(title), font=core_font(34), fill=TITLE_FG)
     if subtitle:
         draw.text((PAD, 70), _plain(subtitle), font=core_font(18), fill=(255, 255, 255))
-
 def _render_pig_card(title: str, subtitle: str, colors, pig_name: str, ex: int, copies: int, description: str,
     analysis: str, growth: str, image_path: Optional[Path]) -> Image.Image:
     description = _plain(description)
@@ -164,7 +155,6 @@ def _render_pig_card(title: str, subtitle: str, colors, pig_name: str, ex: int, 
             draw.text((PAD + 24, y), line, font=core_font(22), fill=colors[0])
             y += 32
     return canvas.convert('RGB')
-
 def _render_result_card(title: str, subtitle: str, colors, headline: str, lines: Sequence[str], image_path: Optional[
     Path]=None) -> Image.Image:
     probe = Image.new('RGB', (W, 10))
@@ -201,7 +191,6 @@ def _render_result_card(title: str, subtitle: str, colors, headline: str, lines:
             draw.text((text_x, y), line, font=body_font, fill=BODY_FG)
             y += 30
     return canvas.convert('RGB')
-
 def _render_catalog(entries: Sequence['SheetEntry'], title: str, subtitle: str, colors, owned: int, total: int
     ) -> Image.Image:
     cols = 5
@@ -242,44 +231,36 @@ def _render_catalog(entries: Sequence['SheetEntry'], title: str, subtitle: str, 
         draw.text((x + cell_w // 2, y + cell_h - 20), f'EX Lv.{entry.level}', font=level_font, fill=MUTED_FG, anchor=
             'mm')
     return canvas.convert('RGB')
-
 @dataclass
 class SheetEntry:
     name: str
     level: int
     path: Optional[Path]
-
 async def pig_card(pig_name: str, ex: int, copies: int, description: str, analysis: str, growth: str,
     image_path: Optional[Path], subtitle: str='') -> bytes:
     canvas = await asyncio.to_thread(_render_pig_card, '🐷 今日小猪', subtitle, ACCENT_PIG, pig_name, ex, copies,
         description, analysis, growth, image_path)
     return await convert_img(canvas)
-
 async def random_pig_card(pig_name: str, description: str, analysis: str, image_path: Optional[Path], total: int
     ) -> bytes:
     canvas = await asyncio.to_thread(_render_pig_card, '🐖 随机小猪', f'图鉴共 {total} 只', ACCENT_CATALOG, pig_name, 0,
         0, description, analysis, '发「今日小猪」抽今天的那只。', image_path)
     return await convert_img(canvas)
-
 async def result_card(title: str, headline: str, lines: Sequence[str], colors=ACCENT_ROAST, subtitle: str='',
     image_path: Optional[Path]=None) -> bytes:
     canvas = await asyncio.to_thread(_render_result_card, title, subtitle, colors, headline, list(lines), image_path)
     return await convert_img(canvas)
-
 async def roast_card(headline: str, lines: Sequence[str], image_path: Optional[Path]=None, title: str='🔥 烤群友'
     ) -> bytes:
     return await result_card(title, headline, lines, ACCENT_ROAST, image_path=image_path)
-
 async def yesterday_card(pig_name: str, description: str, stats: Sequence[str], image_path: Optional[Path], makeup: bool
     ) -> bytes:
     subtitle = '昨天忘了抽，已免费补签' if makeup else '昨天的记录'
     canvas = await asyncio.to_thread(_render_result_card, '🐷 昨日小猪', subtitle, ACCENT_YESTERDAY, pig_name, [
         description, *stats], image_path)
     return await convert_img(canvas)
-
 async def catalog_card(entries: Sequence[SheetEntry], owned: int, total: int) -> bytes:
     canvas = await asyncio.to_thread(_render_catalog, list(entries), '🐷 我的猪圈', '', ACCENT_CATALOG, owned, total)
     return await convert_img(canvas)
-
 async def read_image(path: Path) -> bytes:
     return await asyncio.to_thread(path.read_bytes)

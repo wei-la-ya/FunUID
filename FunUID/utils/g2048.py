@@ -8,15 +8,15 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 from gsuid_core.message_models import Button
 
-from .msg import btn, nav, tip, panel, at_head, cmd_text, with_image, at_panel_head
+from . import gamestore as gs
+from .msg import btn, tip, panel, at_head, cmd_text, with_image, at_panel_head
 from .points import point_line, award_points
 from .recall import MsgId, recall
 from .adapter import is_rich
 from .cooldown import RoundCooldown
 from .lifecycle import TaskGroup
-from .rank_card import RANK_LIMIT, RankRow, RankDelivery, rank_card, my_rank_line
+from .rank_card import RankDelivery, record_rank_view
 from .g2048_card import board_image
-from .event_fields import short_uid
 from ..funuid_config import cfg_int, cfg_bool
 from .database.models import Fun2048Record
 
@@ -27,7 +27,6 @@ _GAMES_MAX = 500
 _DIR_MAP = {'上': 'up', '下': 'down', '左': 'left', '右': 'right', 'w': 'up', 's': 'down', 'a': 'left', 'd': 'right',
     'up': 'up', 'down': 'down', 'left': 'left', 'right': 'right'}
 _DIRECTIONS = ('up', 'down', 'left', 'right')
-
 @dataclass
 class Game:
     key: Tuple[str, str]
@@ -43,10 +42,8 @@ GAMES: Dict[Tuple[str, str], Game] = {}
 _COOLDOWN = RoundCooldown('g2048_cooldown')
 LAST_IDS: Dict[Tuple[str, str], List[MsgId]] = {}
 TASKS = TaskGroup('2048')
-
 def parse_dir(text: str) -> Optional[str]:
     return _DIR_MAP.get(str(text or '').strip().lower())
-
 def _merge_line(line: List[int]) -> Tuple[List[int], int]:
     tiles = [value for value in line if value]
     out: List[int] = []
@@ -63,7 +60,6 @@ def _merge_line(line: List[int]) -> Tuple[List[int], int]:
             index += 1
     out += [0] * (SIZE - len(out))
     return (out, gained)
-
 def slide(board: List[int], direction: str) -> Tuple[List[int], int, bool]:
     new = [0] * TOTAL
     gained = 0
@@ -86,7 +82,6 @@ def slide(board: List[int], direction: str) -> Tuple[List[int], int, bool]:
             else:
                 new[step * SIZE + line_index] = merged[step]
     return (new, gained, new != board)
-
 def has_moves(board: List[int]) -> bool:
     if any((value == 0 for value in board)):
         return True
@@ -98,7 +93,6 @@ def has_moves(board: List[int]) -> bool:
             if row + 1 < SIZE and board[(row + 1) * SIZE + col] == value:
                 return True
     return False
-
 def spawn(board: List[int]) -> Optional[int]:
     empty = [index for index, value in enumerate(board) if value == 0]
     if not empty:
@@ -106,57 +100,33 @@ def spawn(board: List[int]) -> Optional[int]:
     index = random.choice(empty)
     board[index] = 4 if random.random() < 0.1 else 2
     return index
-
 def new_board() -> List[int]:
     board = [0] * TOTAL
     spawn(board)
     spawn(board)
     return board
-
 def _timeout_seconds() -> float:
     return max(0.0, float(cfg_int('g2048_timeout') or 300))
-
 def _cancel(game: Game) -> None:
-    TASKS.cancel(game.task)
-    game.task = None
-
+    gs.cancel(TASKS, game)
 def _arm(game: Game) -> None:
-    _cancel(game)
-    game.task = TASKS.schedule(_expire(game, _timeout_seconds()))
-
+    gs.arm(TASKS, game, _expire(game, _timeout_seconds()))
+def _finish(game: Game) -> None:
+    gs.finish(TASKS, _COOLDOWN, GAMES, game)
 async def _expire(game: Game, seconds: float) -> None:
-    await asyncio.sleep(seconds)
-    if GAMES.get(game.key) is not game or game.task is not asyncio.current_task():
-        return
-    game.task = None
-    GAMES.pop(game.key, None)
-    _COOLDOWN.mark(game.key)
-    if game.bot is not None:
-        at, at_msgs = at_panel_head(game.key[1], game.group_chat)
-        await game.bot.send(at_msgs + tip(f'{at}⏰ 太久没移动，这一局 2048 已取消。', [[btn('再来一局', '2048')]]))
-
+    await gs.expire(GAMES, _COOLDOWN, game, seconds, '⏰ 太久没移动，这一局 2048 已取消。', '2048')
 def _start(key: Tuple[str, str], bot: Bot, group_chat: bool=True, group_id: str='', nickname: str='') -> Game:
     old = GAMES.get(key)
     if old is not None:
         _cancel(old)
     game = Game(key=key, board=new_board(), bot=bot, group_chat=group_chat, group_id=group_id, nickname=nickname)
-    GAMES[key] = game
-    while len(GAMES) > _GAMES_MAX:
-        stale = GAMES.pop(next(iter(GAMES)))
-        _cancel(stale)
-    _arm(game)
-    return game
-
+    return gs.register(GAMES, _cancel, _arm, game, _GAMES_MAX)
 def _cooldown_tip(left: float, user_id: str='', group_chat: bool=True) -> List[Message]:
-    at, at_msgs = at_panel_head(user_id, group_chat)
-    return at_msgs + tip(f'{at}⏳ 2048 冷却中，还要等 {int(left) + 1} 秒。', [[btn('娱乐菜单', '娱乐菜单')]])
-
+    return gs.cooldown_tip('2048', left, user_id, group_chat)
 def _dir_rows() -> List[List[Button]]:
     return [[btn('上', '2048 上'), btn('下', '2048 下'), btn('左', '2048 左'), btn('右', '2048 右')]]
-
 async def _recall(bot: Optional[Bot], key: Tuple[str, str]) -> None:
     await recall(bot, LAST_IDS.pop(key, []), '2048')
-
 async def _send_board(game: Game, note: str, again: bool=False) -> None:
     bot = game.bot
     if bot is None:
@@ -169,17 +139,9 @@ async def _send_board(game: Game, note: str, again: bool=False) -> None:
         rows = _dir_rows() + [[btn('重开', '2048')]]
     head = at_head(game.key[1], is_rich()) if game.group_chat else []
     messages: List[Message] = with_image(image, head + panel(f'## 2048\n\n{note}', rows))
-    ids = await bot.send(messages, wait_recall=True)
-    if ids:
-        LAST_IDS[game.key] = list(ids)
-        while len(LAST_IDS) > _GAMES_MAX:
-            LAST_IDS.pop(next(iter(LAST_IDS)))
-
+    gs.remember_ids(LAST_IDS, game.key, await bot.send(messages, wait_recall=True), _GAMES_MAX)
 async def _settle(game: Game, win: bool) -> None:
-    _cancel(game)
-    _COOLDOWN.mark(game.key)
-    if GAMES.get(game.key) is game:
-        GAMES.pop(game.key, None)
+    _finish(game)
     user_id, bot_id = (game.key[1], game.key[0])
     await Fun2048Record.add_record(user_id, bot_id, game.group_id, game.nickname, game.score, int(time.time()))
     top_tile = max(game.board)
@@ -188,7 +150,6 @@ async def _settle(game: Game, win: bool) -> None:
     title = '🎉 达成 2048，你赢了！' if win else '💀 无路可走，游戏结束'
     note = f'{title}\n\n> 本局得分：**{game.score}**\u3000最高方块：**{top_tile}**\n> {point_line(gain, total)}'
     await _send_board(game, note, again=True)
-
 async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True, group_id: str='', nickname: str=''
     ) -> None:
     key = (bot_id, user_id)
@@ -236,33 +197,8 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
     if gained:
         note += f'（本手 +{gained}）'
     await _send_board(game, note)
-
 async def rank_view(bot_id: str, user_id: str='', group_id: str='') -> RankDelivery:
-    if group_id:
-        rows_db = await Fun2048Record.top_group(bot_id, group_id, RANK_LIMIT)
-        title = '🏆 本群 2048 排行'
-        subtitle = f'本群 Top {len(rows_db)}（按最高分）'
-    else:
-        rows_db = await Fun2048Record.top(bot_id, RANK_LIMIT)
-        title = '🏆 2048 全服排行'
-        subtitle = f'全服 Top {len(rows_db)}（按最高分）'
-    rows = [RankRow(row.user_id, row.nickname or short_uid(row.user_id, '选手'), row.score) for row in rows_db]
-    if not rows:
-        where = '本群' if group_id else '全服'
-        return RankDelivery(None, panel(f"{where}还没有人玩过 2048，发 `{cmd_text('2048')}` 抢个第一。", nav([[btn(
-            '开始游戏', '2048'), btn('全服排行', '2048排行')], [btn('本群排行', '本群2048排行'), btn('娱乐菜单',
-            '娱乐菜单')]])))
-    image = await rank_card(title, subtitle, rows, bot_id, '分')
-    my_value = 0
-    my_rank = 0
-    if user_id:
-        if group_id:
-            group_best = await Fun2048Record.group_best_of(user_id, bot_id, group_id)
-            my_value = group_best.score if group_best is not None else 0
-            my_rank = await Fun2048Record.rank_group_of(user_id, bot_id, group_id)
-        else:
-            best = await Fun2048Record.best_of(user_id, bot_id)
-            my_value = best.score if best is not None else 0
-            my_rank = await Fun2048Record.rank_of(user_id, bot_id)
-    return RankDelivery(image, panel(my_rank_line(my_rank, my_value, '分'), nav([[btn('开始游戏', '2048'), btn(
-        '全服排行', '2048排行')], [btn('本群排行', '本群2048排行'), btn('娱乐菜单', '娱乐菜单')]])))
+    return await record_rank_view(Fun2048Record, bot_id, user_id, group_id, 'score', ('🏆 本群 2048 排行',
+        '🏆 2048 全服排行'), '按最高分', '分', '选手', f"还没有人玩过 2048，发 `{cmd_text('2048')}` 抢个第一。", [[btn(
+        '开始游戏', '2048'), btn('全服排行', '2048排行')], [btn('本群排行', '本群2048排行'), btn('娱乐菜单',
+        '娱乐菜单')]])

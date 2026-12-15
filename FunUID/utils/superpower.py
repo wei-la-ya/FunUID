@@ -43,14 +43,11 @@ TLD_PATTERN = ('\\b[a-z0-9-]+(\\.[a-z0-9-]+)*\\.(com|cn|net|org|io|tv|xyz|top|me
     'k|jp|tw|hk|kr|de|fr|ru|br|in|au|ca|us|cc|ws|name|pro|museum|coop|aero|asia|tel|local|lan|inter'
     'nal|test|example|invalid|localhost)\\b')
 HTTP_PATTERN = 'https?:\\/\\/[^\\s\\u4e00-\\u9fa5]+'
-
 class Question(TypedDict):
     will: str
     but: str
-
 def day_key(offset: int=0) -> str:
     return (datetime.now(TZ) + timedelta(days=offset)).strftime('%Y-%m-%d')
-
 def _as_question(item: object) -> Optional[Question]:
     if not isinstance(item, dict):
         return None
@@ -61,7 +58,6 @@ def _as_question(item: object) -> Optional[Question]:
     if not isinstance(will, str) or not isinstance(but, str):
         return None
     return {'will': will, 'but': but}
-
 def _load_bank() -> Tuple[List[Question], List[Question]]:
     if SUPERPOWER_PATH.exists():
         try:
@@ -79,7 +75,6 @@ def _load_bank() -> Tuple[List[Question], List[Question]]:
     SUPERPOWER_PATH.parent.mkdir(parents=True, exist_ok=True)
     SUPERPOWER_PATH.write_text(json.dumps({'unused': [], 'used': []}, ensure_ascii=False), encoding='utf-8')
     return ([], [])
-
 def _parse_bank(raw_text: str) -> Tuple[List[Question], List[Question]]:
     try:
         raw = json.loads(raw_text)
@@ -88,7 +83,6 @@ def _parse_bank(raw_text: str) -> Tuple[List[Question], List[Question]]:
         return ([], [])
     if not isinstance(raw, dict):
         return ([], [])
-
     def collect(key: str) -> List[Question]:
         if key not in raw:
             return []
@@ -97,13 +91,11 @@ def _parse_bank(raw_text: str) -> Tuple[List[Question], List[Question]]:
             return []
         return [question for question in map(_as_question, value) if question is not None]
     return (collect('unused'), collect('used'))
-
 def _save_bank(unused: List[Question], used: List[Question]) -> None:
     tmp = SUPERPOWER_PATH.with_name(f'.{SUPERPOWER_PATH.name}.tmp')
     tmp.write_text(json.dumps({'unused': unused, 'used': used}, ensure_ascii=False), encoding='utf-8')
     os.replace(tmp, SUPERPOWER_PATH)
 _BANK_LOCK = asyncio.Lock()
-
 async def random_super_power() -> Question:
     async with _BANK_LOCK:
         unused, used = await asyncio.to_thread(_load_bank)
@@ -120,7 +112,6 @@ async def random_super_power() -> Question:
         return question
 _DAY_LOCKS: Dict[Tuple[str, str], asyncio.Lock] = {}
 _DAY_LOCKS_MAX = 256
-
 def _day_lock(bot_id: str, day: str) -> asyncio.Lock:
     key = (bot_id, day)
     lock = _DAY_LOCKS.get(key)
@@ -131,7 +122,6 @@ def _day_lock(bot_id: str, day: str) -> asyncio.Lock:
             if not old_lock.locked():
                 _DAY_LOCKS.pop(old_key, None)
     return _DAY_LOCKS.setdefault(key, asyncio.Lock())
-
 async def ensure_day(bot_id: str, day: str) -> FunSuperpower:
     existing = await FunSuperpower.get_day(bot_id, day)
     if existing is not None:
@@ -142,55 +132,43 @@ async def ensure_day(bot_id: str, day: str) -> FunSuperpower:
             return existing
         question = await random_super_power()
         return await FunSuperpower.put_day(bot_id, day, question['will'], question['but'])
-
 async def refresh_day(bot_id: str, day: str) -> FunSuperpower:
     question = await random_super_power()
     return await FunSuperpower.put_day(bot_id, day, question['will'], question['but'])
-
 async def today_record(bot_id: str) -> FunSuperpower:
     return await ensure_day(bot_id, day_key(0))
-
 async def tomorrow_record(bot_id: str) -> FunSuperpower:
     return await ensure_day(bot_id, day_key(1))
-
 def build_question_text(will: str, but: str, press: int, not_press: int, select: str='') -> str:
     tip = f'>你选择了{select}\n\n' if select else ''
     return (f'#❓你会按下按钮吗?\n{will}\n\n#❗但是:\n{but}\n\n{tip}>已有{press}人按下,已有{not_press}'
         f'人不按\n\n>仅供娱乐，请勿实践!')
-
 async def text_of_day(bot_id: str, day: str, select: str='', empty: str='') -> str:
     record = await FunSuperpower.get_day(bot_id, day)
     if record is None:
         return empty if empty else YESTERDAY_EMPTY
     press, not_press = await FunSuperpowerVote.tally(bot_id, day)
     return build_question_text(record.will, record.but, press, not_press, select)
-
 async def today_text(bot_id: str, select: str='') -> str:
     await today_record(bot_id)
     return await text_of_day(bot_id, day_key(0), select)
-
 async def yesterday_text(bot_id: str) -> str:
     return await text_of_day(bot_id, day_key(-1))
-
 async def tomorrow_text(bot_id: str) -> str:
     await tomorrow_record(bot_id)
     return await text_of_day(bot_id, day_key(1))
-
 async def set_action(bot_id: str, user_id: str, action: str) -> str:
     await today_record(bot_id)
     await FunSuperpowerVote.set_choice(bot_id, day_key(0), user_id, action)
     return '按下' if action == 'press' else '不按'
-
 async def my_choice(bot_id: str, user_id: str) -> Optional[str]:
     return await FunSuperpowerVote.get_choice(bot_id, day_key(0), user_id)
-
 def detect_ban_words(text: str, builtin: List[str], user_words: List[str]) -> bool:
     lowered = text.lower()
     for word in builtin + user_words:
         if word and word.lower() in lowered:
             return True
     return False
-
 def detect_url(text: str, short_links: List[str], extra_words: List[str]) -> bool:
     if re.search(HTTP_PATTERN, text, re.IGNORECASE):
         return True
@@ -204,12 +182,10 @@ def detect_url(text: str, short_links: List[str], extra_words: List[str]) -> boo
         if word and word.lower() in lowered:
             return True
     return False
-
 class ModerationResult(TypedDict):
     allowed: bool
     reason: str
     reply: str
-
 def moderate(text: str) -> ModerationResult:
     builtin = list(BUILTIN_BAN_WORDS) if cfg_bool('superpower_builtin') else []
     user_words = cfg_list('superpower_banwords')
@@ -219,14 +195,11 @@ def moderate(text: str) -> ModerationResult:
         if detect_url(text, cfg_list('superpower_shorts'), cfg_list('superpower_url_patterns')):
             return {'allowed': False, 'reason': 'url', 'reply': cfg_str('superpower_url_reply')}
     return {'allowed': True, 'reason': '', 'reply': ''}
-
 def is_blacklisted(user_id: str) -> bool:
     return user_id in cfg_list('superpower_blacklist')
-
 def too_long(text: str) -> bool:
     limit = cfg_int('superpower_length')
     return limit > 0 and len(text) > limit
-
 async def add_review(bot_id: str, user_id: str, message: str, avatar: str='', status: str='') -> Optional[int]:
     await today_record(bot_id)
     final_status = status if status else cfg_str('superpower_default_status')
@@ -235,25 +208,19 @@ async def add_review(bot_id: str, user_id: str, message: str, avatar: str='', st
     row = await FunSuperpowerComment.add_comment(bot_id, day_key(0), user_id, avatar, message, final_status, int(time
         .time()))
     return row.seq if row is not None else None
-
 async def list_approved(bot_id: str) -> List[FunSuperpowerComment]:
     return await FunSuperpowerComment.list_by_status(bot_id, day_key(0), 'approved')
-
 async def list_pending(bot_id: str) -> List[FunSuperpowerComment]:
     return await FunSuperpowerComment.list_by_status(bot_id, day_key(0), 'pending')
-
 async def review_comment(bot_id: str, seq: int, status: str) -> Optional[FunSuperpowerComment]:
     return await FunSuperpowerComment.review_comment(bot_id, day_key(0), seq, status)
-
 async def pass_all(bot_id: str) -> int:
     return await FunSuperpowerComment.pass_all(bot_id, day_key(0))
-
 async def add_like(bot_id: str, seq: int, user_id: str, kind: str) -> Tuple[bool, Optional[int]]:
     ok, row = await FunSuperpowerComment.toggle_like(bot_id, day_key(0), seq, user_id, kind)
     if row is None:
         return (ok, None)
     return (ok, like_count(row) if kind == 'like' else dislike_count(row))
-
 def safe_comment(text: str) -> str:
     cleaned = re.sub('<qqbot-[^>]*>', '', str(text or ''))
     cleaned = re.sub('<@!?[0-9A-Za-z]+>', '', cleaned)
@@ -263,20 +230,16 @@ def safe_comment(text: str) -> str:
             line = '\u200b' + line
         out.append(line)
     return '\n'.join(out)
-
 def pending_text(rows: List[FunSuperpowerComment]) -> str:
     return '\n'.join((f'#{row.seq}  {safe_comment(row.message)}' for row in rows))
-
 def fallback_text(rows: List[FunSuperpowerComment]) -> str:
     return '\n'.join((f'#{row.seq}: {safe_comment(row.message)}' for row in rows))
 REVIEW_W = 940
 REVIEW_PER_COL = 20
 REVIEW_MAX_COLS = 3
-
 async def _fetch_review_avatars(rows: List[FunSuperpowerComment]) -> List[Optional[Image.Image]]:
     semaphore = asyncio.Semaphore(8)
     urls = sorted({row.avatar for row in rows if row.avatar})
-
     async def one(url: str) -> Tuple[str, Optional[Image.Image]]:
         async with semaphore:
             return (url, await fetch_avatar_small(url, 60))
@@ -295,7 +258,6 @@ INK = (38, 40, 44)
 MUTED = (128, 122, 110)
 ACCENT = (32, 48, 58)
 VOTE_LABEL = {'press': '按下', 'notPress': '不按'}
-
 async def get_review_img(bot_id: str) -> Optional[bytes]:
     approved = await list_approved(bot_id)
     if not approved:
@@ -304,7 +266,6 @@ async def get_review_img(bot_id: str) -> Optional[bytes]:
     choices = await FunSuperpowerVote.choices_of(bot_id, day)
     names = await FunUserProfile.names_of(bot_id, [row.user_id for row in approved if row.user_id])
     return await draw_review_cards(approved, names, choices)
-
 async def draw_review_cards(rows: List[FunSuperpowerComment], names: Optional[Dict[str, str]]=None, choices: Optional[
     Dict[str, str]]=None) -> bytes:
     names = names or {}
@@ -312,7 +273,6 @@ async def draw_review_cards(rows: List[FunSuperpowerComment], names: Optional[Di
     avatars = await _fetch_review_avatars(rows)
     img = await asyncio.to_thread(_render_review_cards, rows, names, choices, avatars)
     return await convert_img(img)
-
 def _render_review_cards(rows: List[FunSuperpowerComment], names: Dict[str, str], choices: Dict[str, str],
     avatars: List[Optional[Image.Image]]) -> Image.Image:
     name_font = core_font(15)

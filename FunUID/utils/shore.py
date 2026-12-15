@@ -27,7 +27,6 @@ DECOYS = ['今汐', '长离', '忌炎', '吟霖', '折枝', '相里要', '珂莱
     '桃祈', '凌阳', '安可', '维里奈', '菲比', '布兰特', '洛可可', '夏空', '椿', '弗洛洛', '坎特蕾拉', '赞妮',
     '卡提希娅', '露帕', '尤诺', '爱弥斯', '涅缇娅', '芭卡洛儿', '冰帝', '伊德海莉', '拉姆', '博丽灵梦', '达妮娅',
     '无常·必安']
-
 @dataclass
 class Round:
     sid: str
@@ -56,33 +55,24 @@ TASKS = TaskGroup('守岸人')
 _RECALL_DELAY = 1.0
 EXPIRED: Dict[str, Tuple[str, str, float]] = {}
 EXPIRED_TTL = 300.0
-
 def _cooldown_seconds() -> int:
     return 0 if master_exempt() else max(0, cfg_int('shore_cooldown'))
-
 def _reward() -> int:
     return max(0, cfg_int('shore_reward'))
-
 def _penalty() -> int:
     return max(0, cfg_int('shore_penalty'))
-
 def _delay_max() -> int:
     return max(1, min(10, cfg_int('shore_delay_max')))
-
 def _window() -> Tuple[int, int]:
     low = max(500, cfg_int('shore_min_ms'))
     high = max(low, cfg_int('shore_high_ms'))
     return (low, high)
-
 def _user_key(bot_id: str, user_id: str) -> str:
     return f'{bot_id}:{user_id}'
-
 def _fmt_ms(ms: int) -> str:
     return f'{max(0, ms)}ms'
-
 def _label(name: str, limit: int=5) -> str:
     return name if len(name) <= limit else f'{name[:limit - 1]}…'
-
 def _drop(round_: Round) -> None:
     round_.done = True
     ROUNDS.pop(round_.sid, None)
@@ -93,17 +83,14 @@ def _drop(round_: Round) -> None:
     for task in round_.tasks:
         if task is not current and (not task.done()):
             task.cancel()
-
 def _build_grid() -> Tuple[List[str], int]:
     pool = [name for name in DECOYS if name != TARGET]
     decoys = random.sample(pool, SLOTS - 1)
     names = [*decoys, TARGET]
     random.shuffle(names)
     return (names, names.index(TARGET))
-
 def _grid_action() -> Literal[1, 2]:
     return 1 if cfg_bool('grid_callback_button') else 2
-
 def _grid_rows(round_: Round) -> List[List]:
     action = _grid_action()
     owner = round_.user_id if round_.group_chat else ''
@@ -113,7 +100,6 @@ def _grid_rows(round_: Round) -> List[List]:
             f'sk|{round_.sid}|{round_.nonce}|{round_.names[row_index * GRID + col]}', action=action, owner=owner) for
             col in range(GRID)])
     return rows
-
 async def _recall(round_: Round) -> None:
     bot = round_.bot
     if bot is None:
@@ -133,13 +119,11 @@ async def _recall(round_: Round) -> None:
     round_.message_ids.clear()
     await recall(bot, ids, '守岸人')
 CALLBACK_COMP_MS = 1000
-
 async def cooldown_left(user_id: str, bot_id: str) -> int:
     row = await FunShoreScore.get_score(user_id, bot_id)
     if row is None or row.last_at <= 0:
         return 0
     return max(0, _cooldown_seconds() - (int(time.time()) - row.last_at))
-
 async def _reveal(bot: Bot, sid: str) -> None:
     round_ = ROUNDS.get(sid)
     if round_ is None:
@@ -169,7 +153,6 @@ async def _reveal(bot: Bot, sid: str) -> None:
         return
     round_.revealed = True
     round_.reveal_event.set()
-
 async def _timeout(bot: Bot, sid: str) -> None:
     round_ = ROUNDS.get(sid)
     if round_ is None:
@@ -194,11 +177,9 @@ async def _timeout(bot: Bot, sid: str) -> None:
     EXPIRED[round_.sid] = (round_.user_id, round_.bot_id, time.monotonic() + EXPIRED_TTL)
     for stale in [sid for sid, item in EXPIRED.items() if item[2] < time.monotonic()]:
         EXPIRED.pop(stale, None)
-
 async def _recall_later(round_: Round) -> None:
     await asyncio.sleep(_RECALL_DELAY)
     await _recall(round_)
-
 async def _settle(round_: Round, win: bool, elapsed: int, reason: str, wrong_name: str='') -> Tuple[Optional[bytes],
     List[Message]]:
     TASKS.schedule(_recall_later(round_))
@@ -239,7 +220,6 @@ async def _settle(round_: Round, win: bool, elapsed: int, reason: str, wrong_nam
     messages = at_msgs + panel(f'{at}' + '\n'.join(panel_lines), [[btn('🏆 排行', '守岸人排行'), btn('再来一次',
         '找守岸人')]])
     return (None, messages)
-
 async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, group_id: str, group_chat: bool=True
     ) -> List[Message]:
     if not cfg_bool('shore_enable'):
@@ -273,7 +253,6 @@ async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
     if ids:
         round_.message_ids.extend(ids)
     return []
-
 async def click(sid: str, nonce: str, name: str, user_id: str, bot_id: str, enforce_owner: bool=True) -> Tuple[Optional[
     bytes], List[Message]]:
     arrival = time.monotonic()
@@ -314,7 +293,6 @@ async def click(sid: str, nonce: str, name: str, user_id: str, bot_id: str, enfo
     _drop(round_)
     return await _settle(round_, win=win, elapsed=elapsed, reason='wrong' if name != TARGET else 'slow', wrong_name=name
         )
-
 async def rank_view(bot_id: str, user_id: str='', nickname: str='') -> RankDelivery:
     if not cfg_bool('shore_enable'):
         return RankDelivery(None, panel('找守岸人未开启。', [[btn('回首页', '首页')]]))
@@ -323,7 +301,6 @@ async def rank_view(bot_id: str, user_id: str='', nickname: str='') -> RankDeliv
     if not rows_db and (not speed_db):
         return RankDelivery(None, panel('\n'.join(['## 🏆 守岸人排行榜', '', '还没有人成功找到守岸人。', '',
             f"发 `{cmd_text('找守岸人')}` 抢先上榜。"]), [[btn('找守岸人', '找守岸人')]]))
-
     def to_rows(source: List, use_speed: bool) -> List[RankRow]:
         out: List[RankRow] = []
         for row in source:
@@ -347,11 +324,9 @@ async def rank_view(bot_id: str, user_id: str='', nickname: str='') -> RankDeliv
         caption = f'{caption}\n> 我的最快用时：**{_fmt_ms(my_best)}**'
     return RankDelivery(image, panel(caption, [[btn('找守岸人', '找守岸人'), btn('我的战绩', '守岸人战绩')], [btn(
         '回首页', '首页')]]))
-
 async def rank(bot_id: str, user_id: str='', nickname: str='') -> List[Message]:
     delivery = await rank_view(bot_id, user_id, nickname)
     return delivery.messages if delivery.image is None else delivery.messages
-
 async def stats(user_id: str, bot_id: str, nickname: str) -> List[Message]:
     row = await FunShoreScore.get_score(user_id, bot_id)
     at, at_msgs = at_panel_head(user_id, not is_private_context())

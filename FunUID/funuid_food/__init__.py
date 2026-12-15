@@ -7,11 +7,9 @@ from ..utils.botfilter import FunSV
 
 sv_food: SV = FunSV('FunUID 吃什么', pm=6, priority=5)
 CATEGORY_WORDS = ('分类', '列表', '菜单')
-
 @sv_food.on_fullmatch(('今天吃什么', '随机菜谱'))
 async def food_random(bot: Bot, ev: Event) -> None:
     await bot.send(await random_dish())
-
 @sv_food.on_command('吃什么', block=True)
 async def food_with_arg(bot: Bot, ev: Event) -> None:
     arg = str(ev.text or '').strip()

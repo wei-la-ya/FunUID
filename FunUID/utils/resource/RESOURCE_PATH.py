@@ -9,7 +9,6 @@ CONFIG_PATH: Path = MAIN_PATH / 'config.json'
 SUPERPOWER_PATH: Path = MAIN_PATH / 'superpower.json'
 XIEYIN_IMAGE_PATH: Path = MAIN_PATH / 'xieyin_images'
 XIEYIN_IMAGE_PATH.mkdir(parents=True, exist_ok=True)
-
 def _register_backup_hints() -> None:
     try:
         from gsuid_core.utils.backup.hints import register_backup_path
@@ -22,7 +21,6 @@ def _register_backup_hints() -> None:
         f"小猪资源，可用 {cmd_text('同步小猪资源')} 重新拉取")
     register_backup_path('FunUID', 'FunUID/config.json', 'config', '插件配置', default_selected=True)
 _register_backup_hints()
-
 def _find_plugin_root() -> Path:
     here = Path(__file__).resolve()
     candidates = [here.parents[i] for i in (3, 2, 4) if i < len(here.parents)]

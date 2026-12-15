@@ -11,7 +11,6 @@ from .adapter import adapter_context
 
 @runtime_checkable
 class _Sender(Protocol):
-
     def send(self, message: object) -> Awaitable[object]:
         ...
 _FEATURE_OF_MODULE = {'funuid_fish': '钓鱼', 'funuid_woodfish': '木鱼', 'funuid_pig': '小猪', 'funuid_xieyin': '抢答',
@@ -24,7 +23,6 @@ _REVIEW_ALWAYS = frozenset({'superpower_contact_master', 'superpower_review', 's
     'superpower_pending', 'superpower_review_pm', 'superpower_pending_pm'})
 _SCOPE_CACHE: Dict[str, str] = {}
 _SCOPE_RAW: Optional[str] = None
-
 def _scope_table(raw: str) -> Dict[str, str]:
     global _SCOPE_CACHE, _SCOPE_RAW
     if raw == _SCOPE_RAW:
@@ -48,12 +46,10 @@ def _scope_table(raw: str) -> Dict[str, str]:
     _SCOPE_CACHE = table
     _SCOPE_RAW = raw
     return table
-
 def _feature_of(func: Callable) -> str:
     return _FEATURE_OF_MODULE.get(func.__module__.rsplit('.', 1)[-1], '')
 _MEMBER_SEEN: Set[Tuple[str, str, str]] = set()
 _MEMBER_SEEN_MAX = 20000
-
 async def _ensure_member(ev: Event) -> None:
     group_id = str(ev.group_id or '')
     if not group_id:
@@ -68,14 +64,12 @@ async def _ensure_member(ev: Event) -> None:
     await FunMerit.ensure_member(str(ev.user_id), str(ev.bot_id), group_id)
     await FunPoint.ensure_member(str(ev.user_id), str(ev.bot_id), group_id)
 _WRAPPED: Dict[int, Callable] = {}
-
 def _remember_adapter(func: Callable) -> Callable:
     if 'funuid_profile' in func.__module__:
         return func
     cached = _WRAPPED.get(id(func))
     if cached is not None:
         return cached
-
     @functools.wraps(func)
     async def wrapper(*args: object, **kwargs: object) -> object:
         ev = _find_event(args, kwargs)
@@ -109,7 +103,6 @@ def _remember_adapter(func: Callable) -> Callable:
             return result
     _WRAPPED[id(func)] = wrapper
     return wrapper
-
 def _find_event(args: Tuple[object, ...], kwargs: Dict[str, object]) -> Optional[Event]:
     candidate = kwargs.get('ev')
     if isinstance(candidate, Event):
@@ -118,7 +111,6 @@ def _find_event(args: Tuple[object, ...], kwargs: Dict[str, object]) -> Optional
         if isinstance(item, Event):
             return item
     return None
-
 async def _warn_cooldown(bot: object, command: str, left: float) -> None:
     if not isinstance(bot, _Sender):
         return
@@ -127,7 +119,6 @@ async def _warn_cooldown(bot: object, command: str, left: float) -> None:
         await bot.send(tip(f'⏳ {command} 冷却中，还要等 {int(left) + 1} 秒。', [[btn('娱乐菜单', '娱乐菜单')]]))
     except Exception as exc:
         logger.warning(f'[FunUID] 冷却提示发送失败: {exc}')
-
 async def _warn_scope(bot: object, text: str) -> None:
     if not isinstance(bot, _Sender):
         return
@@ -136,48 +127,39 @@ async def _warn_scope(bot: object, text: str) -> None:
         await bot.send(tip(text))
     except Exception as exc:
         logger.warning(f'[FunUID] 会话范围提示发送失败: {exc}')
-
 class FunSV(SV):
-
     def on_fullmatch(self, keyword: Union[str, Tuple[str, ...]], block: bool=False, to_me: bool=False, prefix: bool=
         True, to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=
         None) -> Callable:
         return self._guard(super().on_fullmatch(keyword, block=block, to_me=to_me, prefix=prefix, to_ai=to_ai, covers=
             covers, aliases=aliases, aside=aside))
-
     def on_command(self, keyword: Union[str, Tuple[str, ...]], block: bool=False, to_me: bool=False, prefix: bool=True,
         to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=None
         ) -> Callable:
         return self._guard(super().on_command(keyword, block=block, to_me=to_me, prefix=prefix, to_ai=to_ai, covers=
             covers, aliases=aliases, aside=aside))
-
     def on_regex(self, keyword: Union[str, Tuple[str, ...]], block: bool=False, to_me: bool=False, prefix: bool=True,
         to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=None
         ) -> Callable:
         return self._guard(super().on_regex(keyword, block=block, to_me=to_me, prefix=prefix, to_ai=to_ai, covers=
             covers, aliases=aliases, aside=aside))
-
     def on_prefix(self, keyword: Union[str, Tuple[str, ...]], block: bool=False, to_me: bool=False, prefix: bool=True,
         to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=None
         ) -> Callable:
         return self._guard(super().on_prefix(keyword, block=block, to_me=to_me, prefix=prefix, to_ai=to_ai, covers=
             covers, aliases=aliases, aside=aside))
-
     def on_suffix(self, keyword: Union[str, Tuple[str, ...]], block: bool=False, to_me: bool=False, prefix: bool=True,
         to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=None
         ) -> Callable:
         return self._guard(super().on_suffix(keyword, block=block, to_me=to_me, prefix=prefix, to_ai=to_ai, covers=
             covers, aliases=aliases, aside=aside))
-
     def on_keyword(self, keyword: Union[str, Tuple[str, ...]], block: bool=False, to_me: bool=False, prefix: bool=True,
         to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=None
         ) -> Callable:
         return self._guard(super().on_keyword(keyword, block=block, to_me=to_me, prefix=prefix, to_ai=to_ai, covers=
             covers, aliases=aliases, aside=aside))
-
     @staticmethod
     def _guard(deco: Callable) -> Callable:
-
         def outer(func: Callable) -> Callable:
             return deco(_remember_adapter(func))
         return outer

@@ -12,14 +12,13 @@ from dataclasses import dataclass
 from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, nav, tip, panel, cmd_text, at_panel_head
+from ..utils.msg import btn, tip, panel, cmd_text, at_panel_head
 from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.adapter import adapter_context, is_private_context
 from ..utils.cooldown import master_exempt
 from ..utils.lifecycle import TaskGroup
-from ..utils.rank_card import RANK_LIMIT, RankRow, RankDelivery, rank_card, my_rank_line
-from ..utils.event_fields import short_uid
+from ..utils.rank_card import RankDelivery, rank_card, sum_rank_view
 from ..utils.database.models import Fun24Score
 
 TARGET = 24
@@ -35,13 +34,11 @@ _VALUE_LOOKUP_MAX = 500
 Item = Tuple[Fraction, str, int]
 _PREC_ATOM = 3
 _PREC = {'+': 1, '-': 1, '*': 2, '/': 2}
-
 def _wrap(text: str, prec: int, op: str, right: bool) -> str:
     op_prec = _PREC[op]
     if prec < op_prec or (right and prec == op_prec and (op in ('-', '/'))):
         return f'({text})'
     return text
-
 def _combine(left: Item, right: Item) -> List[Item]:
     a, ea, pa = left
     b, eb, pb = right
@@ -60,7 +57,6 @@ def _combine(left: Item, right: Item) -> List[Item]:
         text = f'{_wrap(ea, pa, op, False)}{op}{_wrap(eb, pb, op, True)}'
         out.append((value, text, _PREC[op]))
     return out
-
 def _search(items: Tuple[Item, ...], seen: Set[Tuple[Fraction, ...]]) -> Optional[str]:
     if len(items) == 1:
         value, text, _prec = items[0]
@@ -79,16 +75,13 @@ def _search(items: Tuple[Item, ...], seen: Set[Tuple[Fraction, ...]]) -> Optiona
                 if found is not None:
                     return found
     return None
-
 def solve(nums: Sequence[int]) -> Optional[str]:
     if not nums:
         return None
     items = tuple(((Fraction(n), str(n), _PREC_ATOM) for n in nums))
     return _search(items, set())
-
 def solvable(nums: Sequence[int]) -> bool:
     return solve(nums) is not None
-
 def draw_hand() -> Tuple[List[int], str]:
     for _ in range(_DRAW_RETRY):
         nums = [random.randint(NUM_MIN, NUM_MAX) for _ in range(HAND_SIZE)]
@@ -96,20 +89,16 @@ def draw_hand() -> Tuple[List[int], str]:
         if solution is not None:
             return (nums, solution)
     return (list(_FALLBACK_NUMS), solve(_FALLBACK_NUMS) or '')
-
 def random_nums() -> List[int]:
     return draw_hand()[0]
 _SYMBOLS = str.maketrans({'×': '*', '÷': '/', '−': '-', '–': '-', '—': '-', '﹣': '-', '＊': '*', '／': '/', '＋': '+',
     '－': '-', '·': '*'})
 _BINOPS = {ast.Add: '+', ast.Sub: '-', ast.Mult: '*', ast.Div: '/'}
-
 class _Unsafe(Exception):
     pass
-
 def normalize_expr(text: str) -> str:
     raw = unicodedata.normalize('NFKC', str(text or '')).translate(_SYMBOLS)
     return ''.join((char for char in raw if not char.isspace()))
-
 def _eval_node(node: ast.AST, used: List[float]) -> float:
     if isinstance(node, ast.Constant):
         if isinstance(node.value, bool) or not isinstance(node.value, (int, float)):
@@ -134,14 +123,12 @@ def _eval_node(node: ast.AST, used: List[float]) -> float:
             raise ZeroDivisionError('除数为 0')
         return left / right
     raise _Unsafe('只能用数字、+ - * / 和括号')
-
 def _shown(value: float) -> str:
     if not math.isfinite(value):
         return '无穷'
     if abs(value - round(value)) < 1e-09:
         return str(int(round(value)))
     return f'{value:.2f}'
-
 def judge(expr: str, nums: Sequence[int]) -> Tuple[bool, str]:
     text = normalize_expr(expr)
     if not text:
@@ -171,10 +158,8 @@ def judge(expr: str, nums: Sequence[int]) -> Tuple[bool, str]:
     if not math.isfinite(value) or abs(value - TARGET) > TOLERANCE:
         return (False, f'结果是 {_shown(value)}，不是 24')
     return (True, '')
-
 def is_correct(expr: str, nums: Sequence[int]) -> bool:
     return judge(expr, nums)[0]
-
 @dataclass
 class Round:
     nums: List[int]
@@ -191,53 +176,41 @@ ROUNDS: Dict[str, Round] = {}
 COOLDOWN: Dict[str, float] = {}
 TASKS = TaskGroup('24点')
 _PENDING: Set[str] = set()
-
 def _key(bot_id: str, group_id: str, user_id: str='') -> str:
     if group_id:
         return f'{bot_id}:{group_id}'
     return f'{bot_id}:d:{user_id}'
-
 def has_running(bot_id: str, group_id: str, user_id: str='') -> bool:
     running = ROUNDS.get(_key(bot_id, group_id, user_id))
     return running is not None and (not running.solved)
-
 def _limit_seconds() -> int:
     return max(10, cfg_int('point24_expire') or 100)
-
 def _cooldown_seconds() -> int:
     return 0 if master_exempt() else max(0, cfg_int('point24_cooldown'))
-
 def _remaining(running: Round) -> int:
     return max(0, _limit_seconds() - int(time.monotonic() - running.started_at))
-
 def _nums_text(nums: Sequence[int]) -> str:
     return '  '.join((str(n) for n in nums))
-
 def _at_head(user_id: str, group_chat: bool) -> Tuple[str, List[Message]]:
     return at_panel_head(user_id, group_chat and (not is_private_context()))
-
 def _finish(key: str, running: Round) -> None:
     running.solved = True
     if ROUNDS.get(key) is running:
         ROUNDS.pop(key, None)
     COOLDOWN.pop(key, None)
     TASKS.cancel(running.timer)
-
 def _question_panel(nums: Sequence[int], at: str='') -> List[Message]:
     content = '\n'.join(['## 🧮 24点', '', f'**{_nums_text(nums)}**', '',
         f"> 发 `{cmd_text('24点答 算式')}` 抢答，用加减乘除把 4 个数各用一次算出 24",
         f'> 答题限时：**{_limit_seconds()} 秒**'])
     return panel(f'{at}{content}', [[btn('抢答', '24点答 ', enter=False), btn('换一题', '24点')], [btn('24点排行',
         '24点排行'), btn('娱乐菜单', '娱乐菜单')]])
-
 def _answer_lines(running: Round) -> List[str]:
     return [f'> 四个数：**{_nums_text(running.nums)}**', f'> 答案：`{running.answer}` = 24']
-
 def _timeout_panel(running: Round, at: str='') -> List[Message]:
     content = '\n'.join(['## ⏰ 答题时间到', '', *_answer_lines(running), '',
         f"> 没人答对，本题作废。发 `{cmd_text('24点')}` 再来一局。"])
     return panel(f'{at}{content}', [[btn('再来一题', '24点'), btn('24点排行', '24点排行')]])
-
 async def _announce_timeout(bot: Bot, key: str, running: Round) -> None:
     await asyncio.sleep(_limit_seconds())
     current = ROUNDS.get(key)
@@ -249,7 +222,6 @@ async def _announce_timeout(bot: Bot, key: str, running: Round) -> None:
     with adapter_context(running.bot_id, not running.group_chat):
         at, at_msgs = _at_head(running.starter_id, running.group_chat)
         await bot.send(at_msgs + _timeout_panel(running, at))
-
 async def _start_round(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str, group_chat: bool, key: str,
     at: str, at_msgs: List[Message]) -> List[Message]:
     previous = ROUNDS.get(key)
@@ -266,7 +238,6 @@ async def _start_round(bot: Optional[Bot], bot_id: str, group_id: str, user_id: 
     if bot is not None:
         running.timer = TASKS.schedule(_announce_timeout(bot, key, running))
     return at_msgs + _question_panel(nums, at)
-
 async def new_round(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str='', group_chat: bool=True) -> List[
     Message]:
     at, at_msgs = _at_head(user_id, group_chat)
@@ -286,7 +257,6 @@ async def new_round(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str
         return await _start_round(bot, bot_id, group_id, user_id, group_chat, key, at, at_msgs)
     finally:
         _PENDING.discard(key)
-
 async def answer(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, group_id: str, expr: str,
     group_chat: bool=True) -> List[Message]:
     at, at_msgs = _at_head(user_id, group_chat)
@@ -323,38 +293,13 @@ async def answer(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, g
         f'> {point_line(point_gain, point_total)}', f'> 累计答对 **{row.score}** 题'])
     return at_msgs + panel(f'{at}{content}', [[btn('再来一题', '24点'), btn('24点排行', '24点排行')], [btn('娱乐菜单',
         '娱乐菜单')]])
-
 async def _global_score(user_id: str, bot_id: str, my_rank: int) -> int:
     if my_rank <= 0:
         return 0
     rows = await Fun24Score.top(bot_id, min(my_rank, _VALUE_LOOKUP_MAX))
     return next((score for uid, _name, score in rows if uid == user_id), 0)
-
 async def rank_view(bot_id: str, user_id: str='', group_id: str='') -> RankDelivery:
-    if group_id:
-        rows_db = await Fun24Score.top_group(bot_id, group_id, RANK_LIMIT)
-        rows = [RankRow(row.user_id, row.nickname or short_uid(row.user_id, '选手'), row.score) for row in rows_db]
-        title = '🏆 本群24点排行'
-        subtitle = f'本群 Top {len(rows)}（按答对题数）'
-    else:
-        rows_raw = await Fun24Score.top(bot_id, RANK_LIMIT)
-        rows = [RankRow(uid, name or short_uid(uid, '选手'), score) for uid, name, score in rows_raw]
-        title = '🏆 24点全服排行'
-        subtitle = f'全服 Top {len(rows)}（按答对题数）'
-    if not rows:
-        where = '本群' if group_id else '全服'
-        return RankDelivery(None, panel(f"{where}还没有24点战绩，发 `{cmd_text('24点')}` 来一局吧~", nav([[btn('24点',
-            '24点'), btn('全服排行', '24点排行')], [btn('本群排行', '本群24点排行'), btn('回首页', '首页')]])))
-    image = await rank_card(title, subtitle, rows, bot_id, '题')
-    my_value = 0
-    my_rank = 0
-    if user_id:
-        if group_id:
-            mine = await Fun24Score.get_score(user_id, bot_id, group_id)
-            my_value = mine.score if mine is not None else 0
-            my_rank = await Fun24Score.rank_group_of(user_id, bot_id, group_id)
-        else:
-            my_rank = await Fun24Score.rank_of(user_id, bot_id)
-            my_value = await _global_score(user_id, bot_id, my_rank)
-    return RankDelivery(image, panel(my_rank_line(my_rank, my_value, '题'), nav([[btn('再来一题', '24点'), btn(
-        '全服排行', '24点排行')], [btn('本群排行', '本群24点排行'), btn('回首页', '首页')]])))
+    return await sum_rank_view(Fun24Score, bot_id, user_id, group_id, ('🏆 本群24点排行', '🏆 24点全服排行'),
+        '按答对题数', '题', '选手', f"还没有24点战绩，发 `{cmd_text('24点')}` 来一局吧~", [[btn('24点', '24点'), btn(
+        '全服排行', '24点排行')], [btn('本群排行', '本群24点排行'), btn('回首页', '首页')]], global_value=_global_score,
+        card=rank_card)

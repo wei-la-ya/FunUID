@@ -13,13 +13,13 @@ from gsuid_core.logger import logger
 from gsuid_core.models import Message
 from gsuid_core.server import on_core_start
 
-from ..utils.msg import btn, nav, tip, panel, at_head, cmd_text, text_msg, with_image, buttons_message
+from ..utils.msg import btn, tip, panel, at_head, cmd_text, text_msg, with_image, buttons_message
 from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
 from ..utils.adapter import is_rich, is_private_context
 from ..utils.cooldown import master_exempt
 from ..utils.lifecycle import TaskGroup
-from ..utils.rank_card import RANK_LIMIT, RankRow, RankDelivery, rank_card, my_rank_line
+from ..utils.rank_card import RankDelivery, sum_rank_view
 from ..utils.event_fields import short_uid
 from ..utils.database.models import FunXieyinScore
 from ..utils.resource.RESOURCE_PATH import PLUGIN_ROOT, XIEYIN_IMAGE_PATH
@@ -31,7 +31,6 @@ class Level(TypedDict):
     pun_word: str
     punned: str
     category: str
-
 @dataclass
 class Round:
     level: Level
@@ -40,7 +39,6 @@ class Round:
     participants: Dict[str, str] = field(default_factory=dict)
     solved: bool = False
     starter_id: str = ''
-
 @dataclass
 class Delivery:
     image: Optional[bytes]
@@ -59,7 +57,6 @@ _LEVELS: List[Level] = []
 _LEVELS_LOADED = False
 _IMAGES: Dict[int, Dict[int, Path]] = {}
 _IMAGES_LOADED = False
-
 def _as_level(item: object) -> Optional[Level]:
     if not isinstance(item, dict):
         return None
@@ -73,7 +70,6 @@ def _as_level(item: object) -> Optional[Level]:
     return {'id': raw_id, 'answer': answer.strip(), 'pun_word': pun_word.strip() if isinstance(pun_word, str) else '',
         'punned': punned.strip() if isinstance(punned, str) else '', 'category': category.strip() if isinstance(
         category, str) else ''}
-
 async def levels() -> List[Level]:
     global _LEVELS, _LEVELS_LOADED
     if _LEVELS_LOADED:
@@ -91,7 +87,6 @@ async def levels() -> List[Level]:
     _LEVELS = [level for level in map(_as_level, raw) if level is not None]
     return _LEVELS
 IMAGE_SUFFIXES: Tuple[str, ...] = ('.jpg', '.png')
-
 def _scan_images(base: Path) -> Dict[int, Dict[int, Path]]:
     found: Dict[int, Dict[int, Path]] = {}
     for bucket in IMAGE_BUCKETS:
@@ -111,7 +106,6 @@ def _scan_images(base: Path) -> Dict[int, Dict[int, Path]]:
             if part not in current or suffix == '.jpg':
                 current[part] = file
     return found
-
 async def image_map() -> Dict[int, Dict[int, Path]]:
     global _IMAGES, _IMAGES_LOADED
     if _IMAGES_LOADED:
@@ -123,16 +117,13 @@ async def image_map() -> Dict[int, Dict[int, Path]]:
         return _IMAGES
     _IMAGES = await asyncio.to_thread(_scan_images, base)
     return _IMAGES
-
 def _pack_repo() -> str:
     return cfg_str('xieyin_pack_repo').strip()
-
 async def _git(*args: str) -> Tuple[int, str]:
     proc = await asyncio.create_subprocess_exec('git', *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess
         .STDOUT)
     out, _ = await proc.communicate()
     return (proc.returncode or 0, out.decode('utf-8', 'replace'))
-
 def _count_images(base: Path) -> int:
     total = 0
     for bucket in IMAGE_BUCKETS:
@@ -140,7 +131,6 @@ def _count_images(base: Path) -> int:
         if folder.is_dir():
             total += sum((1 for p in folder.iterdir() if p.name.startswith('w') and p.suffix.lower() in IMAGE_SUFFIXES))
     return total
-
 async def ensure_assets(force: bool=False) -> Tuple[int, int, int]:
     repo = _pack_repo()
     if not repo:
@@ -184,38 +174,29 @@ async def ensure_assets(force: bool=False) -> Tuple[int, int, int]:
     _IMAGES_LOADED = False
     _LEVELS_LOADED = False
     return (changed, await asyncio.to_thread(_count_images, target), failed)
-
 @on_core_start(priority=-50)
 async def _startup_assets() -> None:
     if cfg_bool('xieyin_auto_download'):
         TASKS.schedule(ensure_assets())
-
 def _key(bot_id: str, group_id: str, user_id: str='') -> str:
     if group_id:
         return f'{bot_id}:{group_id}'
     return f'{bot_id}:d:{user_id}'
-
 def has_running(bot_id: str, group_id: str, user_id: str='') -> bool:
     running = ROUNDS.get(_key(bot_id, group_id, user_id))
     return running is not None and (not running.solved)
-
 def _limit_seconds() -> int:
     return max(20, cfg_int('xieyin_expire'))
-
 def _cooldown_seconds() -> int:
     return 0 if master_exempt() else max(0, cfg_int('xieyin_cooldown'))
-
 def blanks(answer: str) -> str:
     return ' '.join(('_' for _ in answer))
-
 def _normalize(text: str) -> str:
     raw = unicodedata.normalize('NFKC', str(text or ''))
     return ''.join((char for char in raw if not char.isspace() and char not in _PUNCT)).lower()
 _PUNCT = set('，。、；：！？「」『』（）()【】[]{}<>《》,.;:!?"\'`~…—-_·\\/|')
-
 def _remaining(running: Round) -> int:
     return max(0, _limit_seconds() - int(time.monotonic() - running.started_at))
-
 def _answers_of(level: Level) -> List[str]:
     answers: List[str] = []
     for item in (level['punned'], level['answer']):
@@ -223,7 +204,6 @@ def _answers_of(level: Level) -> List[str]:
             answers.append(item)
     return answers
 _BANNERS: Dict[str, bytes] = {}
-
 def _banner(name: str) -> Optional[bytes]:
     if name in _BANNERS:
         return _BANNERS[name]
@@ -233,14 +213,11 @@ def _banner(name: str) -> Optional[bytes]:
     data = path.read_bytes()
     _BANNERS[name] = data
     return data
-
 def _resize_width() -> int:
     return max(0, min(1200, cfg_int('xieyin_image_width')))
 TARGET_RATIO = (200, 114)
-
 def _target_height(width: int) -> int:
     return max(1, round(width * TARGET_RATIO[1] / TARGET_RATIO[0]))
-
 def _shrink(raw: bytes, width: int) -> bytes:
     if width <= 0:
         return raw
@@ -262,12 +239,10 @@ def _shrink(raw: bytes, width: int) -> bytes:
         buffer = BytesIO()
         canvas.save(buffer, format='PNG', optimize=True)
         return buffer.getvalue()
-
 async def _data_uri(path: Path) -> str:
     raw = await asyncio.to_thread(path.read_bytes)
     payload = await asyncio.to_thread(_shrink, raw, _resize_width())
     return f'base64://{base64.b64encode(payload).decode()}'
-
 async def _question_messages(level: Level, error: str='', remaining: int=0, starter_id: str='') -> List[Message]:
     images = await image_map()
     pair = images.get(level['id'])
@@ -293,7 +268,6 @@ async def _question_messages(level: Level, error: str='', remaining: int=0, star
         starter_id), btn('排行榜', '谐音梗排行榜')], [btn('本群排行', '本群谐音梗排行'), btn('结束挑战', '结束挑战',
         owner=starter_id)]]))
     return messages
-
 async def _pick_level() -> Optional[Level]:
     pool = await levels()
     if not pool:
@@ -304,14 +278,12 @@ async def _pick_level() -> Optional[Level]:
         if usable:
             return random.choice(usable)
     return random.choice(pool)
-
 def _answer_text(level: Level) -> str:
     answers = _answers_of(level)
     body = f"答案是 **{' / '.join(answers)}**"
     if level['punned'] and level['pun_word']:
         body += f"\n谐音梗：{level['pun_word']} → {level['punned']}"
     return body
-
 async def _announce_timeout(bot: Bot, key: str, running: Round) -> None:
     await asyncio.sleep(_limit_seconds())
     current = ROUNDS.get(key)
@@ -323,7 +295,6 @@ async def _announce_timeout(bot: Bot, key: str, running: Round) -> None:
         f"> 没人答对，本题作废。发送 `{cmd_text('谐音梗挑战')}` 再来一局。"])
     await bot.send(with_image(await asyncio.to_thread(_banner, 'answer_reveal'), panel(content, [[btn('再来一局',
         '谐音梗挑战'), btn('排行榜', '谐音梗排行榜')]])))
-
 async def _start_level(bot: Optional[Bot], bot_id: str, group_id: str, starter_id: str='') -> Delivery:
     key = _key(bot_id, group_id, starter_id)
     level = await _pick_level()
@@ -336,7 +307,6 @@ async def _start_level(bot: Optional[Bot], bot_id: str, group_id: str, starter_i
     if bot is not None:
         TASKS.schedule(_announce_timeout(bot, key, ROUNDS[key]))
     return Delivery(None, messages)
-
 async def new_question(bot: Optional[Bot], bot_id: str, group_id: str, force: bool=False, starter_id: str=''
     ) -> Delivery:
     if not cfg_bool('xieyin_enable'):
@@ -363,11 +333,9 @@ async def new_question(bot: Optional[Bot], bot_id: str, group_id: str, force: bo
         return await _start_level(bot, bot_id, group_id, starter_id)
     finally:
         _PENDING.discard(key)
-
 def _no_question() -> List[Message]:
     return panel(f"当前没有进行中的题目（也可能刚被抢答/正在结算），先发 `{cmd_text('谐音梗挑战')}`。", [[btn(
         '谐音梗挑战', '谐音梗挑战'), btn('排行榜', '谐音梗排行榜')]])
-
 async def guess(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, group_id: str, text: str) -> List[Delivery
     ]:
     if not cfg_bool('xieyin_enable'):
@@ -421,7 +389,6 @@ async def guess(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
         '回首页', '首页')]])
     head = [] if is_private_context() else at_head(user_id, is_rich(bot_id))
     return [Delivery(card, head + result)]
-
 async def reveal(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str='', group_chat: bool=True) -> List[
     Delivery]:
     if not cfg_bool('xieyin_enable'):
@@ -442,7 +409,6 @@ async def reveal(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str=''
         '> 本轮已结束，想继续就点下面的「再来一题」。']), [[btn('再来一题', '谐音梗挑战'), btn('排行榜', '谐音梗排行榜')
         ], [btn('本群排行', '本群谐音梗排行'), btn('回首页', '首页')]])
     return [Delivery(await asyncio.to_thread(_banner, 'answer_reveal'), result)]
-
 async def end_challenge(bot_id: str, group_id: str, user_id: str='', group_chat: bool=True) -> List[Message]:
     key = _key(bot_id, group_id, user_id)
     running = ROUNDS.get(key)
@@ -458,42 +424,18 @@ async def end_challenge(bot_id: str, group_id: str, user_id: str='', group_chat:
         return panel('❌ 当前没有活跃的题目', [[btn('来一题', '谐音梗挑战'), btn('排行榜', '谐音梗排行榜')]])
     return panel(f'✅ 当前题目已结束\n{_answer_text(running.level)}', [[btn('再来一题', '谐音梗挑战'), btn('排行榜',
         '谐音梗排行榜')]])
-
+async def _global_value(user_id: str, bot_id: str, _rank: int) -> int:
+    return (await FunXieyinScore.stats_of(user_id, bot_id))[0]
 async def rank_view(bot_id: str, user_id: str='', group_id: str='', nickname: str='') -> RankDelivery:
-    if group_id:
-        rows_db = await FunXieyinScore.top_group(bot_id, group_id, RANK_LIMIT)
-        rows = [RankRow(row.user_id, row.nickname or short_uid(row.user_id, '选手'), row.score) for row in rows_db]
-        title = '🏆 本群谐音梗排行'
-        subtitle = f'本群 Top {len(rows)}（按答对次数）'
-    else:
-        rows_raw = await FunXieyinScore.top(bot_id, RANK_LIMIT)
-        rows = [RankRow(uid, name or short_uid(uid, '选手'), score) for uid, name, score, _solved in rows_raw]
-        title = '🏆 谐音梗全服排行'
-        subtitle = f'全服 Top {len(rows)}（按答对次数）'
-    if not rows:
-        where = '本群' if group_id else '全服'
-        return RankDelivery(None, panel(f"{where}还没有谐音梗战绩，发 `{cmd_text('谐音梗挑战')}` 来一局吧~", nav([[btn(
-            '谐音梗挑战', '谐音梗挑战'), btn('全服排行', '谐音梗排行榜')], [btn('本群排行', '本群谐音梗排行'), btn(
-            '回首页', '首页')]])))
-    image = await rank_card(title, subtitle, rows, bot_id)
-    my_value = 0
-    my_rank = 0
-    if user_id:
-        if group_id:
-            my_row = await FunXieyinScore.get_score(user_id, bot_id, group_id)
-            my_value = my_row.score if my_row is not None else 0
-            my_rank = await FunXieyinScore.rank_group_of(user_id, bot_id, group_id)
-        else:
-            my_value = (await FunXieyinScore.stats_of(user_id, bot_id))[0]
-            my_rank = await FunXieyinScore.rank_of(user_id, bot_id)
-    return RankDelivery(image, panel(my_rank_line(my_rank, my_value, '题'), nav([[btn('谐音梗挑战', '谐音梗挑战'), btn(
-        '我的战绩', '我的战绩')], [btn('全服排行', '谐音梗排行榜'), btn('本群排行', '本群谐音梗排行')], [btn('回首页',
-        '首页')]])))
-
+    return await sum_rank_view(FunXieyinScore, bot_id, user_id, group_id, ('🏆 本群谐音梗排行',
+        '🏆 谐音梗全服排行'), '按答对次数', '题', '选手',
+        f"还没有谐音梗战绩，发 `{cmd_text('谐音梗挑战')}` 来一局吧~", [[btn('谐音梗挑战', '谐音梗挑战'), btn('我的战绩',
+        '我的战绩')], [btn('全服排行', '谐音梗排行榜'), btn('本群排行', '本群谐音梗排行')], [btn('回首页', '首页')]],
+        global_value=_global_value, card_unit='', empty_nav=[[btn('谐音梗挑战', '谐音梗挑战'), btn('全服排行',
+        '谐音梗排行榜')], [btn('本群排行', '本群谐音梗排行'), btn('回首页', '首页')]])
 async def rank(bot_id: str, group_id: str='') -> List[Message]:
     delivery = await rank_view(bot_id, '', group_id)
     return delivery.messages
-
 async def my_stats(user_id: str, bot_id: str, nickname: str) -> List[Message]:
     correct, robbed_count, robbed, failed = await FunXieyinScore.stats_of(user_id, bot_id)
     name = nickname or short_uid(user_id, '选手')

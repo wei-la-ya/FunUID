@@ -9,7 +9,6 @@ from ..utils.water import unlocked_waters
 from ..utils.database.models import FunItem, FunMerit, FunKeybox, FunFishStat, FunFishRecord
 
 ACHV_PREFIX = 'achv_'
-
 @dataclass(frozen=True)
 class Achievement:
     key: str
@@ -25,10 +24,8 @@ ACHIEVEMENTS: List[Achievement] = [Achievement('first_fish', '开竿', '钓到�
     '解锁全部 7 个钓点', 'merit', 800), Achievement('incense_100', '香火不断', '累计上香 100 次', 'point', 120),
     Achievement('keybox_50', '开箱狂', '累计开箱 50 次', 'point', 150), Achievement('merit_10000', '功德深厚',
     '累计获得功德 10000', 'point', 200)]
-
 def _need(key: str) -> int:
     return {'dex_30': int(len(FISH) * 0.3), 'dex_60': int(len(FISH) * 0.6), 'dex_all': len(FISH)}.get(key, 0)
-
 async def _snapshot(user_id: str, bot_id: str, group_id: str) -> dict:
     dex = await FunFishRecord.get_dex(user_id, bot_id, group_id)
     owned = sum((1 for row in dex if row.count > 0))
@@ -41,7 +38,6 @@ async def _snapshot(user_id: str, bot_id: str, group_id: str) -> dict:
     unlocked = sum((1 for key in WATERS if is_water_unlocked(key, unlocked_set)))
     return {'owned': owned, 'legends': legends, 'casts': stat.total_casts, 'incense': wallet.incense if wallet is not
         None else 0, 'earned': wallet.earned if wallet is not None else 0, 'opens': box.opens, 'unlocked': unlocked}
-
 def _reached(achv: Achievement, snap: dict) -> bool:
     if achv.key == 'first_fish':
         return snap['owned'] >= 1
@@ -62,7 +58,6 @@ def _reached(achv: Achievement, snap: dict) -> bool:
     if achv.key == 'merit_10000':
         return snap['earned'] >= 10000
     return False
-
 async def check_achievements(user_id: str, bot_id: str, group_id: str) -> List[Achievement]:
     from ..utils.points import award_points
     inventory = await FunItem.list_of(user_id, bot_id, group_id)
@@ -83,7 +78,6 @@ async def check_achievements(user_id: str, bot_id: str, group_id: str) -> List[A
         unlocked.append(achv)
         logger.info(f'[FunUID] {user_id} 解锁成就 {achv.name}')
     return unlocked
-
 def achievement_lines(unlocked: List[Achievement]) -> List[str]:
     if not unlocked:
         return []
@@ -92,7 +86,6 @@ def achievement_lines(unlocked: List[Achievement]) -> List[str]:
         unit = '功德' if achv.reward_kind == 'merit' else '积分'
         lines.append(f'> {achv.name}：{achv.desc} → {unit} **+{num(achv.reward)}**')
     return lines
-
 async def achievement_panel(user_id: str, bot_id: str, group_id: str) -> Tuple[str, List]:
     inventory = await FunItem.list_of(user_id, bot_id, group_id)
     got = [achv for achv in ACHIEVEMENTS if inventory.get(f'{ACHV_PREFIX}{achv.key}', 0) > 0]

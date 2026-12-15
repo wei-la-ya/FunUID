@@ -13,10 +13,8 @@ from ..utils.event_fields import short_uid
 from ..utils.database.models import FunPoint, FunSignIn
 
 MILESTONES: Tuple[int, ...] = (10, 20, 30)
-
 def _base_points() -> int:
     return max(0, cfg_int('point_sign'))
-
 def bonus_of(streak: int) -> int:
     if streak <= 0:
         return 0
@@ -27,14 +25,12 @@ def bonus_of(streak: int) -> int:
     if streak % 10 == 0:
         return max(0, cfg_int('sign_bonus_10'))
     return 0
-
 def next_milestone(streak: int) -> int:
     start = max(0, streak)
     for step in range(1, 61):
         if bonus_of(start + step) > 0:
             return step
     return 30
-
 async def sign_in(user_id: str, bot_id: str, group_id: str, nickname: str='') -> List[Message]:
     today = today_key()
     yesterday = today_key(-1)
@@ -61,7 +57,6 @@ async def sign_in(user_id: str, bot_id: str, group_id: str, nickname: str='') ->
     messages = panel('\n'.join(lines), [[btn('我的积分', '我的积分'), btn('积分榜', '积分榜')], [btn('敲木鱼', '木鱼'),
         btn('娱乐菜单', '娱乐菜单')]])
     return messages if rich or is_private_context() else [Message(type='at', data=user_id)] + messages
-
 async def rank_total_view(bot_id: str, user_id: str='') -> RankDelivery:
     rows_db = await FunSignIn.top_total(bot_id, RANK_LIMIT)
     if not rows_db:
@@ -76,7 +71,6 @@ async def rank_total_view(bot_id: str, user_id: str='') -> RankDelivery:
     my_value = my_row.total_days if my_row is not None else 0
     return RankDelivery(image, panel(my_rank_line(my_rank, my_value, '天'), nav([[btn('连续签到排行', '连续签到排行'),
         btn('签到', '签到')], [btn('回首页', '首页')]])))
-
 async def rank_streak_view(bot_id: str, user_id: str='') -> RankDelivery:
     rows_db = await FunSignIn.top_streak(bot_id, RANK_LIMIT)
     if not rows_db:

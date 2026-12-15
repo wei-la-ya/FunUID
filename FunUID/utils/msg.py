@@ -16,36 +16,29 @@ class ActionResult:
     succeeded: bool = False
 NO_BTN_MARK = '[[NO_BTN]]'
 _AT_ONLY_RE = re.compile('<qqbot-at-user id="[^"]*" />')
-
 def _small_button() -> bool:
     from ..funuid_config import cfg_bool
     return cfg_bool('small_button')
-
 def _no_btn_enabled() -> bool:
     from ..funuid_config import cfg_bool
     return cfg_bool('no_global_button')
-
 def _with_no_btn(content: str) -> str:
     if not content or NO_BTN_MARK in content or (not _no_btn_enabled()) or (not is_rich(current_bot_id())):
         return content
     return f'{content}{NO_BTN_MARK}'
-
 def _finish(messages: List[Message]) -> List[Message]:
     if is_rich(current_bot_id()):
         return messages
     from .adapter import degrade
     result = degrade(messages)
     return result if isinstance(result, list) else messages
-
 def _image_msg(image: bytes) -> Message:
     import base64
     return Message(type='image', data=f'base64://{base64.b64encode(image).decode()}')
-
 def no_btn_segments() -> List[Message]:
     if not _no_btn_enabled() or not is_rich(current_bot_id()):
         return []
     return [Message(type='text', data=NO_BTN_MARK)]
-
 def text_msg(data: str) -> Message:
     if not is_rich(current_bot_id()):
         return Message(type='text', data=md_to_plain(data))
@@ -53,14 +46,12 @@ def text_msg(data: str) -> Message:
 _PLUGIN_NAME = 'FunUID'
 _DEFAULT_PREFIX = '#'
 _HARDCODED_PREFIXES = '#/'
-
 def cmd_prefix() -> str:
     try:
         from gsuid_core.sv import get_plugin_available_prefix
         return get_plugin_available_prefix(_PLUGIN_NAME)
     except Exception:
         return _DEFAULT_PREFIX
-
 def command_start() -> str:
     try:
         from gsuid_core.handler import command_start as starts
@@ -70,11 +61,9 @@ def command_start() -> str:
         if start:
             return str(start)
     return ''
-
 def cmd_text(command: str) -> str:
     body = str(command or '').lstrip(_HARDCODED_PREFIXES)
     return f'{command_start()}{cmd_prefix()}{body}'
-
 def strip_prefix(text: str) -> str:
     body = str(text or '').strip()
     start = command_start()
@@ -84,14 +73,11 @@ def strip_prefix(text: str) -> str:
     if prefix and body.startswith(prefix):
         body = body[len(prefix):]
     return body.lstrip(_HARDCODED_PREFIXES)
-
 class FunButton(Button):
     enter_override: Optional[bool] = None
-
 def _payload_rows(rows: Sequence[Sequence[Button]]) -> List[List[Dict[str, object]]]:
     from gsuid_core.segment import process_buttons
     return [[_button_payload(button) for button in row] for row in process_buttons([list(row) for row in rows if row])]
-
 def md_message(content: str, buttons: Optional[Sequence[Sequence[Button]]]=None) -> List[Message]:
     msg: List[Message] = [Message(type='markdown', data={'content': _with_no_btn(content)})]
     if buttons:
@@ -99,7 +85,6 @@ def md_message(content: str, buttons: Optional[Sequence[Sequence[Button]]]=None)
         if payload_rows:
             msg.append(Message(type='buttons', data=payload_rows))
     return _finish(msg)
-
 def btn(text: str, data: str, action: Literal[-1, 0, 1, 2]=2, owner: str='', enter: Optional[bool]=None) -> Button:
     is_command = action in (1, 2)
     button = FunButton(text=text, data=str(data).lstrip(_HARDCODED_PREFIXES) if is_command else data, pressed_text=text,
@@ -110,7 +95,6 @@ def btn(text: str, data: str, action: Literal[-1, 0, 1, 2]=2, owner: str='', ent
         button.permisson = 0
         button.specify_user_ids = [owner]
     return button
-
 def _button_payload(button: Button) -> Dict[str, object]:
     payload: Dict[str, object] = dict(msgspec.to_builtins(button))
     override = payload.pop('enter_override', None)
@@ -119,12 +103,10 @@ def _button_payload(button: Button) -> Dict[str, object]:
     if _small_button():
         payload['small'] = True
     return payload
-
 def buttons_message(rows: Sequence[Sequence[Button]]) -> Message:
     message = Message(type='buttons', data=_payload_rows(nav(rows)))
     finished = _finish([message])
     return finished[0] if finished else Message(type='text', data='')
-
 def panel(content: str, rows: Sequence[Sequence[Button]]) -> List[Message]:
     payload_rows = _payload_rows(nav(rows))
     messages: List[Message] = [Message(type='markdown', data={'content': _with_no_btn(content)})]
@@ -133,7 +115,6 @@ def panel(content: str, rows: Sequence[Sequence[Button]]) -> List[Message]:
     return _finish(messages)
 FEEDBACK_TEXT = '使用反馈'
 FEEDBACK_URL = 'https://pd.qq.com/s/ebsqfd5e5?b=9'
-
 def feedback_line() -> str:
     from ..funuid_config import cfg_str, cfg_bool
     if not cfg_bool('feedback_enable'):
@@ -143,16 +124,13 @@ def feedback_line() -> str:
         return ''
     text = cfg_str('feedback_text').strip() or FEEDBACK_TEXT
     return f'[{text}]({url})'
-
 def with_feedback(content: str) -> str:
     line = feedback_line()
     if not line or line in content:
         return content
     return f'{content}\n{line}'
-
 def tip(content: str, rows: Sequence[Sequence[Button]]=()) -> List[Message]:
     return panel(with_feedback(content), rows)
-
 def with_image(image: Optional[bytes], messages: Sequence[Message]) -> List[Message]:
     pending = list(messages)
     out: List[Message] = []
@@ -168,17 +146,14 @@ def with_image(image: Optional[bytes], messages: Sequence[Message]) -> List[Mess
             item = _nl_tail(item)
         out.append(item)
     return _finish(out)
-
 def _nl_tail(msg: Message) -> Message:
     if msg.type == 'text' and isinstance(msg.data, str) and (not msg.data.endswith('\n')):
         return Message(type='text', data=msg.data + '\n')
     return msg
-
 def _as_text(msg: Message) -> Message:
     if msg.type == 'markdown' and isinstance(msg.data, dict):
         return Message(type='text', data=str(msg.data.get('content', '')))
     return msg
-
 def _is_at_head(msg: Message) -> bool:
     if msg.type == 'at':
         return True
@@ -188,7 +163,6 @@ def _is_at_head(msg: Message) -> bool:
     text = data.get('content', '') if isinstance(data, dict) else data
     return bool(_AT_ONLY_RE.fullmatch(str(text).strip()))
 GROUP_NAV_PREFIX = '本群'
-
 def nav(rows: Sequence[Sequence[Button]]) -> List[List[Button]]:
     from .adapter import is_private_context
     if not is_private_context():
@@ -199,7 +173,6 @@ def nav(rows: Sequence[Sequence[Button]]) -> List[List[Button]]:
         if kept:
             out.append(kept)
     return out
-
 def append_text(msgs: List[Message], tail: str) -> List[Message]:
     if not tail or not msgs:
         return msgs
@@ -217,14 +190,11 @@ def append_text(msgs: List[Message], tail: str) -> List[Message]:
             msgs[index] = Message(type='text', data=f'{msg.data}{tail}')
             return msgs
     return msgs
-
 def hr() -> str:
     return '***'
-
 def inline(label: str, command: str) -> str:
     from urllib.parse import quote
     return f'<qqbot-cmd-input text="{quote(cmd_text(command))}" show="{quote(label)}" reference="false" />'
-
 def _md_command(command: str) -> str:
     import unicodedata
     from urllib.parse import quote
@@ -235,19 +205,15 @@ def _md_command(command: str) -> str:
         else:
             out.append(ch)
     return ''.join(out)
-
 def inline_md(label: str, command: str) -> str:
     encoded = _md_command(cmd_text(command))
     return f'[{label}](mqqapi://aio/inlinecmd?command={encoded}&enter=true&reply=false)'
-
 def at_tag(user_id: str) -> str:
     return f'<qqbot-at-user id="{user_id}" />'
-
 def at_head(user_id: str, rich: bool) -> List[Message]:
     if rich:
         return [Message(type='text', data=at_tag(user_id))]
     return [Message(type='at', data=user_id)]
-
 def at_panel_head(user_id: str, group: bool) -> Tuple[str, List[Message]]:
     if not group or not user_id:
         return ('', [])

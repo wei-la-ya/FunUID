@@ -25,13 +25,11 @@ MINE_FILL = (32, 34, 38)
 BOOM_FILL = (232, 120, 100)
 LAST_MARK = (226, 98, 74)
 FLAG_RED = (214, 60, 50)
-
 def _flag(draw: ImageDraw.ImageDraw, cx: int, cy: int) -> None:
     pole = cx - 6
     draw.line([(pole, cy - 15), (pole, cy + 13)], fill=INK, width=3)
     draw.polygon([(pole, cy - 15), (pole + 17, cy - 8), (pole, cy - 1)], fill=FLAG_RED)
     draw.line([(cx - 12, cy + 13), (cx + 11, cy + 13)], fill=INK, width=3)
-
 def _mine(draw: ImageDraw.ImageDraw, cx: int, cy: int) -> None:
     radius = 13
     for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
@@ -39,7 +37,6 @@ def _mine(draw: ImageDraw.ImageDraw, cx: int, cy: int) -> None:
             MINE_FILL, width=3)
     draw.ellipse([cx - radius, cy - radius, cx + radius, cy + radius], fill=MINE_FILL)
     draw.ellipse([cx - 7, cy - 8, cx - 2, cy - 3], fill=(238, 240, 244))
-
 def _render(size: int, board: List[int], mines: Set[int], numbers: Dict[int, int], last: int, reveal: bool
     ) -> Image.Image:
     grid = size * CELL
@@ -84,7 +81,6 @@ def _render(size: int, board: List[int], mines: Set[int], numbers: Dict[int, int
         if index == last and (not show_mine):
             draw.ellipse([x1 - 13, y0 + 4, x1 - 4, y0 + 13], fill=LAST_MARK)
     return canvas.convert('RGB')
-
 async def board_image(size: int, board: List[int], mines: Set[int], numbers: Dict[int, int], last: int=-1, reveal: bool=
     False) -> bytes:
     canvas = await asyncio.to_thread(_render, size, board, mines, numbers, last, reveal)

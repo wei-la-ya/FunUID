@@ -9,7 +9,7 @@ from gsuid_core.utils.image.convert import convert_img
 
 from ..utils.data import Fish, rarity_of
 from ..utils.sprites import icon as sprite_icon
-from ..utils.rank_card import INK, MUTED, CARD_BG, CARD_EDGE, _band, _plain, _paper_bg
+from ..utils.rank_card import INK, MUTED, CARD_BG, CARD_EDGE, _plain, _banner_card
 
 W = 940
 PAD = 26
@@ -25,14 +25,11 @@ SECTION_HEAD = 34
 SILHOUETTE = (26, 24, 22)
 STAR_FG = (176, 132, 58)
 RARITY_ORDER: Sequence[str] = ('common', 'rare', 'epic', 'legend', 'treasure')
-
 class DexDelivery:
-
     def __init__(self, image: bytes, messages: List[Message]) -> None:
         self.image = image
         self.messages = messages
 Entry = Tuple[Fish, bool, int]
-
 def _paste_icon(canvas: Image.Image, box: Tuple[int, int, int, int], fish: Fish, locked: bool) -> bool:
     image: Optional[Image.Image] = sprite_icon(fish.id, size=ICON, locked=locked)
     if image is None:
@@ -40,7 +37,6 @@ def _paste_icon(canvas: Image.Image, box: Tuple[int, int, int, int], fish: Fish,
     left, top, right, bottom = box
     canvas.alpha_composite(image, ((left + right) // 2 - ICON // 2, top + ICON_TOP))
     return True
-
 def _draw_cell(canvas: Image.Image, draw: ImageDraw.ImageDraw, box: Tuple[int, int, int, int], fish: Fish,
     unlocked: bool, count: int) -> None:
     left, top, right, bottom = box
@@ -58,7 +54,6 @@ def _draw_cell(canvas: Image.Image, draw: ImageDraw.ImageDraw, box: Tuple[int, i
     draw.rounded_rectangle(list(box), radius=10, fill=(246, 242, 233), outline=(233, 226, 213))
     if not _paste_icon(canvas, box, fish, locked=True):
         draw.ellipse([center_x - 16, top + 16, center_x + 16, top + 46], fill=SILHOUETTE)
-
 def _render(title: str, subtitle: str, groups: Sequence[Tuple[str, Sequence[Entry]]]) -> Image.Image:
     heights = []
     for _label, entries in groups:
@@ -66,18 +61,7 @@ def _render(title: str, subtitle: str, groups: Sequence[Tuple[str, Sequence[Entr
         heights.append(SECTION_HEAD + rows * CELL_H + max(0, rows - 1) * GAP)
     grid_h = sum(heights) + max(0, len(groups) - 1) * 14
     height = BANNER_H + PAD * 2 + grid_h + 24
-    canvas = _paper_bg((W, height))
-    draw = ImageDraw.Draw(canvas)
-    draw.rounded_rectangle([PAD, PAD, W - PAD, height - PAD], radius=RADIUS, fill=CARD_BG, outline=CARD_EDGE)
-    band = _band((W - PAD * 2, BANNER_H))
-    mask = Image.new('L', band.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, band.width - 1, BANNER_H * 2], radius=RADIUS, fill=255)
-    band.putalpha(mask)
-    canvas.alpha_composite(band, (PAD, PAD))
-    draw = ImageDraw.Draw(canvas)
-    draw.text((PAD + 26, PAD + 16), 'FUNUID 图鉴', font=core_font(13), fill=(201, 185, 143))
-    draw.text((PAD + 26, PAD + 36), _plain(title), font=core_font(30), fill=(253, 250, 243))
-    draw.text((PAD + 26, PAD + 70), _plain(subtitle), font=core_font(16), fill=(207, 216, 207))
+    canvas, draw = _banner_card(W, height, PAD, BANNER_H, RADIUS, 'FUNUID 图鉴', _plain(title), _plain(subtitle))
     top = PAD + BANNER_H + 14
     for index, (label, entries) in enumerate(groups):
         owned = sum((1 for _fish, unlocked, _c in entries if unlocked))
@@ -92,11 +76,9 @@ def _render(title: str, subtitle: str, groups: Sequence[Tuple[str, Sequence[Entr
             _draw_cell(canvas, draw, (left, cell_top, left + CELL_W, cell_top + CELL_H), fish, unlocked, count)
         top += heights[index] + 14
     return canvas.convert('RGB')
-
 async def dex_card(title: str, subtitle: str, groups: Sequence[Tuple[str, Sequence[Entry]]]) -> bytes:
     canvas = await asyncio.to_thread(_render, title, subtitle, groups)
     return await convert_img(canvas)
-
 def group_by_rarity(entries: Sequence[Entry]) -> List[Tuple[str, List[Entry]]]:
     buckets: dict = {key: [] for key in RARITY_ORDER}
     for entry in entries:

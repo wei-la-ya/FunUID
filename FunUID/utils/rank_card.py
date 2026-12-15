@@ -11,7 +11,9 @@ from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.utils import sget
 from gsuid_core.utils.image.convert import convert_img
 
+from .msg import nav as _nav, panel as _panel
 from .namefilter import mask_name
+from .event_fields import short_uid
 from ..utils.profiles import profile_map
 from ..utils.textutil import strip_emoji
 
@@ -42,22 +44,18 @@ MEDALS = ('🥇', '🥈', '🥉')
 BADGE_COLORS = ((245, 197, 66), (209, 214, 224), (224, 161, 101))
 RANK_LIMIT = 50
 _EMOJI_RANGES = ((126976, 129791), (127744, 128511), (9728, 10175), (11008, 11263), (65039, 65039), (8205, 8205))
-
 def _plain(text: str) -> str:
     cleaned = str(text).replace('**', '').replace('`', '').replace('__', '')
     return strip_emoji(cleaned)
-
 @dataclass
 class RankRow:
     user_id: str
     name: str
     value: int
-
 @dataclass
 class RankDelivery:
     image: Optional[bytes]
     messages: List[Message]
-
 def my_rank_line(rank: int, value: int, unit: str='分', *, with_di: bool=True, comma: bool=True) -> str:
     shown = f'{value:,}' if comma else str(value)
     if rank <= 0:
@@ -67,7 +65,6 @@ def my_rank_line(rank: int, value: int, unit: str='分', *, with_di: bool=True, 
     if with_di:
         return f'> 你的排名：第{rank}名  ·  {shown}{unit}'
     return f'> 你的排名: {rank}名 · {shown}{unit}'
-
 async def _prepare(rows: Sequence[RankRow], bot_id: str) -> Tuple[List[RankRow], dict[str, Optional[Image.Image]]]:
     profiles = await profile_map(bot_id, [row.user_id for row in rows]) if bot_id else {}
     fixed: List[RankRow] = []
@@ -81,10 +78,8 @@ async def _prepare(rows: Sequence[RankRow], bot_id: str) -> Tuple[List[RankRow],
     avatars: dict[str, Optional[Image.Image]] = {row.user_id: None for row in fixed}
     avatars.update(await _fetch_avatars(urls))
     return (fixed, avatars)
-
 async def fetch_avatar_small(url: str, size: int) -> Optional[Image.Image]:
     resp = await sget(url, use_cache=True)
-
     def _decode() -> Image.Image:
         image = Image.open(BytesIO(resp.content)).convert('RGBA')
         try:
@@ -94,10 +89,8 @@ async def fetch_avatar_small(url: str, size: int) -> Optional[Image.Image]:
             raise
         return image
     return await asyncio.to_thread(_decode)
-
 async def _fetch_avatars(urls: dict[str, str]) -> dict[str, Optional[Image.Image]]:
     semaphore = asyncio.Semaphore(8)
-
     async def one(url: str) -> Tuple[str, Optional[Image.Image]]:
         async with semaphore:
             return (url, await fetch_avatar_small(url, AVATAR))
@@ -110,7 +103,6 @@ async def _fetch_avatars(urls: dict[str, str]) -> dict[str, Optional[Image.Image
         url, image = item
         fetched[url] = image
     return {uid: fetched.get(url) for uid, url in urls.items()}
-
 def _circle_avatar(avatar: Optional[Image.Image], size: int, fallback: str) -> Image.Image:
     if avatar is None:
         piece = Image.new('RGBA', (size, size), (0, 0, 0, 0))
@@ -128,7 +120,6 @@ def _circle_avatar(avatar: Optional[Image.Image], size: int, fallback: str) -> I
     ImageDraw.Draw(mask).ellipse((0, 0, size - 1, size - 1), fill=255)
     square.putalpha(mask)
     return square
-
 def _paper_bg(size: Tuple[int, int]) -> Image.Image:
     width, height = size
     canvas = Image.new('RGB', (width, height), BG_MID)
@@ -138,7 +129,6 @@ def _paper_bg(size: Tuple[int, int]) -> Image.Image:
         color = tuple((int(BG_TOP[i] + (BG_BOTTOM[i] - BG_TOP[i]) * ratio) for i in range(3)))
         draw.line([(0, y), (width, y)], fill=color)
     return canvas.convert('RGBA')
-
 def _band(size: Tuple[int, int]) -> Image.Image:
     width, height = size
     band = Image.new('RGBA', (width, height), (0, 0, 0, 0))
@@ -154,7 +144,6 @@ def _band(size: Tuple[int, int]) -> Image.Image:
             color = tuple((int(mid_c[i] + (right[i] - mid_c[i]) * step) for i in range(3)))
         draw.line([(x, 0), (x, height)], fill=(*color, 255))
     return band
-
 def _crown(draw: ImageDraw.ImageDraw, center: Tuple[int, int], radius: int) -> None:
     cx, cy = center
     draw.ellipse([cx - radius, cy - radius, cx + radius, cy + radius], fill=CROWN_FILL, outline=CROWN_LINE)
@@ -165,7 +154,6 @@ def _crown(draw: ImageDraw.ImageDraw, center: Tuple[int, int], radius: int) -> N
     right = cx + w
     draw.polygon([(left, bottom), (left, top), (cx - w // 2, cy), (cx, top - w // 3), (cx + w // 2, cy), (right, top), (
         right, bottom)], fill=CROWN_INK)
-
 def _dashed_line(draw: ImageDraw.ImageDraw, start: Tuple[int, int], end: Tuple[int, int]) -> None:
     x1, y1 = start
     x2, _y2 = end
@@ -174,7 +162,6 @@ def _dashed_line(draw: ImageDraw.ImageDraw, start: Tuple[int, int], end: Tuple[i
     while x < x2:
         draw.line([(x, y1), (min(x + dash, x2), y1)], fill=DASH, width=1)
         x += dash + gap
-
 def _badge(draw: ImageDraw.ImageDraw, center: Tuple[int, int], index: int) -> None:
     if index < len(BADGE_COLORS):
         radius = 13
@@ -183,7 +170,6 @@ def _badge(draw: ImageDraw.ImageDraw, center: Tuple[int, int], index: int) -> No
         draw.text(center, str(index + 1), font=core_font(16), fill=(255, 255, 255), anchor='mm')
         return
     draw.text(center, str(index + 1), font=core_font(18), fill=MUTED, anchor='mm')
-
 def _clip_name(draw: ImageDraw.ImageDraw, name: str, font, max_w: int) -> str:
     if max_w <= 0:
         return ''
@@ -192,7 +178,6 @@ def _clip_name(draw: ImageDraw.ImageDraw, name: str, font, max_w: int) -> str:
     while name and draw.textlength(name + '…', font=font) > max_w:
         name = name[:-1]
     return f'{name}…' if name else '…'
-
 def _render_rank_card(title: str, subtitle: str, rows: Sequence[RankRow], avatars: dict[str, Optional[Image.Image]],
     unit: str='') -> Image.Image:
     title = _plain(strip_emoji(title)) or '排行榜'
@@ -230,13 +215,11 @@ def _render_rank_card(title: str, subtitle: str, rows: Sequence[RankRow], avatar
         name = _clip_name(draw, name, name_font, max_w)
         draw.text((name_x, mid), name, font=name_font, fill=INK, anchor='lm')
     return canvas.convert('RGB')
-
 async def rank_card(title: str, subtitle: str, rows: Sequence[RankRow], bot_id: str='', unit: str='') -> bytes:
     fixed_rows, avatars = await _prepare(rows, bot_id)
     logger.debug(f'[FunUID] 排行榜出图：{title}，{len(fixed_rows)} 行')
     canvas = await asyncio.to_thread(_render_rank_card, title, subtitle, fixed_rows, avatars, unit)
     return await convert_img(canvas)
-
 def _render_dual_rank(title: str, subtitle: str, left: 'DualPanel', right: 'DualPanel', avatars: dict) -> Image.Image:
     title = _plain(strip_emoji(title)) or '排行榜'
     subtitle = _plain(strip_emoji(subtitle))
@@ -278,13 +261,11 @@ def _render_dual_rank(title: str, subtitle: str, left: 'DualPanel', right: 'Dual
             name = _clip_name(draw, name, name_font, max_w)
             draw.text((name_x, mid), name, font=name_font, fill=INK, anchor='lm')
     return canvas.convert('RGB')
-
 @dataclass
 class DualPanel:
     title: str
     rows: List[RankRow]
     unit: str = ''
-
 async def dual_rank_card(title: str, subtitle: str, left: DualPanel, right: DualPanel, bot_id: str='') -> bytes:
     fixed_left, avatars_left = await _prepare(left.rows, bot_id)
     fixed_right, avatars_right = await _prepare(right.rows, bot_id)
@@ -293,9 +274,76 @@ async def dual_rank_card(title: str, subtitle: str, left: DualPanel, right: Dual
     canvas = await asyncio.to_thread(_render_dual_rank, title, subtitle, DualPanel(left.title, list(fixed_left), left
         .unit), DualPanel(right.title, list(fixed_right), right.unit), avatars)
     return await convert_img(canvas)
-
 async def send_rank(bot, delivery: RankDelivery) -> None:
     from .msg import with_image
     messages = with_image(delivery.image, delivery.messages)
     if messages:
         await bot.send(messages)
+async def record_rank_view(record, bot_id: str, user_id: str, group_id: str, metric: str, titles: Tuple[str, str],
+    sort_label: str, unit: str, fallback: str, empty_tail: str, nav_rows) -> RankDelivery:
+    if group_id:
+        rows_db = await record.top_group(bot_id, group_id, RANK_LIMIT)
+        title, kind = titles[0], '本群'
+    else:
+        rows_db = await record.top(bot_id, RANK_LIMIT)
+        title, kind = titles[1], '全服'
+    rows = [RankRow(row.user_id, row.nickname or short_uid(row.user_id, fallback), getattr(row, metric))
+        for row in rows_db]
+    if not rows:
+        return RankDelivery(None, _panel(f'{kind}{empty_tail}', _nav(nav_rows)))
+    image = await rank_card(title, f'{kind} Top {len(rows)}（{sort_label}）', rows, bot_id, unit)
+    my_value = my_rank = 0
+    if user_id:
+        if group_id:
+            group_best = await record.group_best_of(user_id, bot_id, group_id)
+            my_value = getattr(group_best, metric) if group_best is not None else 0
+            my_rank = await record.rank_group_of(user_id, bot_id, group_id)
+        else:
+            best = await record.best_of(user_id, bot_id)
+            my_value = getattr(best, metric) if best is not None else 0
+            my_rank = await record.rank_of(user_id, bot_id)
+    return RankDelivery(image, _panel(my_rank_line(my_rank, my_value, unit), _nav(nav_rows)))
+async def sum_rank_view(record, bot_id: str, user_id: str, group_id: str, titles: Tuple[str, str], sort_label: str,
+    unit: str, fallback: str, empty_tail: str, nav_rows, global_value=None, card_unit=None, empty_nav=None,
+    card=None) -> RankDelivery:
+    if group_id:
+        rows_db = await record.top_group(bot_id, group_id, RANK_LIMIT)
+        rows = [RankRow(row.user_id, row.nickname or short_uid(row.user_id, fallback), row.score) for row in rows_db]
+        title, kind = titles[0], '本群'
+    else:
+        rows_raw = await record.top(bot_id, RANK_LIMIT)
+        rows = [RankRow(uid, name or short_uid(uid, fallback), score) for uid, name, score, *_ in rows_raw]
+        title, kind = titles[1], '全服'
+    if not rows:
+        return RankDelivery(None, _panel(f'{kind}{empty_tail}', _nav(nav_rows if empty_nav is None else empty_nav)))
+    shown_unit = unit if card_unit is None else card_unit
+    image = await (card or rank_card)(title, f'{kind} Top {len(rows)}（{sort_label}）', rows, bot_id, shown_unit)
+    my_value = my_rank = 0
+    if user_id:
+        if group_id:
+            mine = await record.get_score(user_id, bot_id, group_id)
+            my_value = mine.score if mine is not None else 0
+            my_rank = await record.rank_group_of(user_id, bot_id, group_id)
+        else:
+            my_rank = await record.rank_of(user_id, bot_id)
+            if global_value:
+                val = global_value(user_id, bot_id, my_rank)
+            else:
+                val = next((r.value for r in rows if r.user_id == user_id), 0)
+            my_value = await val if asyncio.iscoroutine(val) else val
+    return RankDelivery(image, _panel(my_rank_line(my_rank, my_value, unit), _nav(nav_rows)))
+def _banner_card(width: int, height: int, pad: int, banner_h: int, radius: int, kicker: str, title: str,
+    subtitle: str):
+    canvas = _paper_bg((width, height))
+    draw = ImageDraw.Draw(canvas)
+    draw.rounded_rectangle([pad, pad, width - pad, height - pad], radius=radius, fill=CARD_BG, outline=CARD_EDGE)
+    band = _band((width - pad * 2, banner_h))
+    mask = Image.new('L', band.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, band.width - 1, banner_h * 2], radius=radius, fill=255)
+    band.putalpha(mask)
+    canvas.alpha_composite(band, (pad, pad))
+    draw = ImageDraw.Draw(canvas)
+    draw.text((pad + 26, pad + 16), kicker, font=core_font(13), fill=(201, 185, 143))
+    draw.text((pad + 26, pad + 36), title, font=core_font(30), fill=(253, 250, 243))
+    draw.text((pad + 26, pad + 70), subtitle, font=core_font(16), fill=(207, 216, 207))
+    return (canvas, draw)

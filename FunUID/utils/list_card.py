@@ -7,7 +7,7 @@ from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
 from ..utils.sprites import icon as sprite_icon
-from ..utils.rank_card import INK, MUTED, CARD_BG, CARD_EDGE, _band, _plain, _paper_bg
+from ..utils.rank_card import INK, MUTED, CARD_BG, CARD_EDGE, _plain, _banner_card
 
 W = 940
 PAD = 26
@@ -20,7 +20,6 @@ PLACEHOLDER = (238, 230, 214)
 PLACEHOLDER_INK = (150, 134, 104)
 ROW_ALT = (250, 246, 237)
 Row = Tuple[Optional[str], Sequence[str]]
-
 def _draw_row(canvas: Image.Image, draw: ImageDraw.ImageDraw, left: int, top: int, width: int, row: Row,
     widths: Sequence[int], align: Sequence[str], index: int) -> None:
     icon_id, cells = row
@@ -48,22 +47,10 @@ def _draw_row(canvas: Image.Image, draw: ImageDraw.ImageDraw, left: int, top: in
             shown = f'{shown}…' if shown else '…'
         draw.text((px, top + ROW_H // 2), shown, font=cell_font, fill=INK if mode == 'left' else MUTED, anchor=anchor)
         x += cell_w
-
 def _render(title: str, subtitle: str, headers: Sequence[str], widths: Sequence[int], align: Sequence[str],
     rows: Sequence[Row]) -> Image.Image:
     height = BANNER_H + PAD * 2 + (len(rows) + 1) * (ROW_H + 6) + 20
-    canvas = _paper_bg((W, height))
-    draw = ImageDraw.Draw(canvas)
-    draw.rounded_rectangle([PAD, PAD, W - PAD, height - PAD], radius=RADIUS, fill=CARD_BG, outline=CARD_EDGE)
-    band = _band((W - PAD * 2, BANNER_H))
-    mask = Image.new('L', band.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, band.width - 1, BANNER_H * 2], radius=RADIUS, fill=255)
-    band.putalpha(mask)
-    canvas.alpha_composite(band, (PAD, PAD))
-    draw = ImageDraw.Draw(canvas)
-    draw.text((PAD + 26, PAD + 16), 'FUNUID', font=core_font(13), fill=(201, 185, 143))
-    draw.text((PAD + 26, PAD + 36), _plain(title), font=core_font(30), fill=(253, 250, 243))
-    draw.text((PAD + 26, PAD + 70), _plain(subtitle), font=core_font(16), fill=(207, 216, 207))
+    canvas, draw = _banner_card(W, height, PAD, BANNER_H, RADIUS, 'FUNUID', _plain(title), _plain(subtitle))
     left = PAD + 12
     width = W - PAD * 2 - 24
     head_top = PAD + BANNER_H + 10
@@ -77,7 +64,6 @@ def _render(title: str, subtitle: str, headers: Sequence[str], widths: Sequence[
     for index, row in enumerate(rows):
         _draw_row(canvas, draw, left, top + index * (ROW_H + 6), width, row, widths, align, index)
     return canvas.convert('RGB')
-
 async def list_card(title: str, subtitle: str, headers: Sequence[str], widths: Sequence[int], align: Sequence[str],
     rows: Sequence[Row]) -> Optional[bytes]:
     if not rows:
@@ -90,7 +76,6 @@ CELL_H = 130
 CELL_GAP = 10
 CELL_ICON = 58
 Cell = Tuple[Optional[str], str, str, str]
-
 def _draw_cell(canvas: Image.Image, draw: ImageDraw.ImageDraw, left: int, top: int, cell: Cell) -> None:
     icon_id, badge, name, price = cell
     right, bottom = (left + CELL_W, top + CELL_H)
@@ -110,23 +95,11 @@ def _draw_cell(canvas: Image.Image, draw: ImageDraw.ImageDraw, left: int, top: i
         short = f'{short[:5]}'
     draw.text((center_x, top + 84), short, font=core_font(14), fill=INK, anchor='mm')
     draw.text((center_x, top + 108), price, font=core_font(12), fill=MUTED, anchor='mm')
-
 def _render_grid(title: str, subtitle: str, cells: Sequence[Cell], note: str) -> Image.Image:
     rows = (len(cells) + GRID_COLS - 1) // GRID_COLS
     grid_h = rows * CELL_H + max(0, rows - 1) * CELL_GAP
     height = BANNER_H + PAD * 2 + grid_h + (34 if note else 0) + 20
-    canvas = _paper_bg((W, height))
-    draw = ImageDraw.Draw(canvas)
-    draw.rounded_rectangle([PAD, PAD, W - PAD, height - PAD], radius=RADIUS, fill=CARD_BG, outline=CARD_EDGE)
-    band = _band((W - PAD * 2, BANNER_H))
-    mask = Image.new('L', band.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, band.width - 1, BANNER_H * 2], radius=RADIUS, fill=255)
-    band.putalpha(mask)
-    canvas.alpha_composite(band, (PAD, PAD))
-    draw = ImageDraw.Draw(canvas)
-    draw.text((PAD + 26, PAD + 16), 'FUNUID', font=core_font(13), fill=(201, 185, 143))
-    draw.text((PAD + 26, PAD + 36), _plain(title), font=core_font(30), fill=(253, 250, 243))
-    draw.text((PAD + 26, PAD + 70), _plain(subtitle), font=core_font(16), fill=(207, 216, 207))
+    canvas, draw = _banner_card(W, height, PAD, BANNER_H, RADIUS, 'FUNUID', _plain(title), _plain(subtitle))
     grid_top = PAD + BANNER_H + 16
     for index, cell in enumerate(cells):
         row, col = divmod(index, GRID_COLS)
@@ -136,29 +109,16 @@ def _render_grid(title: str, subtitle: str, cells: Sequence[Cell], note: str) ->
     if note:
         draw.text((PAD + 24, grid_top + grid_h + 10), _plain(note), font=core_font(14), fill=MUTED)
     return canvas.convert('RGB')
-
 async def grid_card(title: str, subtitle: str, cells: Sequence[Cell], note: str='') -> Optional[bytes]:
     if not cells:
         return None
     canvas = await asyncio.to_thread(_render_grid, title, subtitle, cells, note)
     return await convert_img(canvas)
 Section = Tuple[str, Sequence[str], Sequence[int], Sequence[str], Sequence[Row]]
-
 def _render_sections(title: str, subtitle: str, sections: Sequence[Section]) -> Image.Image:
     total_rows = sum((len(rows) for _t, _h, _w, _a, rows in sections))
     height = BANNER_H + PAD * 2 + total_rows * (ROW_H + 6) + len(sections) * 62 + 16
-    canvas = _paper_bg((W, height))
-    draw = ImageDraw.Draw(canvas)
-    draw.rounded_rectangle([PAD, PAD, W - PAD, height - PAD], radius=RADIUS, fill=CARD_BG, outline=CARD_EDGE)
-    band = _band((W - PAD * 2, BANNER_H))
-    mask = Image.new('L', band.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, band.width - 1, BANNER_H * 2], radius=RADIUS, fill=255)
-    band.putalpha(mask)
-    canvas.alpha_composite(band, (PAD, PAD))
-    draw = ImageDraw.Draw(canvas)
-    draw.text((PAD + 26, PAD + 16), 'FUNUID', font=core_font(13), fill=(201, 185, 143))
-    draw.text((PAD + 26, PAD + 36), _plain(title), font=core_font(30), fill=(253, 250, 243))
-    draw.text((PAD + 26, PAD + 70), _plain(subtitle), font=core_font(16), fill=(207, 216, 207))
+    canvas, draw = _banner_card(W, height, PAD, BANNER_H, RADIUS, 'FUNUID', _plain(title), _plain(subtitle))
     left = PAD + 12
     width = W - PAD * 2 - 24
     top = PAD + BANNER_H + 10
@@ -176,12 +136,10 @@ def _render_sections(title: str, subtitle: str, sections: Sequence[Section]) -> 
             _draw_row(canvas, draw, left, top + index * (ROW_H + 6), width, row, widths, align, index)
         top += len(rows) * (ROW_H + 6) + 12
     return canvas.convert('RGB')
-
 async def section_card(title: str, subtitle: str, sections: Sequence[Section]) -> Optional[bytes]:
     if not any((rows for *_head, rows in sections)):
         return None
     canvas = await asyncio.to_thread(_render_sections, title, subtitle, sections)
     return await convert_img(canvas)
-
 def columns(widths: Sequence[int]) -> List[int]:
     return list(widths)

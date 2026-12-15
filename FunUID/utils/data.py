@@ -13,7 +13,6 @@ RARITY: Dict[str, Rarity] = {'common': Rarity('common', '普通', 1000, '⭐'), 
     ), 'epic': Rarity('epic', '史诗', 55, '⭐⭐⭐'), 'legend': Rarity('legend', '传说', 12, '⭐⭐⭐⭐'),
     'treasure': Rarity('treasure', '珍品', 30, '⭐⭐⭐⭐⭐')}
 RARITY_LADDER: Tuple[str, ...] = ('common', 'rare', 'epic', 'legend', 'treasure')
-
 @dataclass(frozen=True)
 class Water:
     key: str
@@ -25,7 +24,6 @@ WATERS: Dict[str, Water] = {'pond': Water('pond', '🏞️ 村口池塘', '水�
     'sea', '🌊 断崖外海', '风浪大，鱼也大', 2000), 'spring': Water('spring', '♨️ 硫磺温泉', '水是热的，鱼也是热的', 3500
     ), 'mist': Water('mist', '🌫️ 雾隐沼泽', '看不清脚下，也看不清钩上', 6000), 'abyss': Water('abyss', '🕳️ 无光深渊',
     '钓上来的东西不一定有眼睛', 10000)}
-
 @dataclass(frozen=True)
 class Fish:
     id: str
@@ -150,18 +148,15 @@ ITEMS: List[Tuple[str, str, str, str]] = [('锈铁钥匙', '🗝️', 'rare', '�
     '空的，但还温着。'), ('锈船钉', '🔩', 'rare', '沉船上拆下来的，弯了。'), ('琥珀', '🟡', 'epic',
     '里面封着一只很久以前的小虫。'), ('海图残页', '🗺️', 'epic', '只剩一角，画的好像是这片海。'), ('海妖之泪', '💧',
     'legend', '据说是唱歌的时候掉下来的。')]
-
 def _upgrade(rarity: str, steps: int) -> str:
     if rarity not in RARITY_LADDER:
         return rarity
     index = RARITY_LADDER.index(rarity)
     return RARITY_LADDER[min(len(RARITY_LADDER) - 1, index + steps)]
-
 def _variant_desc(fish: Fish, prefix: str, index: int) -> str:
     pool = VARIANT_NOTES[prefix]
     pick = (zlib.crc32(fish.id.encode()) + index) % len(pool)
     return pool[pick].format(name=fish.name)
-
 def _build_catalog(base: List[Fish]) -> List[Fish]:
     catalog: List[Fish] = list(base)
     used_names = {fish.name for fish in base}
@@ -181,13 +176,10 @@ def _build_catalog(base: List[Fish]) -> List[Fish]:
 FISH: List[Fish] = _build_catalog(BASE_FISH)
 FISH_BY_ID: Dict[str, Fish] = {fish.id: fish for fish in FISH}
 TOTAL_FISH: int = len(FISH)
-
 def pool_of(water: str) -> List[Fish]:
     return [fish for fish in FISH if fish.water == water]
-
 def rarity_of(key: str) -> Rarity:
     return RARITY[key] if key in RARITY else RARITY['common']
-
 @dataclass(frozen=True)
 class ChestTier:
     key: str
@@ -205,10 +197,8 @@ CHEST_BY_KEY: Dict[str, ChestTier] = {tier.key: tier for tier in CHEST_TIERS}
 RARITY_ALIAS: Dict[str, str] = {'普通': 'common', '常见': 'common', 'common': 'common', '稀有': 'rare', 'rare': 'rare',
     '史诗': 'epic', 'epic': 'epic', '传说': 'legend', 'legend': 'legend', '珍品': 'treasure', 'treasure': 'treasure',
     '全部': 'all', 'all': 'all'}
-
 def water_item(key: str) -> str:
     return f'water_{key}'
-
 @dataclass(frozen=True)
 class RodTier:
     key: str
@@ -227,7 +217,6 @@ ROD_TIERS: List[RodTier] = [RodTier('common', '普通', '🎣', 'rod_common', 1.
     '竿身泛着暗光，拿在手里水自己会让路。')]
 ROD_BY_KEY: Dict[str, RodTier] = {tier.key: tier for tier in ROD_TIERS}
 ROD_BY_ITEM: Dict[str, RodTier] = {tier.item: tier for tier in ROD_TIERS}
-
 @dataclass(frozen=True)
 class BaitTier:
     key: str
@@ -240,7 +229,6 @@ class BaitTier:
 BAIT_TIERS: List[BaitTier] = [BaitTier('plain', '普通', '🪱', 'bait', 1.0, 15, '每天免费送，钓什么都靠它。'), BaitTier(
     'plus', '高级', '🦐', 'bait_plus', 1.3, 60, '鲜虾做的，腥味重；稀有以上的鱼更买账。')]
 BAIT_BY_ITEM: Dict[str, BaitTier] = {tier.item: tier for tier in BAIT_TIERS}
-
 @dataclass(frozen=True)
 class IncenseTier:
     key: str
@@ -259,7 +247,6 @@ INCENSE_ALIAS: Dict[str, str] = {'线香': 'line', '普通香': 'line', '香': '
     'aloe': 'aloe', '龙涎': 'dragon', '龙涎香': 'dragon', 'dragon': 'dragon'}
 INCENSE_MILESTONES: List[Tuple[int, str, int]] = [(30, 'ticket_wood', 1), (150, 'merit', 300), (500, 'key_silver', 1), (
     1200, 'ticket_gold', 1)]
-
 def incense_of(text: str) -> Optional[IncenseTier]:
     key = INCENSE_ALIAS.get(text.strip(), text.strip())
     return INCENSE_BY_KEY.get(key)
@@ -267,27 +254,21 @@ TIER_ALIAS: Dict[str, str] = {'普通': 'wood', '木头': 'wood', '木': 'wood',
     '铁': 'iron', 'iron': 'iron', '史诗': 'silver', '银': 'silver', 'silver': 'silver', '传说': 'gold', '金': 'gold',
     '黄金': 'gold', 'gold': 'gold', '珍品': 'mythic', '秘银': 'mythic', '神话': 'mythic', 'mythic': 'mythic'}
 TIER_WORDS: Tuple[str, ...] = tuple(sorted(TIER_ALIAS, key=len, reverse=True))
-
 def tier_from_text(text: str) -> ChestTier:
     raw = str(text or '').strip()
     for word in TIER_WORDS:
         if word in raw:
             return tier_of(word)
     return CHEST_TIERS[0]
-
 def tier_of(key: str) -> ChestTier:
     return CHEST_BY_KEY.get(TIER_ALIAS.get(key.strip(), key), CHEST_TIERS[0])
-
 def next_tier(tier: ChestTier) -> Optional[ChestTier]:
     index = CHEST_TIERS.index(tier)
     return CHEST_TIERS[index + 1] if index + 1 < len(CHEST_TIERS) else None
-
 def key_item(tier: ChestTier) -> str:
     return f'key_{tier.key}'
-
 def ticket_item(tier: ChestTier) -> str:
     return f'ticket_{tier.key}'
-
 @dataclass(frozen=True)
 class WorldEvent:
     id: str
@@ -299,7 +280,6 @@ WORLD_EVENTS: List[WorldEvent] = [WorldEvent('fishrun', '🐟 渔汛', '钓鱼�
     {'merit': 1.5}), WorldEvent('cold', '❄️ 寒潮', '钓鱼更容易空军（稀有率 ×0.7）', {'rare': 0.7}), WorldEvent('calm',
     '🌤️ 风平浪静', '无事发生，安心钓鱼', {})]
 QUIET_EVENT = WorldEvent('quiet', '☁️ 平静', '无事发生', {})
-
 @dataclass(frozen=True)
 class SuperpowerStats:
     will: str

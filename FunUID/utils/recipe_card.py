@@ -15,7 +15,6 @@ PAD = 28
 CARD_RADIUS = 14
 LINE_H = 30
 SMALL_H = 26
-
 def _wrap(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, max_width: int) -> List[str]:
     lines: List[str] = []
     current = ''
@@ -34,10 +33,8 @@ def _wrap(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, ma
         lines.append(current)
     return lines or ['']
 _EMOJI_HINT = '🍽️'
-
 def _strip_emoji(text: str) -> str:
     return strip_emoji(text)
-
 def _render(title: str, meta: str, ingredients: Sequence[str], steps: Sequence[str], tips: Sequence[str]
     ) -> Image.Image:
     title = _strip_emoji(title).strip() or '菜谱'
@@ -88,11 +85,9 @@ def _render(title: str, meta: str, ingredients: Sequence[str], steps: Sequence[s
     draw.text((PAD + 22, PAD), title, font=title_font, fill=INK)
     draw.text((PAD + 24, PAD + 46), meta, font=meta_font, fill=MUTED)
     y = PAD + 52 + 60 + 16
-
     def card(top: int, lines: int, line_h: int) -> None:
         draw.rounded_rectangle([PAD, top, W - PAD, top + 44 + lines * line_h + 12], radius=CARD_RADIUS, fill=CARD_BG,
             outline=CARD_EDGE)
-
     def section(name: str, top: int, rows: Sequence[str], line_h: int) -> int:
         card(top, len(rows), line_h)
         draw.text((PAD + 16, top + 12), name, font=head_font, fill=ACCENT_BAR)
@@ -108,7 +103,6 @@ def _render(title: str, meta: str, ingredients: Sequence[str], steps: Sequence[s
     if tip_lines:
         y = section('小贴士', y, tip_lines, SMALL_H)
     return canvas
-
 async def recipe_card(title: str, meta: str, ingredients: Sequence[str], steps: Sequence[str], tips: Sequence[str]=()
     ) -> bytes:
     logger.debug(f'[FunUID] 菜谱出图：{title}，步骤 {len(steps)} 条')

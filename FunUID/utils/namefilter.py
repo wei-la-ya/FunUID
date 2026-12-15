@@ -11,11 +11,9 @@ DEFAULT_NAME_BAN_WORDS: List[str] = ['傻逼', '傻子', '脑残', '智障', '�
 _CACHE: List[str] = []
 _CACHE_KEY: tuple = ()
 _INVISIBLE_RE = re.compile('[\\s\\u200b\\u200c\\u200d\\u2060\\u2061\\u2062\\u2063\\u2064\\ufeff\\u00ad\\u180e]+')
-
 def _normalize(text: str) -> str:
     folded = unicodedata.normalize('NFKC', str(text or '')).lower()
     return _INVISIBLE_RE.sub('', folded)
-
 def _words() -> List[str]:
     global _CACHE, _CACHE_KEY
     from .superpower import BUILTIN_BAN_WORDS
@@ -35,7 +33,6 @@ def _words() -> List[str]:
     _CACHE = [word for word in normalized if word]
     _CACHE_KEY = key
     return _CACHE
-
 def is_dirty(name: str) -> bool:
     text = str(name or '')
     if not text:
@@ -44,7 +41,6 @@ def is_dirty(name: str) -> bool:
     if not lowered:
         return False
     return any((word in lowered for word in _words()))
-
 def mask_name(name: str) -> str:
     if not name:
         return name

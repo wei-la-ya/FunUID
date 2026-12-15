@@ -21,7 +21,6 @@ HELP_PATH = Path(__file__).parent / 'help.json'
 ICON_PATH = Path(__file__).parent.parent.parent / 'ICON.png'
 HELP_KEYWORDS = ('娱乐菜单', '菜单', '娱乐帮助', 'FunUID帮助', 'funuid帮助')
 sv_help: SV = FunSV('FunUID 菜单', pm=6, priority=1)
-
 async def get_help_data() -> Dict[str, PluginHelp]:
     from ..utils.msg import cmd_text
     async with aiofiles.open(HELP_PATH, 'rb') as file:
@@ -30,19 +29,16 @@ async def get_help_data() -> Dict[str, PluginHelp]:
         for item in group.get('data', []):
             item['eg'] = cmd_text(item.get('eg', ''))
     return data
-
 async def help_image(pm: int=6) -> Union[str, bytes]:
     icon = Image.open(ICON_PATH) if ICON_PATH.exists() else Image.new('RGB', (128, 128))
     return await get_new_help(plugin_name='FunUID', plugin_info={f'v{FunUID_version}': ''}, plugin_icon=icon,
         plugin_help=await get_help_data(), plugin_prefix='', help_mode='light', pm=pm, enable_cache=True)
-
 @sv_help.on_fullmatch(HELP_KEYWORDS, block=True)
 async def funuid_menu(bot: Bot, ev: Event) -> None:
     if is_rich(str(ev.bot_id)):
         await bot.send(menu_messages())
         return
     await bot.send(await help_image(int(ev.user_pm)))
-
 def register() -> None:
     icon = Image.open(ICON_PATH) if ICON_PATH.exists() else Image.new('RGB', (64, 64))
     register_help('FunUID', HELP_KEYWORDS[0], icon)

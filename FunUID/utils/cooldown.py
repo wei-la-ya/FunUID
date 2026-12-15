@@ -5,7 +5,6 @@ _SEEN: Dict[Tuple[str, str, str], float] = {}
 _CLEAN_SIZE = 5000
 _CACHE: Dict[str, int] = {}
 _CACHE_RAW: Optional[str] = None
-
 def _parse(raw: str) -> Dict[str, int]:
     table: Dict[str, int] = {}
     for line in str(raw or '').splitlines():
@@ -28,7 +27,6 @@ def _parse(raw: str) -> Dict[str, int]:
         if name:
             table[name] = max(0, seconds)
     return table
-
 def table() -> Dict[str, int]:
     global _CACHE, _CACHE_RAW
     from ..funuid_config import cfg_str
@@ -37,16 +35,13 @@ def table() -> Dict[str, int]:
         _CACHE = _parse(raw)
         _CACHE_RAW = raw
     return _CACHE
-
 def master_exempt() -> bool:
     from .adapter import current_pm
     return current_pm() == 0
-
 def seconds_of(command: str) -> int:
     if not command:
         return 0
     return table().get(str(command).strip(), 0)
-
 def remaining(user_id: str, bot_id: str, command: str) -> float:
     limit = seconds_of(command)
     if limit <= 0:
@@ -56,7 +51,6 @@ def remaining(user_id: str, bot_id: str, command: str) -> float:
         return 0.0
     left = limit - (time.monotonic() - last)
     return left if left > 0 else 0.0
-
 def mark(user_id: str, bot_id: str, command: str) -> None:
     if seconds_of(command) <= 0:
         return
@@ -66,25 +60,19 @@ def mark(user_id: str, bot_id: str, command: str) -> None:
             if stamp < cutoff:
                 _SEEN.pop(key, None)
     _SEEN[str(bot_id), str(user_id), str(command)] = time.monotonic()
-
 def clear() -> None:
     _SEEN.clear()
-
 def commands() -> List[str]:
     return sorted(table())
-
 class RoundCooldown:
-
     def __init__(self, config_key: str, max_entries: int=500) -> None:
         self.config_key = config_key
         self._max = max_entries
         self._last: Dict[Tuple[str, str], float] = {}
-
     def mark(self, key: Tuple[str, str]) -> None:
         self._last[key] = time.monotonic()
         if len(self._last) > self._max:
             self._last.clear()
-
     def left(self, key: Tuple[str, str]) -> float:
         if master_exempt():
             return 0.0
@@ -94,6 +82,5 @@ class RoundCooldown:
         from ..funuid_config import cfg_int
         left = max(0, cfg_int(self.config_key)) - (time.monotonic() - last)
         return left if left > 0 else 0.0
-
     def clear(self) -> None:
         self._last.clear()

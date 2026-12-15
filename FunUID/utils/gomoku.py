@@ -11,6 +11,7 @@ from gsuid_core.message_models import Button
 from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
+from . import gamestore as gs
 from .msg import btn, tip, panel, at_head, cmd_text, with_image, at_panel_head
 from .recall import MsgId, recall
 from .adapter import is_rich
@@ -31,7 +32,6 @@ _DIRS = ((0, 1), (1, 0), (1, 1), (1, -1))
 _FULLWIDTH = str.maketrans('０１２３４５６７８９', '0123456789')
 _FULLWIDTH_LETTERS = str.maketrans('ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯ', 'ABCDEFGHIJKLMNO')
 _SHAPES = {1: (0, 2, 10), 2: (0, 20, 120), 3: (0, 150, 1200), 4: (0, 1500, 10000)}
-
 @dataclass
 class Game:
     key: Tuple[str, str]
@@ -44,16 +44,12 @@ GAMES: Dict[Tuple[str, str], Game] = {}
 _COOLDOWN = RoundCooldown('gomoku_cooldown')
 LAST_IDS: Dict[Tuple[str, str], List[MsgId]] = {}
 TASKS = TaskGroup('五子棋')
-
 def _idx(row: int, col: int) -> int:
     return row * SIZE + col
-
 def _rc(index: int) -> Tuple[int, int]:
     return divmod(index, SIZE)
-
 def coord_name(row: int, col: int) -> str:
     return f'{COLS[col]}{row + 1}'
-
 def parse_coord(text: str) -> Optional[Tuple[int, int]]:
     arg = str(text or '').strip().translate(_FULLWIDTH).translate(_FULLWIDTH_LETTERS)
     arg = arg.replace(' ', '').upper()
@@ -63,10 +59,8 @@ def parse_coord(text: str) -> Optional[Tuple[int, int]]:
     if not 1 <= row <= SIZE:
         return None
     return (row - 1, COLS.index(arg[0]))
-
 def _full(board: List[int]) -> bool:
     return all(board)
-
 def wins_at(board: List[int], index: int) -> bool:
     stone = board[index]
     if not stone:
@@ -83,7 +77,6 @@ def wins_at(board: List[int], index: int) -> bool:
         if count >= 5:
             return True
     return False
-
 def _shape(board: List[int], row: int, col: int, d_row: int, d_col: int, stone: int) -> int:
     count = 1
     open_ends = 0
@@ -98,11 +91,9 @@ def _shape(board: List[int], row: int, col: int, d_row: int, d_col: int, stone: 
     if count >= 5:
         return _FIVE
     return _SHAPES.get(count, (0, 0, 0))[open_ends]
-
 def score_at(board: List[int], index: int, stone: int) -> int:
     row, col = _rc(index)
     return sum((_shape(board, row, col, d_row, d_col, stone) for d_row, d_col in _DIRS))
-
 def candidates(board: List[int]) -> List[int]:
     stones = [index for index in range(TOTAL) if board[index]]
     if not stones:
@@ -116,7 +107,6 @@ def candidates(board: List[int]) -> List[int]:
                 if 0 <= r < SIZE and 0 <= c < SIZE and (not board[_idx(r, c)]):
                     spots.add(_idx(r, c))
     return sorted(spots)
-
 def system_move(board: List[int]) -> int:
     spots = candidates(board)
     if not spots:
@@ -147,7 +137,6 @@ STARS = ((3, 3), (3, 11), (11, 3), (11, 11), (7, 7))
 BLACK_FILL = (32, 34, 38)
 WHITE_FILL = (252, 252, 250)
 LAST_MARK = (226, 98, 74)
-
 def _stone(draw: ImageDraw.ImageDraw, cx: int, cy: int, stone: int) -> None:
     radius = CELL // 2 - 5
     box = [cx - radius, cy - radius, cx + radius, cy + radius]
@@ -155,7 +144,6 @@ def _stone(draw: ImageDraw.ImageDraw, cx: int, cy: int, stone: int) -> None:
         draw.ellipse(box, fill=BLACK_FILL)
     else:
         draw.ellipse(box, fill=WHITE_FILL, outline=INK, width=2)
-
 def _render_board(board: List[int], last: int=-1) -> Image.Image:
     canvas = _paper_bg((W, H))
     draw = ImageDraw.Draw(canvas)
@@ -181,58 +169,29 @@ def _render_board(board: List[int], last: int=-1) -> Image.Image:
         cx, cy = (OX + col * CELL, OY + row * CELL)
         draw.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=LAST_MARK)
     return canvas
-
 async def board_image(board: List[int], last: int=-1) -> bytes:
     canvas = await asyncio.to_thread(_render_board, board, last)
     return await convert_img(canvas)
-
 def _cancel(game: Game) -> None:
-    TASKS.cancel(game.task)
-    game.task = None
-
+    gs.cancel(TASKS, game)
 def _arm(game: Game) -> None:
-    _cancel(game)
-    game.task = TASKS.schedule(_expire(game))
-
+    gs.arm(TASKS, game, _expire(game))
 def _finish(game: Game) -> None:
-    _cancel(game)
-    _COOLDOWN.mark(game.key)
-    if GAMES.get(game.key) is game:
-        GAMES.pop(game.key, None)
-
+    gs.finish(TASKS, _COOLDOWN, GAMES, game)
 async def _expire(game: Game) -> None:
-    await asyncio.sleep(_IDLE_TIMEOUT)
-    if GAMES.get(game.key) is not game or game.task is not asyncio.current_task():
-        return
-    game.task = None
-    GAMES.pop(game.key, None)
-    _COOLDOWN.mark(game.key)
-    if game.bot is not None:
-        at, at_msgs = at_panel_head(game.key[1], game.group_chat)
-        await game.bot.send(at_msgs + tip(f'{at}⏰ 三分钟没落子，这一局五子棋已取消。', [[btn('再来一局', '五子棋')]]))
-
+    await gs.expire(GAMES, _COOLDOWN, game, _IDLE_TIMEOUT, '⏰ 三分钟没落子，这一局五子棋已取消。', '五子棋')
 def _start(key: Tuple[str, str], bot: Bot, group_chat: bool=True) -> Game:
     old = GAMES.get(key)
     if old is not None:
         _cancel(old)
     game = Game(key=key, board=[EMPTY] * TOTAL, bot=bot, group_chat=group_chat)
-    GAMES[key] = game
-    while len(GAMES) > _GAMES_MAX:
-        stale = GAMES.pop(next(iter(GAMES)))
-        _cancel(stale)
-    _arm(game)
-    return game
-
+    return gs.register(GAMES, _cancel, _arm, game, _GAMES_MAX)
 def _cooldown_tip(left: float, user_id: str='', group_chat: bool=True) -> List[Message]:
-    at, at_msgs = at_panel_head(user_id, group_chat)
-    return at_msgs + tip(f'{at}⏳ 五子棋冷却中，还要等 {int(left) + 1} 秒。', [[btn('娱乐菜单', '娱乐菜单')]])
-
+    return gs.cooldown_tip('五子棋', left, user_id, group_chat)
 def _move_button() -> Button:
     return btn('落子', '五子棋 ', enter=False)
-
 async def _recall(bot: Optional[Bot], key: Tuple[str, str]) -> None:
     await recall(bot, LAST_IDS.pop(key, []), '五子棋')
-
 async def _send_board(game: Game, note: str, again: bool=False) -> None:
     bot = game.bot
     if bot is None:
@@ -245,12 +204,7 @@ async def _send_board(game: Game, note: str, again: bool=False) -> None:
         rows = [[_move_button()]]
     head = at_head(game.key[1], is_rich()) if game.group_chat else []
     messages: List[Message] = with_image(image, head + panel(f'## 五子棋（你 ⚫ · 系统 ⚪）\n\n{note}', rows))
-    ids = await bot.send(messages, wait_recall=True)
-    if ids:
-        LAST_IDS[game.key] = list(ids)
-        while len(LAST_IDS) > _GAMES_MAX:
-            LAST_IDS.pop(next(iter(LAST_IDS)))
-
+    gs.remember_ids(LAST_IDS, game.key, await bot.send(messages, wait_recall=True), _GAMES_MAX)
 async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True) -> None:
     key = (bot_id, user_id)
     arg = str(text or '').strip()
