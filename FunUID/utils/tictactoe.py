@@ -7,7 +7,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
 from . import gamestore as gs
-from .msg import btn, tip, panel, inline, cmd_text, at_panel_head
+from .msg import btn, tip, panel, inline, cmd_text, inline_md, at_panel_head
 from .adapter import is_rich
 from .cooldown import RoundCooldown
 from .lifecycle import TaskGroup
@@ -96,18 +96,21 @@ def system_move(board: List[str]) -> int:
 _CELL_GAP = '\u3000|\u3000'
 _ROW_GAP = '\n\n\u3000\n'
 _ROW_HEAD = '# '
-def _cell(board: List[str], index: int, rich: bool, live: bool) -> str:
+def _cell(board: List[str], index: int, rich: bool, live: bool, mqq: bool=False) -> str:
     mark = board[index]
     if rich:
         if mark:
             return mark
-        return inline(EMPTY_MARK, f'井字棋{index + 1}') if live else EMPTY_MARK
+        if not live:
+            return EMPTY_MARK
+        cmd = f'井字棋{index + 1}'
+        return inline_md(EMPTY_MARK, cmd) if mqq else inline(EMPTY_MARK, cmd)
     return mark or _FULLWIDTH_DIGITS[index + 1]
-def board_text(board: List[str], live: bool=True) -> str:
+def board_text(board: List[str], live: bool=True, private: bool=False) -> str:
     rich = is_rich()
     rows = []
     for row in range(3):
-        cells = [_cell(board, row * 3 + col, rich, live) for col in range(3)]
+        cells = [_cell(board, row * 3 + col, rich, live, private) for col in range(3)]
         line = _CELL_GAP.join(cells)
         rows.append(f'{_ROW_HEAD}{line}' if rich else line)
     return _ROW_GAP.join(rows)
@@ -119,7 +122,7 @@ def _cooldown_tip(left: float, user_id: str='', group_chat: bool=True) -> List[M
     return gs.cooldown_tip('井字棋', left, user_id, group_chat)
 def _view(board: List[str], note: str='', again: bool=False, user_id: str='', group_chat: bool=True) -> List[Message]:
     at, at_msgs = at_panel_head(user_id, group_chat)
-    content = f'{at}## 井字棋（你 {USR} · 系统 {SYS}）\n\n{board_text(board, live=not again)}'
+    content = f'{at}## 井字棋（你 {USR} · 系统 {SYS}）\n\n{board_text(board, live=not again, private=not group_chat)}'
     if note:
         content += f'\n\n{note}'
     rows = [[btn('再来一局', '井字棋')]] if again else []
