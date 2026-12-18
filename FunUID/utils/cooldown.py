@@ -64,7 +64,6 @@ def clear() -> None:
     _SEEN.clear()
 def commands() -> List[str]:
     return sorted(table())
-
 class RoundCooldown:
     def __init__(self, config_key: str, max_entries: int=500) -> None:
         self.config_key = config_key

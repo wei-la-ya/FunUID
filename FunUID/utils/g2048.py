@@ -171,6 +171,7 @@ async def _undo(bot: Bot, bot_id: str, user_id: str, key: Tuple[str, str], at: s
     if not ok:
         await bot.send(at_msgs + tip(f'{at}{err}', [[btn('我的积分', '我的积分'), btn('签到', '签到')]]))
         return
+    game.bot = bot
     game.board, game.score = game.history.pop()
     game.won = False
     _arm(game)
@@ -206,6 +207,7 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
             await bot.send(_cooldown_tip(left, user_id, group_chat))
             return
         game = _start(key, bot, group_chat, group_id, nickname)
+    game.bot = bot
     board, gained, changed = slide(game.board, direction)
     if not changed:
         await bot.send(at_msgs + tip(f'{at}这个方向动不了。', _dir_rows()))

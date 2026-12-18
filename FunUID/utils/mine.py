@@ -172,6 +172,7 @@ async def _hint(bot: Bot, bot_id: str, user_id: str, group_chat: bool, group_id:
     if not ok:
         await bot.send(at_msgs + tip(f'{at}{err}', [[btn('我的积分', '我的积分'), btn('签到', '签到')]]))
         return
+    game.bot = bot
     if not game.placed:
         _place_mines(game, index)
     game.last = index
@@ -217,6 +218,7 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
             await bot.send(_cooldown_tip(left, user_id, group_chat))
             return
         game = _start(key, bot, group_chat, size, nickname, group_id)
+    game.bot = bot
     row, col = spot
     index = row * size + col
     state = game.board[index]
@@ -269,6 +271,7 @@ async def flag(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
         await bot.send(at_msgs + tip(f'{at}{coord_name(row, col, size)} 已翻开，不能标旗。', [[_flag_button(),
             _open_button()]]))
         return
+    game.bot = bot
     name = coord_name(row, col, size)
     if state == FLAG:
         game.board[index] = HIDDEN

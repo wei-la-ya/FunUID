@@ -193,6 +193,7 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
         if left > 0:
             return _cooldown_tip(left, user_id, group_chat)
         game = _start(key, bot, group_chat)
+    game.bot = bot
     index = cell - 1
     if game.board[index]:
         return _view(game.board, '这一格已经下过了。', user_id=user_id, group_chat=group_chat)

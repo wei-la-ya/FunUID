@@ -272,6 +272,7 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
             await bot.send(_cooldown_tip(left, user_id, group_chat))
             return
         game = _start(key, bot, group_chat)
+    game.bot = bot
     row, col = spot
     index = _idx(row, col)
     if game.board[index]:

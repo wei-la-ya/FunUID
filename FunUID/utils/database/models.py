@@ -350,7 +350,6 @@ class FunFishRecord(BaseModel, table=True):
         sold = min(stock, amount)
         row.sold += sold
         return (sold, True)
-
 class FunFishStat(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -421,7 +420,6 @@ class FunFishStat(BaseModel, table=True):
         row = await cls.get_or_create(user_id, bot_id, group_id)
         row.tickets = max(0, row.tickets + count)
         return row
-
 class FunItem(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -476,7 +474,6 @@ class FunItem(BaseModel, table=True):
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
         rows = (await session.execute(stmt)).scalars().all()
         return {row.item: row.count for row in rows if row.count > 0}
-
 class FunKeybox(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -568,7 +565,6 @@ class FunKeybox(BaseModel, table=True):
         if points > 0:
             await FunPoint.add_points(user_id, bot_id, group_id, points, nickname)
         return (box, merit, stat, True)
-
 class FunSuperpower(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     day: str = Field(default='', title='日期')
@@ -592,7 +588,6 @@ class FunSuperpower(BaseModel, table=True):
             row.will = will
             row.but = but
         return row
-
 class FunSuperpowerVote(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -631,7 +626,6 @@ class FunSuperpowerVote(BaseModel, table=True):
         press = sum((1 for row in rows if row.choice == 'press'))
         not_press = sum((1 for row in rows if row.choice == 'notPress'))
         return (press, not_press)
-
 class FunSuperpowerComment(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     day: str = Field(default='', title='日期')

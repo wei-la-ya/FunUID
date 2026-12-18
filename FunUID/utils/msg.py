@@ -134,11 +134,12 @@ def tip(content: str, rows: Sequence[Sequence[Button]]=()) -> List[Message]:
     return panel(with_feedback(content), rows)
 def with_image(image: Optional[bytes], messages: Sequence[Message]) -> List[Message]:
     pending = list(messages)
+    if image is None:
+        return _finish(pending)
     out: List[Message] = []
     while pending and _is_at_head(pending[0]):
         out.append(_nl_tail(_as_text(pending.pop(0))))
-    if image is not None:
-        out.append(_image_msg(image))
+    out.append(_image_msg(image))
     for msg in pending:
         item = _as_text(msg)
         if item.type == 'text' and isinstance(item.data, str):
