@@ -236,8 +236,16 @@ def _at_head_msgs(user_id: str, group_chat: bool) -> List[Message]:
     if not group_chat or not user_id:
         return []
     return at_head(user_id, is_rich())
+_ANNOUNCE_MARK = '🎣 抛竿～ 钓点是「'
+def _recall_match(round_: Round, row) -> bool:
+    if round_.sid in (row.segments or ''):
+        return True
+    content = row.content or ''
+    if _ANNOUNCE_MARK not in content or WATERS[round_.water].name not in content:
+        return False
+    return (not round_.group_chat) or (str(round_.user_id) in content)
 async def _recall(round_: Round) -> None:
-    await recall_round(round_, '钓鱼', lambda row: round_.sid in (row.segments or ''))
+    await recall_round(round_, '钓鱼', lambda row: _recall_match(round_, row))
 async def _recall_later(round_: Round) -> None:
     await asyncio.sleep(_RECALL_DELAY)
     await _recall(round_)
@@ -396,7 +404,8 @@ async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
     round_ = Round(sid=secrets.token_hex(4), user_id=user_id, nickname=nickname, bot_id=bot_id, group_id=group_id,
         group_chat=group_chat, water=water, nonce=secrets.token_hex(4), delay=_delay(), target=secrets.SystemRandom()
         .randrange(SLOTS), bite=bite, used_plus_bait=used_plus_bait, rod=rod, rod_left=rod_left, rod_broken=rod_broken,
-        force_ticket=force_ticket, force_charm=force_charm, window=_window(), rich=is_rich(bot_id), bot=bot)
+        force_ticket=force_ticket, force_charm=force_charm, window=_window(), rich=is_rich(bot_id),
+        recallable=is_rich(bot_id), bot=bot)
     at, at_msgs = at_panel_head(user_id, group_chat)
     announcement = at_msgs + [text_msg(f'{at}🎣 抛竿～ 钓点是「{WATERS[water].name}」，等鱼上钩吧！')]
     if bot is None:
@@ -405,7 +414,12 @@ async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
     USER_INDEX[_user_key(bot_id, user_id)] = round_.sid
     round_.sent_wall = time.time()
     try:
-        await bot.send(announcement)
+        if round_.rich:
+            ids = await bot.send(announcement, wait_recall=True)
+            if ids:
+                round_.message_ids.extend(ids)
+        else:
+            await bot.send(announcement)
     except Exception as exc:
         logger.warning(f'[FunUID] 钓鱼公告发送失败: {exc}')
         _drop(round_)
@@ -424,7 +438,7 @@ async def _reveal(bot: Bot, sid: str) -> None:
     target = round_
     if not target.bite:
         target.reveal_event.set()
-        _drop(target)
+        _finish(target)
         image, messages = await _settle_miss(target, 'nobite')
         await bot.send(with_image(image, messages))
         return
@@ -436,14 +450,13 @@ async def _reveal(bot: Bot, sid: str) -> None:
             ids = await bot.send(at_msgs + panel(f'{at}🐟 上钩了！{target.window} 秒内点 {HOOK}！', _grid_rows(target)),
                 wait_recall=True)
         else:
-            target.recallable = False
             ids = await bot.send(at_msgs + [text_msg(
                 f"{at}🐟 上钩了！{target.window} 秒内再发一次 `{cmd_text('钓鱼')}` 收竿！")])
     except Exception as exc:
         logger.warning(f'[FunUID] 钓鱼咬钩提示发送失败: {exc}')
         target.sending = False
         target.reveal_event.set()
-        _drop(target)
+        _finish(target)
         return
     target.sending = False
     if ids:
