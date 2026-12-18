@@ -15,7 +15,6 @@ from gsuid_core.utils.database.startup import exec_list
 from gsuid_core.utils.database.base_models import BaseModel, engine, async_maker, with_session, with_read_session
 
 BIG_MS = 10 ** 9
-
 class FunMeritWallet(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     nickname: str = Field(default='', title='昵称快照')
@@ -29,7 +28,6 @@ class FunMeritWallet(BaseModel, table=True):
     incense_date: str = Field(default='', title='上次补免费香烛的日期')
     knock_today: int = Field(default=0, title='今日敲木鱼所得功德')
     knock_date: str = Field(default='', title='敲木鱼计数日期')
-
 class FunPointWallet(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     nickname: str = Field(default='', title='昵称快照')
@@ -37,7 +35,32 @@ class FunPointWallet(BaseModel, table=True):
     earned: int = Field(default=0, title='累计获得')
     spent: int = Field(default=0, title='累计消耗')
     last_at: int = Field(default=0, title='最后变动时间戳')
+class FunPlayStat(BaseModel, table=True):
+    __table_args__ = {'extend_existing': True}
+    feature: str = Field(default='', title='功能')
+    count: int = Field(default=0, title='游玩次数')
+    updated_at: int = Field(default=0, title='最后游玩时间')
 
+    @classmethod
+    @with_session
+    async def bump(cls, session: AsyncSession, bot_id: str, feature: str, amount: int=1) -> None:
+        now = int(time.time())
+        cond = [cls.bot_id == bot_id, cls.feature == feature]
+        result = await session.execute(update(cls).where(*cond).values(count=cls.count + amount, updated_at=now))
+        if _rowcount(result):
+            return
+        session.add(cls(user_id='', bot_id=bot_id, feature=feature, count=amount, updated_at=now))
+        try:
+            await session.flush()
+        except IntegrityError:
+            await session.rollback()
+            await session.execute(update(cls).where(*cond).values(count=cls.count + amount, updated_at=now))
+
+    @classmethod
+    @with_read_session
+    async def all_of(cls, session: AsyncSession, bot_id: str) -> Dict[str, int]:
+        stmt = select(cls.feature, cls.count).where(cls.bot_id == bot_id)
+        return {str(feature): int(count or 0) for feature, count in (await session.execute(stmt)).all()}
 class FunMerit(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -270,7 +293,6 @@ class FunMerit(BaseModel, table=True):
         higher = select(func.count()).select_from(FunMeritWallet).where(FunMeritWallet.bot_id == bot_id).where(
             FunMeritWallet.merit > my_total)
         return int((await session.execute(higher)).scalar() or 0) + 1
-
 class FunFishRecord(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -1779,7 +1801,8 @@ _PER_USER_INDEXES = ['CREATE UNIQUE INDEX IF NOT EXISTS uq_funfishstat_owner ON 
     'CREATE INDEX IF NOT EXISTS idx_funpigroast_group_day ON funpigroast (bot_id, group_id, date)',
     'CREATE INDEX IF NOT EXISTS idx_funpigroast_user_day ON funpigroast (user_id, bot_id, date)',
     'CREATE INDEX IF NOT EXISTS idx_funsuperpowervote_day ON funsuperpowervote (bot_id, day)',
-    'CREATE INDEX IF NOT EXISTS idx_funsuperpowercomment_day ON funsuperpowercomment (bot_id, day)']
+    'CREATE INDEX IF NOT EXISTS idx_funsuperpowercomment_day ON funsuperpowercomment (bot_id, day)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS uq_funplaystat_feature ON funplaystat (bot_id, feature)']
 _PRE_INDEX_DEDUP = ['DELETE FROM funsignin WHERE id NOT IN (SELECT MAX(id) FROM funsignin GROUP BY user_id, bot_id)',
     'DELETE FROM funsuperpowervote WHERE id NOT IN (SELECT MAX(id) FROM funsuperpowervote GROUP BY '
     'user_id, bot_id, day)']
@@ -1896,7 +1919,6 @@ async def _ensure_funuid_schema() -> None:
             logger.debug(f'[FunUID] schema patch 失败: {statement} -> {result}')
         elif result:
             logger.debug(f'[FunUID] schema patch 跳过（已存在）: {result}')
-
 @on_core_start(priority=-60)
 async def _ensure_schema_on_start() -> None:
     await _ensure_funuid_schema()

@@ -192,7 +192,16 @@ CONFIG_DEFAULT: Dict[str, GSC] = {'no_global_button': GsBoolConfig(title='发送
     title='断链超时（秒）', desc='这么久没人接上，本轮结束并结算', data=60, max_value=600),
     'idiom_cooldown': GsIntConfig(title='开局冷却（秒）', desc='同一群两次开局的最小间隔；0 = 不冷却', data=0,
     max_value=600), 'point_idiom': GsIntConfig(title='接龙成功积分', desc='每接上一个成语给多少积分', data=2, max_value=
-    100), 'misc_divider': GsDivider(title='其它', desc=''), 'feature_scope': GsStrConfig(title='功能会话范围', desc=
+    100), 'hint_divider': GsDivider(title='积分提示 / 撤销', desc='花积分买提示或撤销；0 = 关闭'),
+    'point_hint_tictactoe': GsIntConfig(title='井字棋提示积分', desc='井字棋 提示 一次扣多少积分；0 = 关闭',
+    data=3, max_value=100),
+    'point_hint_gomoku': GsIntConfig(title='五子棋提示积分', desc='五子棋 提示 一次扣多少积分；0 = 关闭',
+    data=5, max_value=100),
+    'point_hint_mine': GsIntConfig(title='扫雷提示积分', desc='扫雷 提示 一次扣多少积分；0 = 关闭', data=5,
+    max_value=100),
+    'point_undo_g2048': GsIntConfig(title='2048 撤销积分', desc='2048 撤销 一步扣多少积分；0 = 关闭', data=5,
+    max_value=100), 'misc_divider': GsDivider(title='其它', desc=''),
+    'feature_scope': GsStrConfig(title='功能会话范围', desc=
     '每行「功能=群聊」或「功能=私聊」，限制单个功能只能在群聊/私聊用；没列出的功能两边都能用。功能'
     '名：钓鱼/木鱼/小猪/抢答/舒尔特/守岸人/超能力/菜谱/每日密码/商店/签到/主页/菜单/井字棋/五子棋/'
     '猜拳/手性碳/每日一题/2048/扫雷/24点/成语接龙。例如 抢答=群聊', data=''), 'prefix_hint': GsStrConfig(title='徽记',

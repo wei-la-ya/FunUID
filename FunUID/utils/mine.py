@@ -10,10 +10,11 @@ from gsuid_core.message_models import Button
 
 from . import gamestore as gs
 from .msg import btn, tip, panel, at_head, cmd_text, with_image, at_panel_head
-from .points import point_line, award_points
+from .points import pay_points, point_line, award_points
 from .recall import MsgId, recall
 from .adapter import is_rich
 from .cooldown import RoundCooldown
+from .playstat import track
 from .lifecycle import TaskGroup
 from .mine_card import COLS, FLAG, OPEN, HIDDEN, board_image
 from .rank_card import RankDelivery, record_rank_view
@@ -102,6 +103,7 @@ def _arm(game: Game) -> None:
     gs.arm(TASKS, game, _expire(game))
 def _finish(game: Game) -> None:
     gs.finish(TASKS, _COOLDOWN, GAMES, game)
+    TASKS.schedule(track('扫雷', game.key[0]))
 async def _expire(game: Game) -> None:
     await gs.expire(GAMES, _COOLDOWN, game, _timeout(), '⏰ 太久没操作，这一局扫雷已取消。', '扫雷')
 def _start(key: Tuple[str, str], bot: Bot, group_chat: bool, size: int, nickname: str, group_id: str) -> Game:
@@ -132,7 +134,7 @@ async def _send_board(game: Game, note: str, again: bool=False, reveal: bool=Fal
     head = at_head(game.key[1], is_rich()) if game.group_chat else []
     messages: List[Message] = with_image(image, head + panel(f'## 💣 扫雷 {game.size}×{game.size}\n\n{note}', rows))
     gs.remember_ids(LAST_IDS, game.key, await bot.send(messages, wait_recall=True), _GAMES_MAX)
-async def _settle_win(game: Game) -> None:
+async def _settle_win(game: Game, prefix: str='') -> None:
     duration_ms = max(1, int((time.monotonic() - game.started_at) * 1000))
     user_id, bot_id = (game.key[1], game.key[0])
     _finish(game)
@@ -145,7 +147,44 @@ async def _settle_win(game: Game) -> None:
     best_ms = best.duration_ms if best is not None else duration_ms
     lines = [f'> 本次用时：**{duration_ms / 1000:.2f} 秒**', f'> {point_line(point_gain, point_total)}',
         f'> 个人最佳：**{best_ms / 1000:.2f} 秒**', f'> 通关次数：{played} 次']
-    await _send_board(game, '🎉 通关！所有非雷格都翻开了。\n\n' + '\n'.join(lines), again=True)
+    await _send_board(game, prefix + '🎉 通关！所有非雷格都翻开了。\n\n' + '\n'.join(lines), again=True)
+async def _hint(bot: Bot, bot_id: str, user_id: str, group_chat: bool, group_id: str='') -> None:
+    key = (bot_id, user_id)
+    at, at_msgs = at_panel_head(user_id, group_chat)
+    price = max(0, cfg_int('point_hint_mine'))
+    if price <= 0:
+        await bot.send(at_msgs + tip(f'{at}扫雷提示未开启。', [[_open_button(), _flag_button()]]))
+        return
+    game = GAMES.get(key)
+    if game is None:
+        await bot.send(at_msgs + tip(f"{at}先发 `{cmd_text('扫雷')}` 开一局再用提示。", [[btn('开始扫雷', '扫雷')]]))
+        return
+    total = game.size * game.size
+    if game.placed:
+        pool = [i for i in range(total) if game.board[i] == HIDDEN and i not in game.mines]
+    else:
+        pool = [i for i in range(total) if game.board[i] == HIDDEN]
+    if not pool:
+        await bot.send(at_msgs + tip(f'{at}没有可提示的格子了。', [[_open_button()]]))
+        return
+    index = random.choice(pool)
+    ok, remain, err = await pay_points(user_id, bot_id, group_id, price, '扫雷提示')
+    if not ok:
+        await bot.send(at_msgs + tip(f'{at}{err}', [[btn('我的积分', '我的积分'), btn('签到', '签到')]]))
+        return
+    if not game.placed:
+        _place_mines(game, index)
+    game.last = index
+    _flood(game, index)
+    row, col = divmod(index, game.size)
+    prefix = f'💡 提示翻开 **{coord_name(row, col, game.size)}**（积分 -{price}，余 {remain}）\n'
+    if _is_win(game):
+        await _settle_win(game, prefix)
+        return
+    _arm(game)
+    opened = sum((1 for state in game.board if state == OPEN))
+    safe = game.size * game.size - len(game.mines)
+    await _send_board(game, f'{prefix}翻开 {opened}/{safe}，继续发 `{cmd_text("扫雷")}` 加坐标')
 async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True, nickname: str='', group_id: str=''
     ) -> None:
     key = (bot_id, user_id)
@@ -161,6 +200,9 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
             return
         game = _start(key, bot, group_chat, _size(), nickname, group_id)
         await _send_board(game, f"首翻安全，发 `{cmd_text('扫雷 E5')}` 翻开，`{cmd_text('标旗 E5')}` 标旗")
+        return
+    if arg == '提示':
+        await _hint(bot, bot_id, user_id, group_chat, group_id)
         return
     game = GAMES.get(key)
     size = game.size if game is not None else _size()

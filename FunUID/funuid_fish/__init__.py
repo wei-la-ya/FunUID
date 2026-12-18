@@ -49,11 +49,9 @@ async def _cast(bot: Bot, ev: Event, force_ticket: bool=False, force_charm: bool
         force_ticket, force_charm=force_charm)
     if messages:
         await bot.send(messages)
-
 @sv_fish.on_fullmatch(('钓鱼', '抛竿', '钓一竿', '再抛一竿', '再钓一次'), block=True)
 async def fish_start(bot: Bot, ev: Event) -> None:
     await _cast(bot, ev)
-
 @sv_fish.on_regex('^#?fk\\|([0-9a-f]+)\\|([0-9a-f]+)\\|(\\d+)$', block=True)
 async def fish_click(bot: Bot, ev: Event) -> None:
     if len(ev.regex_group) < 3:
@@ -67,19 +65,15 @@ async def fish_click(bot: Bot, ev: Event) -> None:
         is_private(ev))
     if image is not None or messages:
         await bot.send(with_image(image, messages or []))
-
 @sv_fish.on_fullmatch('钓鱼主页', block=True)
 async def fish_home(bot: Bot, ev: Event) -> None:
     await bot.send(await fish_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
-
 @sv_fish.on_fullmatch(('鱼竿', '我的鱼竿', '钓竿'), block=True)
 async def fish_rod(bot: Bot, ev: Event) -> None:
     await bot.send(await rod_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
-
 @sv_fish.on_fullmatch(('成就', '我的成就', '钓鱼成就'), block=True)
 async def fish_achievement(bot: Bot, ev: Event) -> None:
     await bot.send(await achievement_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
-
 @sv_fish_water.on_command(('钓点', '换钓点'))
 async def fish_water(bot: Bot, ev: Event) -> None:
     arg = ev.text.strip()
@@ -88,7 +82,6 @@ async def fish_water(bot: Bot, ev: Event) -> None:
         return
     water_key = WATER_ALIAS.get(arg, '')
     await bot.send(await switch_water(str(ev.user_id), str(ev.bot_id), gid(ev), water_key))
-
 @sv_fish.on_command(('解锁钓点', '解锁水域'))
 async def fish_unlock_water(bot: Bot, ev: Event) -> None:
     raw = str(ev.text or '').strip()
@@ -104,13 +97,11 @@ async def fish_unlock_water(bot: Bot, ev: Event) -> None:
         raw = raw.replace('功德', '').strip()
     water_key = WATER_ALIAS.get(raw.replace('钓点', '').strip(), '')
     await bot.send(await unlock_water(str(ev.user_id), str(ev.bot_id), gid(ev), water_key, currency))
-
 @sv_fish_water.on_command(('切池塘', '切河湾', '切月牙湖', '切外海', '切温泉', '切雾泽', '切深渊'))
 async def fish_switch(bot: Bot, ev: Event) -> None:
     name = ev.command.replace('切', '')
     water_key = WATER_ALIAS.get(name, 'pond')
     await bot.send(await switch_water(str(ev.user_id), str(ev.bot_id), gid(ev), water_key))
-
 @sv_fish_dex.on_command('图鉴')
 async def fish_dex(bot: Bot, ev: Event) -> None:
     arg = ev.text.strip()
@@ -127,20 +118,16 @@ async def fish_dex(bot: Bot, ev: Event) -> None:
         stat = await FunFishStat.get_or_create(str(ev.user_id), str(ev.bot_id), gid(ev))
         water_key = stat.water if stat.water in WATER_ALIAS.values() else 'pond'
     await bot.send(await dex_of_water(str(ev.user_id), str(ev.bot_id), gid(ev), water_key, rarity_key))
-
 @sv_fish_key.on_command(('钥匙', '宝箱'))
 async def fish_key(bot: Bot, ev: Event) -> None:
     await bot.send(await keybox_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
-
 @sv_fish.on_fullmatch(('仓库', '我的仓库', '背包'), block=True)
 async def fish_warehouse(bot: Bot, ev: Event) -> None:
     await bot.send(await warehouse_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
-
 @sv_fish.on_command(('出售', '卖出'))
 async def fish_sell(bot: Bot, ev: Event) -> None:
     keyword, amount = parse_sell(str(ev.text or ''))
     await bot.send(await sell_items(str(ev.user_id), str(ev.bot_id), gid(ev), keyword, amount))
-
 @sv_fish.on_fullmatch(('用券', '用稀有券'))
 async def fish_use_ticket(bot: Bot, ev: Event) -> None:
     user_id = str(ev.user_id)
@@ -151,16 +138,13 @@ async def fish_use_ticket(bot: Bot, ev: Event) -> None:
         await bot.send(tip('你还没有稀有抛竿券，开宝箱能拿到。', [[btn('看钥匙', '钥匙'), btn('回首页', '首页')]]))
         return
     await _cast(bot, ev, force_ticket=True)
-
 @sv_fish.on_fullmatch(('用符', '用渔汛符'))
 async def fish_use_charm(bot: Bot, ev: Event) -> None:
     await _cast(bot, ev, force_charm=True)
-
 @sv_fish_key.on_command('开宝箱')
 async def fish_open_box(bot: Bot, ev: Event) -> None:
     tier = tier_from_text(str(ev.text or '')).key
     await bot.send(await open_box(str(ev.user_id), str(ev.bot_id), gid(ev), sender_name(ev), tier))
-
 @sv_fish_key.on_command('合成钥匙')
 async def fish_craft_key(bot: Bot, ev: Event) -> None:
     raw = str(ev.text or '').strip()
@@ -175,12 +159,10 @@ def _parse_purchase(ev: Event) -> tuple[int, str, str]:
     count = int(digits) if digits else 1
     tier = tier_from_text(raw).key
     return (count, 'merit' if use_merit else 'point', tier)
-
 @sv_fish_key.on_command('买鱼饵')
 async def fish_buy_bait(bot: Bot, ev: Event) -> None:
     count, currency, _tier = _parse_purchase(ev)
     await bot.send(await buy_bait(str(ev.user_id), str(ev.bot_id), gid(ev), count, currency))
-
 @sv_fish_key.on_command('买钥匙')
 async def fish_buy_key(bot: Bot, ev: Event) -> None:
     count, currency, tier = _parse_purchase(ev)

@@ -18,6 +18,7 @@ from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
 from ..utils.adapter import is_rich, is_private_context
 from ..utils.cooldown import master_exempt
+from ..utils.playstat import track
 from ..utils.lifecycle import TaskGroup
 from ..utils.rank_card import RankDelivery, sum_rank_view
 from ..utils.event_fields import short_uid
@@ -176,7 +177,6 @@ async def ensure_assets(force: bool=False) -> Tuple[int, int, int]:
     _IMAGES_LOADED = False
     _LEVELS_LOADED = False
     return (changed, await asyncio.to_thread(_count_images, target), failed)
-
 @on_core_start(priority=-50)
 async def _startup_assets() -> None:
     if cfg_bool('xieyin_auto_download'):
@@ -306,6 +306,7 @@ async def _start_level(bot: Optional[Bot], bot_id: str, group_id: str, starter_i
     now = time.monotonic()
     messages = await _question_messages(level, starter_id=starter_id)
     ROUNDS[key] = Round(level=level, started_at=now, bot=bot, starter_id=starter_id)
+    await track('谐音梗猜谜', bot_id)
     COOLDOWN[key] = now
     if bot is not None:
         TASKS.schedule(_announce_timeout(bot, key, ROUNDS[key]))

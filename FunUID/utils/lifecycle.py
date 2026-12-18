@@ -7,7 +7,6 @@ from gsuid_core.server import on_core_shutdown
 _TASK_GETTERS: Dict[str, Callable[[], Iterable[asyncio.Task]]] = {}
 def track_tasks(name: str, getter: Callable[[], Iterable[asyncio.Task]]) -> None:
     _TASK_GETTERS[name] = getter
-
 @on_core_shutdown(priority=5)
 async def cancel_background_tasks() -> None:
     tasks: List[asyncio.Task] = []

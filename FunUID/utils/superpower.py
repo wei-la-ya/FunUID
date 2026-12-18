@@ -13,6 +13,7 @@ from gsuid_core.logger import logger
 from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
+from .playstat import track
 from .richtext import clip_rich, draw_rich, wrap_rich
 from .rank_card import _band, _fetch_avatars
 from ..funuid_config import cfg_int, cfg_str, cfg_bool, cfg_list
@@ -161,6 +162,7 @@ async def tomorrow_text(bot_id: str) -> str:
 async def set_action(bot_id: str, user_id: str, action: str) -> str:
     await today_record(bot_id)
     await FunSuperpowerVote.set_choice(bot_id, day_key(0), user_id, action)
+    await track('今日超能力', bot_id)
     return '按下' if action == 'press' else '不按'
 async def my_choice(bot_id: str, user_id: str) -> Optional[str]:
     return await FunSuperpowerVote.get_choice(bot_id, day_key(0), user_id)
@@ -209,6 +211,8 @@ async def add_review(bot_id: str, user_id: str, message: str, avatar: str='', st
         final_status = 'pending'
     row = await FunSuperpowerComment.add_comment(bot_id, day_key(0), user_id, avatar, message, final_status, int(time
         .time()))
+    if row is not None:
+        await track('今日超能力', bot_id)
     return row.seq if row is not None else None
 async def list_approved(bot_id: str) -> List[FunSuperpowerComment]:
     return await FunSuperpowerComment.list_by_status(bot_id, day_key(0), 'approved')

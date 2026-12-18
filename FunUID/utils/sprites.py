@@ -30,7 +30,6 @@ def variant_index(fish_id: str) -> Optional[int]:
 def sprite_path(fish_id: str) -> Optional[Path]:
     path = SPRITE_DIR / f'{base_sprite_id(fish_id)}.png'
     return path if path.exists() else None
-
 @lru_cache(maxsize=256)
 def _load(path_str: str) -> Optional[Image.Image]:
     try:
@@ -51,7 +50,6 @@ def _add_spots(image: Image.Image, seed: str) -> Image.Image:
             if x + dx < width and y + dy < height:
                 pixels[x + dx, y + dy] = (int(r * 0.55), int(g * 0.5), int(b * 0.45), a)
     return image
-
 @lru_cache(maxsize=256)
 def _styled(path_str: str, index: int) -> Optional[Image.Image]:
     base = _load(path_str)
@@ -89,7 +87,6 @@ def sprite(fish_id: str) -> Optional[Image.Image]:
     if index is None:
         return _load(str(path))
     return _styled(str(path), index)
-
 @lru_cache(maxsize=256)
 def _silhouette_cached(path_str: str, index: int) -> Optional[Image.Image]:
     image = _styled(path_str, index) if index else _load(path_str)

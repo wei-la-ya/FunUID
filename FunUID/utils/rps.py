@@ -5,6 +5,7 @@ from gsuid_core.models import Message
 from .msg import btn, tip, panel, at_panel_head, feedback_line
 from .points import award_points
 from .cooldown import RoundCooldown
+from .playstat import track
 
 HANDS = ('剪刀', '石头', '布')
 EMOJI = {'剪刀': '✌️', '石头': '✊', '布': '✋'}
@@ -25,6 +26,7 @@ async def play(bot_id: str, user_id: str, group_id: str, text: str, group_chat: 
         return at_msgs + panel(f'{at}只有 剪刀 / 石头 / 布', _buttons())
     mine = COUNTER[arg]
     _COOLDOWN.mark((bot_id, user_id))
+    await track('猜拳', bot_id)
     gain, _total = await award_points(user_id, bot_id, group_id, _REWARD)
     content = f'{at}你出：{arg}\n我出：{mine}\n你输了！ 获得{gain}积分。'
     line = feedback_line()

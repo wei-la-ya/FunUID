@@ -11,6 +11,7 @@ from ..utils.card import SheetEntry, read_image, roast_card, catalog_card, yeste
 from ..utils.logic import today_key
 from ..utils.points import award_points
 from ..funuid_config import cfg_int, cfg_bool
+from ..utils.playstat import track
 from ..utils.rank_card import RANK_LIMIT, RankRow, rank_card, my_rank_line
 from ..utils.event_fields import short_uid
 from ..utils.pig_resource import Pig, pig_of, catalog, appearance, image_path
@@ -110,6 +111,7 @@ async def today_pig(user_id: str, bot_id: str, group_id: str) -> Optional[TodayR
     await FunPigDaily.update_daily(user_id, bot_id, date, is_new=is_new, copies_after=collection.copies, growth=level)
     point_base = cfg_int('point_pig_new') if is_new else cfg_int('point_pig_dup')
     point_gain, point_total = await award_points(user_id, bot_id, group_id, point_base)
+    await track('今日小猪', bot_id)
     owned = len(await FunPigCollection.list_all(user_id, bot_id))
     if is_new:
         growth_text = random.choice(NEW_PIG_TEXTS).format(pig=pig['name'], count=owned, level=level)
@@ -220,6 +222,7 @@ async def roast_self(user_id: str, bot_id: str, group_id: str) -> PigDelivery:
     if not ok:
         return PigDelivery(None, panel(f"【{pig['name']}】今天已经被烤过一次了，明天再来。", [[btn('今日小猪',
             '今日小猪'), btn('猪圈', '猪圈')]]))
+    await track('今日小猪', bot_id)
     level = ex_level(collection.copies, collection.growth_bonus) if collection else 0
     look = appearance(pig, level)
     headline = random.choice(ROAST_SELF_TEXTS).format(pig=pig['name'], level=level)
@@ -260,6 +263,7 @@ async def roast_other(user_id: str, bot_id: str, group_id: str, target_id: str, 
         outcome = _roll_outcome()
         _roast_row, feed_collection = await FunPigRoast.add_roast_feed(user_id, bot_id, group_id, target_id, name, date,
             outcome, int(time.time()), own.pig_id)
+    await track('今日小猪', bot_id)
     feed_line = ''
     if feed_collection is not None:
         own_pig = pig_of(own.pig_id)

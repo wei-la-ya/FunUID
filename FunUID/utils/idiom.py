@@ -14,6 +14,7 @@ from ..utils.msg import btn, tip, panel, cmd_text, at_panel_head
 from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.cooldown import RoundCooldown
+from ..utils.playstat import track
 from ..utils.lifecycle import TaskGroup
 from ..utils.rank_card import RankDelivery, sum_rank_view
 from ..utils.event_fields import short_uid
@@ -197,6 +198,7 @@ async def start(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str, ni
         messages = _at_panel(content, _play_rows(with_end=True), user_id, group_chat)
         ROUNDS[key] = running
         _arm(running)
+        await track('成语接龙', bot_id)
         return messages
     finally:
         _PENDING.discard(key)

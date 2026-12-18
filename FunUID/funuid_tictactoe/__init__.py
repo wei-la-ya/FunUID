@@ -4,10 +4,10 @@ from gsuid_core.models import Event
 
 from ..utils.botfilter import FunSV
 from ..utils.tictactoe import play
-from ..utils.event_fields import is_private
+from ..utils.event_fields import gid, is_private
 
 sv_tictactoe: SV = FunSV('FunUID 井字棋', pm=6, priority=5)
-
 @sv_tictactoe.on_command('井字棋', block=True)
 async def tictactoe(bot: Bot, ev: Event) -> None:
-    await bot.send(await play(bot, str(ev.bot_id), str(ev.user_id), str(ev.text or ''), group_chat=not is_private(ev)))
+    await bot.send(await play(bot, str(ev.bot_id), str(ev.user_id), str(ev.text or ''), group_chat=not is_private(ev),
+        group_id=gid(ev)))

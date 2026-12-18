@@ -8,9 +8,12 @@ from gsuid_core.models import Message
 
 from . import gamestore as gs
 from .msg import btn, tip, panel, inline, cmd_text, inline_md, at_panel_head
+from .points import pay_points
 from .adapter import is_rich
 from .cooldown import RoundCooldown
+from .playstat import track
 from .lifecycle import TaskGroup
+from ..funuid_config import cfg_int
 
 SYS = '⚫'
 USR = '⚪'
@@ -41,6 +44,7 @@ def _arm(game: Game) -> None:
     gs.arm(TASKS, game, _expire(game))
 def _finish(game: Game) -> None:
     gs.finish(TASKS, _COOLDOWN, GAMES, game)
+    TASKS.schedule(track('井字棋', game.key[0]))
 async def _expire(game: Game) -> None:
     await gs.expire(GAMES, _COOLDOWN, game, _IDLE_TIMEOUT, '⏰ 一分钟没落子，这一局井字棋已取消。', '井字棋')
 def winner(board: List[str]) -> Optional[str]:
@@ -93,6 +97,18 @@ def system_move(board: List[str]) -> int:
         board[index] = EMPTY
     top = max((score for score, _ in scored))
     return random.choice([index for score, index in scored if score == top])
+def suggest_move(board: List[str], stone: str=USR) -> int:
+    empty = [index for index in range(9) if not board[index]]
+    if not empty:
+        return -1
+    pick: Optional[Tuple[int, int]] = None
+    for index in empty:
+        board[index] = stone
+        value = _minimax(board, SYS if stone == USR else USR, 1)
+        board[index] = EMPTY
+        if pick is None or (value < pick[0] if stone == USR else value > pick[0]):
+            pick = (value, index)
+    return pick[1] if pick else -1
 _CELL_GAP = '\u3000|\u3000'
 _ROW_GAP = '\n\n\u3000\n'
 _ROW_HEAD = '# '
@@ -140,7 +156,24 @@ def _start(key: Tuple[str, str], bot: Bot, group_chat: bool=True) -> Game:
     board[system_move(board)] = SYS
     game = Game(key=key, board=board, bot=bot, group_chat=group_chat)
     return gs.register(GAMES, _cancel, _arm, game, _GAMES_MAX)
-async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True) -> List[Message]:
+async def _hint_move(bot_id: str, user_id: str, key: Tuple[str, str], group_chat: bool, group_id: str=''
+    ) -> List[Message]:
+    price = max(0, cfg_int('point_hint_tictactoe'))
+    if price <= 0:
+        return tip('井字棋提示未开启。', [[btn('继续下棋', '井字棋'), btn('娱乐菜单', '娱乐菜单')]])
+    game = GAMES.get(key)
+    if game is None:
+        return tip(f"先发 `{cmd_text('井字棋')}` 开一局再用提示。", [[btn('开始一局', '井字棋')]])
+    index = suggest_move(game.board, USR)
+    if index < 0:
+        return tip('棋盘已经满了。', [[btn('再来一局', '井字棋')]])
+    ok, remain, err = await pay_points(user_id, bot_id, group_id, price, '井字棋提示')
+    if not ok:
+        return tip(err, [[btn('我的积分', '我的积分'), btn('签到', '签到')]])
+    return _view(game.board, f'💡 推荐下在 **第 {index + 1} 格**（积分 -{price}，余 {remain}）', user_id=user_id,
+        group_chat=group_chat)
+async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True, group_id: str=''
+    ) -> List[Message]:
     key = (bot_id, user_id)
     arg = str(text or '').strip()
     if not arg:
@@ -148,6 +181,8 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
         if left > 0:
             return _cooldown_tip(left, user_id, group_chat)
         return _view(_start(key, bot, group_chat).board, _hint(), user_id=user_id, group_chat=group_chat)
+    if arg == '提示':
+        return await _hint_move(bot_id, user_id, key, group_chat, group_id)
     cell = parse_cell(arg)
     if not cell:
         at, at_msgs = at_panel_head(user_id, group_chat)

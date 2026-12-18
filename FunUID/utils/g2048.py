@@ -2,7 +2,7 @@ import time
 import random
 import asyncio
 from typing import Dict, List, Tuple, Optional
-from dataclasses import dataclass
+from dataclasses import field, dataclass
 
 from gsuid_core.bot import Bot
 from gsuid_core.models import Message
@@ -10,10 +10,11 @@ from gsuid_core.message_models import Button
 
 from . import gamestore as gs
 from .msg import btn, tip, panel, at_head, cmd_text, with_image, at_panel_head
-from .points import point_line, award_points
+from .points import pay_points, point_line, award_points
 from .recall import MsgId, recall
 from .adapter import is_rich
 from .cooldown import RoundCooldown
+from .playstat import track
 from .lifecycle import TaskGroup
 from .rank_card import RankDelivery, record_rank_view
 from .g2048_card import board_image
@@ -39,6 +40,7 @@ class Game:
     group_id: str = ''
     nickname: str = ''
     won: bool = False
+    history: List[Tuple[List[int], int]] = field(default_factory=list)
 GAMES: Dict[Tuple[str, str], Game] = {}
 _COOLDOWN = RoundCooldown('g2048_cooldown')
 LAST_IDS: Dict[Tuple[str, str], List[MsgId]] = {}
@@ -114,6 +116,7 @@ def _arm(game: Game) -> None:
     gs.arm(TASKS, game, _expire(game, _timeout_seconds()))
 def _finish(game: Game) -> None:
     gs.finish(TASKS, _COOLDOWN, GAMES, game)
+    TASKS.schedule(track('2048', game.key[0]))
 async def _expire(game: Game, seconds: float) -> None:
     await gs.expire(GAMES, _COOLDOWN, game, seconds, '⏰ 太久没移动，这一局 2048 已取消。', '2048')
 def _start(key: Tuple[str, str], bot: Bot, group_chat: bool=True, group_id: str='', nickname: str='') -> Game:
@@ -151,6 +154,27 @@ async def _settle(game: Game, win: bool) -> None:
     title = '🎉 达成 2048，你赢了！' if win else '💀 无路可走，游戏结束'
     note = f'{title}\n\n> 本局得分：**{game.score}**\u3000最高方块：**{top_tile}**\n> {point_line(gain, total)}'
     await _send_board(game, note, again=True)
+async def _undo(bot: Bot, bot_id: str, user_id: str, key: Tuple[str, str], at: str, at_msgs: List[Message]) -> None:
+    price = max(0, cfg_int('point_undo_g2048'))
+    if price <= 0:
+        await bot.send(at_msgs + tip(f'{at}2048 撤销未开启。', _dir_rows()))
+        return
+    game = GAMES.get(key)
+    if game is None:
+        await bot.send(at_msgs + tip(f'{at}没有进行中的 2048，发 `{cmd_text("2048")}` 开一局。', [[btn('开始游戏',
+            '2048')]]))
+        return
+    if not game.history:
+        await bot.send(at_msgs + tip(f'{at}还没有可以撤销的步骤。', _dir_rows()))
+        return
+    ok, remain, err = await pay_points(user_id, bot_id, game.group_id, price, '撤销一步')
+    if not ok:
+        await bot.send(at_msgs + tip(f'{at}{err}', [[btn('我的积分', '我的积分'), btn('签到', '签到')]]))
+        return
+    game.board, game.score = game.history.pop()
+    game.won = False
+    _arm(game)
+    await _send_board(game, f'↩️ 已撤销上一步（积分 -{price}，余 {remain}）')
 async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True, group_id: str='', nickname: str=''
     ) -> None:
     key = (bot_id, user_id)
@@ -168,6 +192,9 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
         await _send_board(game, f"滑动方块凑出 **2048**！发 `{cmd_text('2048 上/下/左/右')}"
             f"`（或 wasd），也可以点下面的方向按钮。")
         return
+    if arg in ('撤销', 'undo'):
+        await _undo(bot, bot_id, user_id, key, at, at_msgs)
+        return
     direction = parse_dir(arg)
     if direction is None:
         await bot.send(at_msgs + tip(f'{at}方向只有 上 / 下 / 左 / 右（或 wasd）。', _dir_rows()))
@@ -183,6 +210,9 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
     if not changed:
         await bot.send(at_msgs + tip(f'{at}这个方向动不了。', _dir_rows()))
         return
+    game.history.append((list(game.board), game.score))
+    if len(game.history) > 50:
+        game.history.pop(0)
     game.board = board
     game.score += gained
     spawn(game.board)

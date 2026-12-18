@@ -49,6 +49,7 @@ from ..utils.adapter import is_rich
 from ..utils.sprites import strip as sprite_strip
 from ..utils.cooldown import master_exempt
 from ..utils.dex_card import RARITY_ORDER, dex_card, group_by_rarity
+from ..utils.playstat import track
 from ..utils.lifecycle import TaskGroup
 from ..utils.list_card import Row, section_card
 from ..utils.achievements import achievement_lines, check_achievements
@@ -256,6 +257,7 @@ _MISS_REASON: Dict[str, str] = {'wrong': f'点错了：{SPLASH} 是水花，{HOO
     'timeout': '没来得及点，鱼跑了。', 'nobite': '', 'empty': '这个钓点好像没有鱼……换个钓点看看。'}
 async def _settle_miss(round_: Round, reason: str) -> Tuple[Optional[bytes], List[Message]]:
     user_id, bot_id, group_id = (round_.user_id, round_.bot_id, round_.group_id)
+    await track('钓鱼', bot_id)
     stat = await FunFishStat.get_or_create(user_id, bot_id, group_id)
     merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
     dex_owned = len(await FunFishRecord.get_dex(user_id, bot_id, group_id))
@@ -302,6 +304,7 @@ async def _settle_catch(round_: Round) -> Tuple[Optional[bytes], List[Message]]:
     if fish is None:
         return await _settle_miss(round_, 'empty')
     record = await FunFishRecord.add_catch(user_id, bot_id, group_id, fish.id)
+    await track('钓鱼', bot_id)
     is_new = record.count == 1
     gain = cast_merit(fish.rarity, merit_multiplier(), cfg_int('fish_merit'))
     merit_cap = cfg_int('fish_merit_daily_cap')

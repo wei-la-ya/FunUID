@@ -10,7 +10,6 @@ from ..utils.rank_card import send_rank
 from ..utils.event_fields import gid, is_private, sender_name
 
 sv_shore: SV = FunSV('FunUID 找守岸人', pm=6, priority=5)
-
 @sv_shore.on_fullmatch(('找守岸人', '#找守岸人', '守岸人'), block=True)
 async def shore_start(bot: Bot, ev: Event) -> None:
     if not is_rich(str(ev.bot_id)):
@@ -20,7 +19,6 @@ async def shore_start(bot: Bot, ev: Event) -> None:
         )
     if messages:
         await bot.send(messages)
-
 @sv_shore.on_regex('^#?sk\\|([0-9a-f]+)\\|([0-9a-f]+)\\|(.+)$', block=True)
 async def shore_click(bot: Bot, ev: Event) -> None:
     if len(ev.regex_group) < 3:
@@ -31,11 +29,9 @@ async def shore_click(bot: Bot, ev: Event) -> None:
     image, messages = await click(sid, nonce, name, str(ev.user_id), str(ev.bot_id), enforce_owner=not is_private(ev))
     if image is not None or messages:
         await bot.send(with_image(image, messages or []))
-
 @sv_shore.on_fullmatch(('守岸人战绩', '找守岸人战绩'), block=True)
 async def shore_stats(bot: Bot, ev: Event) -> None:
     await bot.send(await stats(str(ev.user_id), str(ev.bot_id), sender_name(ev)))
-
 @sv_shore.on_fullmatch(('守岸人排行', '守岸人排行榜', '守岸人榜', '找守岸人排行'), block=True)
 async def shore_rank(bot: Bot, ev: Event) -> None:
     await send_rank(bot, await rank_view(str(ev.bot_id), str(ev.user_id), sender_name(ev)))

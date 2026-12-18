@@ -30,7 +30,6 @@ def is_rich(bot_id: Optional[str]=None) -> bool:
     if not target:
         return True
     return target in RICH_BOT_IDS
-
 @contextmanager
 def adapter_context(bot_id: str, private: bool, pm: Optional[int]=None) -> Iterator[None]:
     token_id = _CURRENT_BOT_ID.set(str(bot_id or ''))

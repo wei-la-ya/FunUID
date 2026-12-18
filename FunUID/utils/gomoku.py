@@ -13,11 +13,14 @@ from gsuid_core.utils.image.convert import convert_img
 
 from . import gamestore as gs
 from .msg import btn, tip, panel, at_head, cmd_text, with_image, at_panel_head
+from .points import pay_points
 from .recall import MsgId, recall
 from .adapter import is_rich
 from .cooldown import RoundCooldown
+from .playstat import track
 from .lifecycle import TaskGroup
 from .rank_card import INK, MUTED, CARD_BG, CARD_EDGE, _paper_bg
+from ..funuid_config import cfg_int
 
 SIZE = 15
 TOTAL = SIZE * SIZE
@@ -125,6 +128,21 @@ def system_move(board: List[int]) -> int:
     total = {index: attack[index] + defense[index] * _DEFENSE for index in spots}
     top = max(total.values())
     return random.choice([index for index in spots if total[index] == top])
+def suggest_move(board: List[int]) -> int:
+    spots = candidates(board)
+    if not spots:
+        return -1
+    attack = {index: score_at(board, index, BLACK) for index in spots}
+    finish = [index for index in spots if attack[index] >= _FIVE]
+    if finish:
+        return finish[0]
+    defense = {index: score_at(board, index, WHITE) for index in spots}
+    block = [index for index in spots if defense[index] >= _FIVE]
+    if block:
+        return block[0]
+    total = {index: attack[index] + defense[index] * _DEFENSE for index in spots}
+    top = max(total.values())
+    return next(index for index in spots if total[index] == top)
 PAD = 30
 LABEL = 42
 CELL = 56
@@ -179,6 +197,7 @@ def _arm(game: Game) -> None:
     gs.arm(TASKS, game, _expire(game))
 def _finish(game: Game) -> None:
     gs.finish(TASKS, _COOLDOWN, GAMES, game)
+    TASKS.schedule(track('五子棋', game.key[0]))
 async def _expire(game: Game) -> None:
     await gs.expire(GAMES, _COOLDOWN, game, _IDLE_TIMEOUT, '⏰ 三分钟没落子，这一局五子棋已取消。', '五子棋')
 def _start(key: Tuple[str, str], bot: Bot, group_chat: bool=True) -> Game:
@@ -206,7 +225,29 @@ async def _send_board(game: Game, note: str, again: bool=False) -> None:
     head = at_head(game.key[1], is_rich()) if game.group_chat else []
     messages: List[Message] = with_image(image, head + panel(f'## 五子棋（你 ⚫ · 系统 ⚪）\n\n{note}', rows))
     gs.remember_ids(LAST_IDS, game.key, await bot.send(messages, wait_recall=True), _GAMES_MAX)
-async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True) -> None:
+async def _hint(bot: Bot, bot_id: str, user_id: str, key: Tuple[str, str], group_chat: bool, at: str,
+    at_msgs: List[Message], group_id: str='') -> None:
+    price = max(0, cfg_int('point_hint_gomoku'))
+    if price <= 0:
+        await bot.send(at_msgs + tip(f'{at}五子棋提示未开启。', [[_move_button()]]))
+        return
+    game = GAMES.get(key)
+    if game is None:
+        await bot.send(at_msgs + tip(f"{at}先发 `{cmd_text('五子棋')}` 开一局再用提示。", [[_move_button()]]))
+        return
+    index = suggest_move(game.board)
+    if index < 0:
+        await bot.send(at_msgs + tip(f'{at}棋盘已经满了。', [[btn('再来一局', '五子棋')]]))
+        return
+    ok, remain, err = await pay_points(user_id, bot_id, group_id, price, '五子棋提示')
+    if not ok:
+        await bot.send(at_msgs + tip(f'{at}{err}', [[btn('我的积分', '我的积分'), btn('签到', '签到')]]))
+        return
+    row, col = _rc(index)
+    name = coord_name(row, col)
+    await bot.send(at_msgs + tip(f'{at}💡 推荐落子 **{name}**（积分 -{price}，余 {remain}）', [[btn('下这里',
+        f'五子棋 {name}'), _move_button()]]))
+async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True, group_id: str='') -> None:
     key = (bot_id, user_id)
     arg = str(text or '').strip()
     at, at_msgs = at_panel_head(user_id, group_chat)
@@ -216,6 +257,9 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
             await bot.send(_cooldown_tip(left, user_id, group_chat))
             return
         await _send_board(_start(key, bot, group_chat), f"你执黑先手，发 `{cmd_text('五子棋 H8')}` 落子")
+        return
+    if arg == '提示':
+        await _hint(bot, bot_id, user_id, key, group_chat, at, at_msgs, group_id)
         return
     spot = parse_coord(arg)
     if spot is None:

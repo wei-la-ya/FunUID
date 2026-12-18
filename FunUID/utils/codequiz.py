@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from gsuid_core.logger import logger
 
+from .playstat import track
 from ..funuid_config import cfg_int, cfg_bool
 from .resource.RESOURCE_PATH import PLUGIN_ROOT
 
@@ -249,6 +250,7 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
         f"` 选择答案（限时 {_timeout_seconds()} 秒）。", [[btn('A', '答A'), btn('B', '答B'), btn('C', '答C'), btn('D',
         '答D')], [btn('再来一题', '再来一题')]])
     head = [] if is_private_context() else at_head(user_id, is_rich(bot_id))
+    await track('每日一题', bot_id)
     return (img, head + msgs)
 async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes], List]:
     from .msg import btn, tip, panel, at_head, cmd_text, at_panel_head

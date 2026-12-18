@@ -12,6 +12,7 @@ from ..utils.points import point_line, award_points
 from ..utils.recall import MsgId, recall
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.cooldown import master_exempt
+from ..utils.playstat import track
 from ..utils.lifecycle import TaskGroup
 from ..utils.rank_card import RANK_LIMIT, RankDelivery, record_rank_view
 from ..utils.database.models import FunSchulteRecord
@@ -179,6 +180,7 @@ async def click(sid: str, nonce: str, num: int, user_id: str, bot_id: str, enfor
     if num != session.next_num:
         expected = session.next_num
         _end(session)
+        await track('舒尔特方格', bot_id)
         at, at_msgs = _at_head(session.user_id, session.group_chat)
         return (None, at_msgs + panel(f'{at}## 💥 测试结束\n\n> 应点击：**{expected}**\n> 你点了：**{num}**', [[btn(
             '再来一局', '开始训练'), btn('舒尔特排行', '舒尔特排行')]]))
@@ -189,6 +191,7 @@ async def click(sid: str, nonce: str, num: int, user_id: str, bot_id: str, enfor
     duration_ms = max(1, int((time.monotonic() - session.started_at) * 1000))
     await FunSchulteRecord.add_record(session.user_id, bot_id, session.group_id, session.nickname, duration_ms, int(time
         .time()))
+    await track('舒尔特方格', bot_id)
     point_base = max(3, cfg_int('point_schulte') - duration_ms // 10000)
     point_gain, point_total = await award_points(session.user_id, bot_id, session.group_id, point_base, session.nickname
         )

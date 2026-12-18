@@ -5,11 +5,11 @@ from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
 from ..utils.msg import hr, btn, tip, panel, cmd_text
-from ..utils.data import WATERS, TOTAL_FISH, CHEST_TIERS, tier_of, key_item, next_tier, ticket_item
+from ..utils.data import TOTAL_FISH, CHEST_TIERS, tier_of, key_item, next_tier, ticket_item
 from ..utils.shop import merit_price
-from ..utils.logic import num, md_table, today_key, event_line, merit_multiplier, is_water_unlocked
-from ..utils.water import unlocked_waters
-from ..funuid_config import cfg_int, cfg_str, cfg_bool
+from ..utils.logic import num, md_table, today_key, event_line, merit_multiplier
+from ..funuid_config import cfg_int, cfg_bool
+from ..utils.playstat import track
 from ..utils.achievements import achievement_lines, check_achievements
 from ..utils.pig_resource import catalog as pig_catalog
 from ..utils.database.models import (
@@ -17,9 +17,7 @@ from ..utils.database.models import (
     FunMerit,
     FunPoint,
     FunKeybox,
-    FunFishStat,
     FunFishRecord,
-    FunXieyinScore,
     FunPigCollection,
 )
 
@@ -27,46 +25,20 @@ from ..utils.database.models import (
 async def wallet(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
     merit = merit_row.merit if merit_row is not None else 0
-    today_merit = merit_row.today_merit if merit_row is not None and merit_row.today_date == today_key() else 0
-    unlocked_set = await unlocked_waters(user_id, bot_id, group_id)
     dex = await FunFishRecord.get_dex(user_id, bot_id, group_id)
     owned = sum((1 for row in dex if row.count > 0))
-    stat = await FunFishStat.get_or_create(user_id, bot_id, group_id)
-    box = await FunKeybox.get_or_create(user_id, bot_id, group_id)
     inventory = await FunItem.list_of(user_id, bot_id, group_id)
     keys = sum((count for item_id, count in inventory.items() if item_id.startswith('key_')))
-    today = today_key()
-    pieces = box.pieces
-    need = max(1, cfg_int('keybox_fragments'))
-    water = stat.water if stat.water in WATERS else 'pond'
-    unlocked = sum((1 for key in WATERS if is_water_unlocked(key, unlocked_set)))
-    xieyin_row = await FunXieyinScore.get_score(user_id, bot_id, group_id)
-    xieyin_score = xieyin_row.score if xieyin_row is not None else 0
     pig_rows = await FunPigCollection.list_all(user_id, bot_id)
-    pig_total = len(pig_catalog())
     point_row = await FunPoint.get_points(user_id, bot_id, group_id)
-    point_score = point_row.score if point_row is not None else 0
-    lines = [f"## {cfg_str('prefix_hint')} 我的进度", '', md_table(['项目', '数值'], [['功德', f'**{num(merit)}**'], [
-        '今日获得', f'+{num(today_merit)}'], ['累计获得', f'{num(merit_row.earned if merit_row is not None else 0)}'], [
-        '钓鱼图鉴', f'**{owned} / {TOTAL_FISH}**'], ['累计抛竿', f'{num(stat.total_casts)} 竿'], ['钥匙', f'🗝️ ×{keys}'
-        if keys else '无'], ['已解锁钓点', f'{unlocked} / {len(WATERS)}（买断）'], ['当前钓点', WATERS[water].name], [
-        '谐音梗答对', f'**{num(xieyin_score)}** 题'], ['猪圈', f'**{len(pig_rows)} / {pig_total}**'], ['积分',
-        f'**{num(point_score)}**']], ['left', 'right']), '', hr()]
-    if keys > 0:
-        lines.append(f'**🗝️ 你有 {keys} 把钥匙**\u3000随时可以开箱')
-    elif pieces >= need:
-        lines.append('**🔑 钥匙已集齐**')
-    elif box.last_drop != today:
-        lines.append(f"**{'🔒' * need}**\u3000今天还有一片没领，去抛一竿")
-    else:
-        lines.append(f"**{'🔑' * pieces}{'🔒' * (need - pieces)}**\u3000今天的碎片到手了，还差 {need - pieces} 片")
+    points = point_row.score if point_row is not None else 0
+    lines = ['## 🏠 我的首页', '', f'> ⭐ 积分 **{num(points)}**\u3000🪷 功德 **{num(merit)}**',
+        f'> 🎣 图鉴 **{owned} / {TOTAL_FISH}**\u3000🔑 钥匙 **{keys}**',
+        f'> 🐷 猪圈 **{len(pig_rows)} / {len(pig_catalog())}**']
     if cfg_bool('hub_show_event'):
-        lines.extend(['', f'> {event_line()}'])
-    return panel('\n'.join(lines), [[btn('抛竿', '抛竿'), btn('图鉴', '图鉴'), btn('换钓点', '钓点')], [btn('敲木鱼',
-        '木鱼'), btn('签到', '签到'), btn('开箱', '开宝箱')], [btn('谐音梗', '谐音梗'), btn('今日小猪', '今日小猪'),
-        btn('猪圈', '猪圈')], [btn('舒尔特', '开始训练'), btn('守岸人', '找守岸人'), btn('鱼竿', '鱼竿'), btn('商店',
-        '商店')], [btn('我的积分', '我的积分'), btn('成就', '成就'), btn('今日超能力', '今日超能力'), btn('吃什么',
-        '吃什么'), btn('每日密码', '每日密码')]])
+        lines.extend(['', f'> 🌍 {event_line()}'])
+    return panel('\n'.join(lines), [[btn('抛竿', '抛竿'), btn('敲木鱼', '木鱼'), btn('签到', '签到')], [btn('娱乐菜单',
+        '娱乐菜单'), btn('我的积分', '我的积分'), btn('商店', '商店')]])
 async def maybe_drop_fragment(user_id: str, bot_id: str, group_id: str) -> str:
     if not cfg_bool('keybox_enable'):
         return ''
@@ -90,6 +62,7 @@ async def open_box(user_id: str, bot_id: str, group_id: str, nickname: str='', t
     if not ok:
         return panel('\n'.join([f'## 🎁 {tier.name}宝箱', '', f'> 你没有 **{tier.name}钥匙**。']), [[btn('买钥匙',
             '买钥匙'), btn('看钥匙', '钥匙')]])
+    await track('钥匙宝箱', bot_id)
     low, high = _tier_merit(tier)
     merit_gain = random.randint(low, high) if high > low else low
     merit_gain = max(1, int(round(merit_gain * merit_multiplier())))

@@ -7,6 +7,7 @@ from ..utils.logic import today_key
 from ..utils.points import award_points
 from ..funuid_config import cfg_int
 from ..utils.adapter import is_rich, is_private_context
+from ..utils.playstat import track
 from ..utils.profiles import profile_map
 from ..utils.rank_card import RANK_LIMIT, RankRow, RankDelivery, rank_card, my_rank_line
 from ..utils.event_fields import short_uid
@@ -47,6 +48,7 @@ async def sign_in(user_id: str, bot_id: str, group_id: str, nickname: str='') ->
     bonus = bonus_of(streak)
     total_gain = base + bonus
     gain, total = await award_points(user_id, bot_id, group_id, total_gain, nickname)
+    await track('每日签到', bot_id)
     point_row = await FunPoint.get_points(user_id, bot_id, group_id)
     current = point_row.score if point_row is not None else total
     seq = await FunSignIn.count_today(bot_id, today)

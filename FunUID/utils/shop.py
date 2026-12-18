@@ -11,6 +11,7 @@ from ..utils.data import ROD_TIERS, BAIT_TIERS, CHEST_TIERS, INCENSE_TIERS, tier
 from ..utils.logic import num, today_key
 from ..funuid_config import cfg_int, cfg_bool, cfg_float
 from ..utils.bag_card import bag_card, entries_of
+from ..utils.playstat import track
 from ..utils.list_card import Cell, grid_card
 from ..utils.database.models import FunItem, FunMerit, FunPoint, FunKeybox, FunFishStat
 
@@ -267,6 +268,7 @@ async def _buy_item_unlocked(user_id: str, bot_id: str, group_id: str, keyword: 
             return tip(f'{item.name} 最多带 {item.hold_cap} 个（你现在 {have_now} 个）。先合钥匙或者开箱用掉再来。（'
                 f'{num(price)} {unit_name}已退回）', [[btn('合成钥匙', '合成钥匙'), btn('商店', '商店')]])
     detail = await _grant(user_id, bot_id, group_id, item, count)
+    await track('商店', bot_id)
     logger.info(f'[FunUID] {user_id} 买 {item.name} ×{count}，{unit_name} -{price}（{detail}）')
     merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
     point_row = await FunPoint.get_points(user_id, bot_id, group_id)

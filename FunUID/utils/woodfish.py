@@ -8,6 +8,7 @@ from ..utils.msg import ActionResult, hr, btn, nav, tip, panel, cmd_text
 from ..utils.data import INCENSE_TIERS, INCENSE_MILESTONES, tier_of, incense_of
 from ..utils.logic import num, medal, md_table, today_key, event_line, merit_multiplier
 from ..funuid_config import cfg_int, cfg_bool
+from ..utils.playstat import track
 from ..utils.rank_card import RANK_LIMIT, RankRow, RankDelivery, rank_card, my_rank_line
 from ..utils.achievements import achievement_lines, check_achievements
 from ..utils.event_fields import short_uid
@@ -124,6 +125,7 @@ async def knock(user_id: str, bot_id: str, group_id: str, times: int, nickname: 
         gain != times else ''), '', md_table(['项目', '数值'], [['你的功德', f'**{num(row.merit)}**'], ['今日获得',
         f'+{num(row.today_merit)}'], ['今日敲击所得', f"{num(row.knock_today)} / {(num(cap) if cap > 0 else '不限')}"],
         ['敲击', f'{num(row.knocks)} 次']], ['left', 'right']), '', hr(), f'> {event_line()}']
+    await track('电子木鱼', bot_id)
     return ActionResult(panel('\n'.join(lines), [[btn('再敲一下', '敲'), btn('连敲十下', '连敲十下'), btn('上香', '上香'
         )], [btn('功德榜', '功德榜'), btn('回首页', '首页')]]), succeeded=True)
 async def _incense_stock(user_id: str, bot_id: str, group_id: str) -> Dict[str, int]:
@@ -187,6 +189,7 @@ async def incense(user_id: str, bot_id: str, group_id: str, nickname: str='', ti
         lines.extend(['', hr(), *milestone_lines])
     lines.extend(achievement_lines(await check_achievements(user_id, bot_id, group_id)))
     lines.extend(['', hr(), _random_text(INCENSE_TAILS)])
+    await track('电子木鱼', bot_id)
     return (panel('\n'.join(lines), [[btn('再上一炷', '上香'), btn('换个香', '上香 沉香'), btn('商店', '商店')], [btn(
         '敲一下', '敲'), btn('回首页', '首页')]]), True)
 async def rank_global(bot_id: str, limit: int=10) -> List[Message]:

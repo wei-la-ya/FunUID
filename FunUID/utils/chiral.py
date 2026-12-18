@@ -14,6 +14,7 @@ from gsuid_core.models import Message
 from .msg import btn, tip, panel, at_head, cmd_text, with_image, at_panel_head
 from .points import award_points
 from .adapter import is_rich
+from .playstat import track
 from .lifecycle import TaskGroup
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
 
@@ -102,6 +103,7 @@ async def start(bot: Bot, bot_id: str, group_id: str, user_id: str) -> List[Mess
         return tip(f'{scope}已有一局手性碳进行中，答完或超时后才能开新局。', [[btn('娱乐菜单', '娱乐菜单')]])
     round_ = Round(regions=set(answer), image=image, bot=bot, started_at=time.monotonic())
     ROUNDS[key] = round_
+    await track('手性碳', bot_id)
     TASKS.schedule(_expire(key, round_))
     head = at_head(user_id, is_rich()) if group_id else []
     return with_image(image, head + panel(_prompt(len(answer)), [[btn('答', '手性碳答 ', action=2, enter=False)]]))

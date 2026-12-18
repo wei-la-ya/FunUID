@@ -17,6 +17,7 @@ from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.adapter import adapter_context, is_private_context
 from ..utils.cooldown import master_exempt
+from ..utils.playstat import track
 from ..utils.lifecycle import TaskGroup
 from ..utils.rank_card import RankDelivery, rank_card, sum_rank_view
 from ..utils.database.models import Fun24Score
@@ -237,6 +238,7 @@ async def _start_round(bot: Optional[Bot], bot_id: str, group_id: str, user_id: 
         TASKS.cancel(previous.timer)
     ROUNDS[key] = running
     COOLDOWN[key] = time.monotonic()
+    await track('24点', bot_id)
     if bot is not None:
         running.timer = TASKS.schedule(_announce_timeout(bot, key, running))
     return at_msgs + _question_panel(nums, at)

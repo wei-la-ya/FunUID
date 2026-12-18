@@ -33,7 +33,6 @@ async def help_image(pm: int=6) -> Union[str, bytes]:
     icon = Image.open(ICON_PATH) if ICON_PATH.exists() else Image.new('RGB', (128, 128))
     return await get_new_help(plugin_name='FunUID', plugin_info={f'v{FunUID_version}': ''}, plugin_icon=icon,
         plugin_help=await get_help_data(), plugin_prefix='', help_mode='light', pm=pm, enable_cache=True)
-
 @sv_help.on_fullmatch(HELP_KEYWORDS, block=True)
 async def funuid_menu(bot: Bot, ev: Event) -> None:
     if is_rich(str(ev.bot_id)):

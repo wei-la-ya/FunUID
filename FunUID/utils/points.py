@@ -21,6 +21,14 @@ async def deduct_points(user_id: str, bot_id: str, group_id: str, amount: int) -
     return await FunPoint.spend_points(user_id, bot_id, group_id, amount)
 def point_line(gain: int, total: int) -> str:
     return f'积分 **+{gain}**\u3000当前 **{total}**'
+async def pay_points(user_id: str, bot_id: str, group_id: str, price: int, what: str) -> Tuple[bool, int, str]:
+    have = await FunPoint.total_of(user_id, bot_id)
+    if have < price:
+        return (False, have, f'积分不足：{what}要 {price} 积分（你有 {have}）。')
+    spent = await deduct_points(user_id, bot_id, group_id, price)
+    if spent < price:
+        return (False, have, f'积分不足：{what}要 {price} 积分。')
+    return (True, max(0, have - spent), '')
 async def rank_view(bot_id: str, user_id: str='', group_id: str='', nickname: str='') -> RankDelivery:
     if group_id:
         rows_db = await FunPoint.top_group(bot_id, group_id, RANK_LIMIT)
@@ -78,9 +86,10 @@ async def my_points(user_id: str, bot_id: str, group_id: str, nickname: str='') 
     row = await FunPoint.get_points(user_id, bot_id, group_id)
     name = nickname or (row.nickname if row is not None and row.nickname else '') or short_uid(user_id, '玩家')
     if row is None:
-        return panel(f"## ⭐ {name} 的积分\n\n还没有积分。\n\n发 `{cmd_text('签到')}` / `{cmd_text('谐音梗挑战')}"
-            f"` / `{cmd_text('开始训练')}` / `{cmd_text('找守岸人')}` / `{cmd_text('今日小猪')}` 都能拿。", [[btn(
-            '签到', '签到'), btn('谐音梗', '谐音梗挑战'), btn('商店', '商店')]])
-    return panel('\n'.join([f'## ⭐ {name} 的积分', '', md_table(['项目', '数值'], [['当前积分', f'**{num(row.score)}**'
-        ], ['累计获得', num(row.earned)], ['累计消耗', num(row.spent)]], ['left', 'right'])]), [[btn('积分榜', '积分榜'
-        ), btn('商店', '商店')], [btn('回首页', '首页')]])
+        return panel('\n'.join([f'## ⭐ {name} 的积分', '', '> 还没有积分。',
+            '> 签到、答题、小猪、24点、成语接龙都能赚。']), [[btn('签到', '签到'), btn('娱乐菜单', '娱乐菜单'), btn(
+            '回首页', '首页')]])
+    lines = [f'## ⭐ {name} 的积分', '', f'> 当前积分：**{num(row.score)}**',
+        f'> 累计获得 **{num(row.earned)}**\u3000累计消耗 **{num(row.spent)}**',
+        '> 商店能买香 / 鱼饵 / 钥匙，也能买棋类提示和 2048 撤销。']
+    return panel('\n'.join(lines), [[btn('积分榜', '积分榜'), btn('商店', '商店'), btn('回首页', '首页')]])

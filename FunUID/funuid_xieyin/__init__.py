@@ -28,17 +28,14 @@ GUESS_PATTERN = re.compile('^[#/]?猜\\s+(.+)$')
 async def _send_all(bot: Bot, deliveries: list[Delivery]) -> None:
     for delivery in deliveries:
         await bot.send(with_image(delivery.image, delivery.messages))
-
 @sv_xieyin.on_fullmatch(('谐音梗挑战', '谐音梗', '谐音梗出题'), block=True)
 async def xieyin_new(bot: Bot, ev: Event) -> None:
     delivery = await new_question(bot, str(ev.bot_id), gid(ev), starter_id=str(ev.user_id))
     await bot.send(with_image(delivery.image, delivery.messages))
-
 @sv_xieyin.on_regex(ANSWER_PATTERN, block=True)
 async def xieyin_rob(bot: Bot, ev: Event) -> None:
     text = ev.regex_group[0] if ev.regex_group else ev.text
     await _send_all(bot, await guess(bot, str(ev.user_id), sender_name(ev), str(ev.bot_id), gid(ev), text))
-
 @sv_xieyin.on_command('猜', block=True)
 async def xieyin_guess(bot: Bot, ev: Event) -> None:
     match = GUESS_PATTERN.match(ev.raw_text.strip())
@@ -50,16 +47,13 @@ async def xieyin_guess(bot: Bot, ev: Event) -> None:
     if text.startswith('谐音梗'):
         text = text[len('谐音梗'):].strip()
     await _send_all(bot, await guess(bot, str(ev.user_id), sender_name(ev), str(ev.bot_id), gid(ev), text))
-
 @sv_xieyin.on_fullmatch(('查看答案', '#查看答案', '谐音梗答案'), block=True)
 async def xieyin_answer(bot: Bot, ev: Event) -> None:
     await _send_all(bot, await reveal(bot, str(ev.bot_id), gid(ev), user_id=str(ev.user_id), group_chat=not is_private(
         ev)))
-
 @sv_xieyin.on_fullmatch(('谐音梗排行榜', '谐音梗排行', '谐音梗榜'), block=True)
 async def xieyin_rank(bot: Bot, ev: Event) -> None:
     await send_rank(bot, await rank_view(str(ev.bot_id), str(ev.user_id), nickname=sender_name(ev)))
-
 @sv_xieyin.on_fullmatch(('本群谐音梗排行', '本群谐音梗榜'), block=True)
 async def xieyin_rank_group(bot: Bot, ev: Event) -> None:
     if is_private(ev):
@@ -67,11 +61,9 @@ async def xieyin_rank_group(bot: Bot, ev: Event) -> None:
             '谐音梗排行榜'), btn('谐音梗挑战', '谐音梗挑战')]]))
         return
     await send_rank(bot, await rank_view(str(ev.bot_id), str(ev.user_id), gid(ev), sender_name(ev)))
-
 @sv_xieyin.on_fullmatch(('我的战绩', '游玩次数', '谐音梗战绩'), block=True)
 async def xieyin_stats(bot: Bot, ev: Event) -> None:
     await bot.send(await my_stats(str(ev.user_id), str(ev.bot_id), sender_name(ev)))
-
 @sv_xieyin_admin.on_fullmatch(('同步谐音梗图', '同步谐音梗图片', '同步谐音梗资源'), block=True)
 async def xieyin_sync_images(bot: Bot, ev: Event) -> None:
     if ev.user_pm != 0:
@@ -85,7 +77,6 @@ async def xieyin_sync_images(bot: Bot, ev: Event) -> None:
         f'> 本次更新 **{changed}** 次\u3000本地图片 **{images}** 张\u3000失败 **{failed}**', '',
         '> 题库与图片 URL 表一并刷新；之后再出题优先用本地图，不用每次联网。']), [[btn('谐音梗挑战', '谐音梗挑战'), btn(
         '回首页', '首页')]]))
-
 @sv_xieyin.on_fullmatch(('结束挑战', '谐音梗结束'), block=True)
 async def xieyin_end(bot: Bot, ev: Event) -> None:
     await bot.send(await end_challenge(str(ev.bot_id), gid(ev), str(ev.user_id), group_chat=not is_private(ev)))

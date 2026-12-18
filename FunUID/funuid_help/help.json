@@ -666,6 +666,13 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": true
+      },
+      {
+        "name": "功能游玩次数统计",
+        "eg": "#功能统计",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
       }
     ]
   },
@@ -723,6 +730,13 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
+      },
+      {
+        "name": "提示（花积分）",
+        "eg": "#井字棋 提示",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
       }
     ]
   },
@@ -739,6 +753,13 @@
       {
         "name": "落子",
         "eg": "#五子棋 H8",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "提示（花积分）",
+        "eg": "#五子棋 提示",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -794,6 +815,13 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
+      },
+      {
+        "name": "撤销一步（花积分）",
+        "eg": "#2048 撤销",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
       }
     ]
   },
@@ -831,6 +859,13 @@
       {
         "name": "本群排行",
         "eg": "#本群扫雷排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "提示（花积分）",
+        "eg": "#扫雷 提示",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false

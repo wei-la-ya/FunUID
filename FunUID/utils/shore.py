@@ -15,6 +15,7 @@ from ..utils.recall import drop_round, recall_round
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.adapter import is_private_context
 from ..utils.cooldown import master_exempt
+from ..utils.playstat import track
 from ..utils.lifecycle import TaskGroup
 from ..utils.rank_card import RANK_LIMIT, RankRow, DualPanel, RankDelivery, my_rank_line, dual_rank_card
 from ..utils.event_fields import short_uid
@@ -160,6 +161,7 @@ async def _recall_later(round_: Round) -> None:
 async def _settle(round_: Round, win: bool, elapsed: int, reason: str, wrong_name: str='') -> Tuple[Optional[bytes],
     List[Message]]:
     TASKS.schedule(_recall_later(round_))
+    await track('找守岸人', round_.bot_id)
     row = await FunShoreScore.settle(round_.user_id, round_.bot_id, round_.nickname, win, elapsed, _reward(), _penalty(
         ), int(time.time()))
     cooldown = _cooldown_seconds()

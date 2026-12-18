@@ -91,7 +91,6 @@ def _label(lang: str) -> str:
     return LANG_LABEL.get(lang, lang)
 def _has_cjk(text: str) -> bool:
     return any(('一' <= ch <= '鿿' for ch in text))
-
 @lru_cache(maxsize=16)
 def _mono(size: int):
     from PIL import ImageFont
