@@ -3,7 +3,7 @@ import asyncio
 from typing import Dict, List, Self, Tuple, ClassVar, Optional
 
 from sqlmodel import Field, col
-from sqlalchemy import asc, case, desc, func, text, select, update
+from sqlalchemy import asc, case, desc, func, text, select, update, delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import Engine, CursorResult
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
@@ -587,6 +587,22 @@ class FunSuperpower(BaseModel, table=True):
         else:
             row.will = will
             row.but = but
+        return row
+    @classmethod
+    @with_session
+    async def reset_day(cls, session: AsyncSession, bot_id: str, day: str, will: str, but: str) -> 'FunSuperpower':
+        stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
+        row = (await session.execute(stmt)).scalar_one_or_none()
+        if row is None:
+            row = cls(bot_id=bot_id, user_id='global', day=day, will=will, but=but)
+            session.add(row)
+        else:
+            row.will = will
+            row.but = but
+        await session.execute(delete(FunSuperpowerVote).where(FunSuperpowerVote.bot_id == bot_id).where(
+            FunSuperpowerVote.day == day))
+        await session.execute(delete(FunSuperpowerComment).where(FunSuperpowerComment.bot_id == bot_id).where(
+            FunSuperpowerComment.day == day))
         return row
 class FunSuperpowerVote(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}

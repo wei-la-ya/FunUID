@@ -136,7 +136,7 @@ async def ensure_day(bot_id: str, day: str) -> FunSuperpower:
         return await FunSuperpower.put_day(bot_id, day, question['will'], question['but'])
 async def refresh_day(bot_id: str, day: str) -> FunSuperpower:
     question = await random_super_power()
-    return await FunSuperpower.put_day(bot_id, day, question['will'], question['but'])
+    return await FunSuperpower.reset_day(bot_id, day, question['will'], question['but'])
 async def today_record(bot_id: str) -> FunSuperpower:
     return await ensure_day(bot_id, day_key(0))
 async def tomorrow_record(bot_id: str) -> FunSuperpower:

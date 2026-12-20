@@ -1,0 +1,88 @@
+{
+  "tests": [
+    {
+      "id": "island_team",
+      "name": "荒岛小队角色",
+      "description": "五个选择，看看你在临时小队里会负责什么。",
+      "questions": [
+        {"text": "醒来发现自己和几个人困在海岛上，你先做什么？", "options": [
+          {"text": "画出海岛地图", "type": "planner"}, {"text": "去高处观察", "type": "scout"},
+          {"text": "盘点食物和水", "type": "supply"}, {"text": "先安抚大家", "type": "morale"}]},
+        {"text": "小队要穿过一片陌生树林，你会？", "options": [
+          {"text": "定路线和集合点", "type": "planner"}, {"text": "先走一小段探路", "type": "scout"},
+          {"text": "带上水和急救包", "type": "supply"}, {"text": "让大家结伴前进", "type": "morale"}]},
+        {"text": "找到一箱物资，但大家都想先拿自己喜欢的东西。", "options": [
+          {"text": "按计划分配", "type": "planner"}, {"text": "看看附近还有没有物资", "type": "scout"},
+          {"text": "先检查保质期和数量", "type": "supply"}, {"text": "让每人先挑一件开心的", "type": "morale"}]},
+        {"text": "夜里远处传来奇怪声音。", "options": [
+          {"text": "安排轮班守夜", "type": "planner"}, {"text": "悄悄去看是什么", "type": "scout"},
+          {"text": "把重要物资收好", "type": "supply"}, {"text": "讲个笑话缓和气氛", "type": "morale"}]},
+        {"text": "终于看到救援船，你最想听到哪句话？", "options": [
+          {"text": "我们按计划成功了", "type": "planner"}, {"text": "我就说那边有信号", "type": "scout"},
+          {"text": "补给清单一件没少", "type": "supply"}, {"text": "大家都平安就好", "type": "morale"}]}
+      ],
+      "results": {
+        "planner": {"title": "临时队长", "detail": "你擅长把混乱拆成步骤。大家还在讨论时，你已经安排好了路线、集合点和下一步。"},
+        "scout": {"title": "前线探路员", "detail": "你会先确认外面的情况再下结论。新路线、新线索和第一个发现，通常都归你。"},
+        "supply": {"title": "补给总管", "detail": "你记得大家容易忽略的小事。水、药、时间和物资到了你手上，队伍就稳了一半。"},
+        "morale": {"title": "气氛稳定器", "detail": "你能让队伍愿意继续一起行动。关键时刻的一句安慰，常常比多带一把铲子有用。"}
+      }
+    },
+    {
+      "id": "weekend_trip",
+      "name": "周末旅行搭子",
+      "description": "选完五题，看看朋友旅行时最该把哪件事交给你。",
+      "questions": [
+        {"text": "临时决定周末出门，你第一件事会？", "options": [
+          {"text": "查路线和营业时间", "type": "guide"}, {"text": "先订票再说", "type": "free"},
+          {"text": "找值得拍照的地方", "type": "camera"}, {"text": "确认大家预算和需求", "type": "fixer"}]},
+        {"text": "到了车站，发现原定的车停运了。", "options": [
+          {"text": "马上列出替代路线", "type": "guide"}, {"text": "干脆改去附近玩", "type": "free"},
+          {"text": "先拍张车站纪念照", "type": "camera"}, {"text": "逐个确认谁赶时间", "type": "fixer"}]},
+        {"text": "大家走累了，但景点还没逛完。", "options": [
+          {"text": "看地图挑最近的点", "type": "guide"}, {"text": "找家店坐会儿", "type": "free"},
+          {"text": "趁光线好再拍一张", "type": "camera"}, {"text": "找个舒服的地方让大家休息", "type": "fixer"}]},
+        {"text": "朋友说这趟旅行一定要留下点什么。", "options": [
+          {"text": "整理一份路线清单", "type": "guide"}, {"text": "带回一段有趣经历", "type": "free"},
+          {"text": "拍一组好看的照片", "type": "camera"}, {"text": "保证每个人都玩得开心", "type": "fixer"}]},
+        {"text": "回程时大家最可能夸你什么？", "options": [
+          {"text": "行程安排得真顺", "type": "guide"}, {"text": "跟着你总有意外惊喜", "type": "free"},
+          {"text": "照片发我一份", "type": "camera"}, {"text": "有你在就不用操心", "type": "fixer"}]}
+      ],
+      "results": {
+        "guide": {"title": "行程导航员", "detail": "你让出门这件事变得省心。路线、时间和备选方案，交给你后大家只需要准时出现。"},
+        "free": {"title": "随缘探索家", "detail": "你不怕计划临时变化。好玩的地方往往不在原定路线里，跟你出门总有新故事。"},
+        "camera": {"title": "旅行纪录片导演", "detail": "你会把普通瞬间变成值得回看的回忆。大家玩得开心，你还负责留下证据。"},
+        "fixer": {"title": "全队救场王", "detail": "你会留意每个人的状态。有人饿了、累了或走散了，你通常是第一个发现的人。"}
+      }
+    },
+    {
+      "id": "group_quest",
+      "name": "群聊副本定位",
+      "description": "假设群友突然组队开副本，五个选择决定你的队伍定位。",
+      "questions": [
+        {"text": "队伍刚集合，大家都在等别人开口。", "options": [
+          {"text": "我来分一下任务", "type": "captain"}, {"text": "先看看规则和情报", "type": "intel"},
+          {"text": "直接开始，边打边学", "type": "carry"}, {"text": "发个表情把人叫齐", "type": "cheer"}]},
+        {"text": "队友走错路，前面还出现了岔路。", "options": [
+          {"text": "标路线，统一行动", "type": "captain"}, {"text": "检查地图和线索", "type": "intel"},
+          {"text": "我先去前面试试", "type": "carry"}, {"text": "把走错的人带回来", "type": "cheer"}]},
+        {"text": "最后一关只剩一点时间。", "options": [
+          {"text": "快速给出分工", "type": "captain"}, {"text": "找出机制的漏洞", "type": "intel"},
+          {"text": "全力输出冲一把", "type": "carry"}, {"text": "提醒大家别慌", "type": "cheer"}]},
+        {"text": "队伍里有人连续失误，开始自责。", "options": [
+          {"text": "调整打法再来一次", "type": "captain"}, {"text": "复盘刚才哪里出错", "type": "intel"},
+          {"text": "把难的部分接过来", "type": "carry"}, {"text": "先夸一句再继续", "type": "cheer"}]},
+        {"text": "副本通关后，你最先做什么？", "options": [
+          {"text": "安排下一轮", "type": "captain"}, {"text": "研究隐藏成就", "type": "intel"},
+          {"text": "看自己的伤害榜", "type": "carry"}, {"text": "截图留念并艾特全员", "type": "cheer"}]}
+      ],
+      "results": {
+        "captain": {"title": "群聊队长", "detail": "你会自然接过组织工作。队友还在问怎么玩时，你已经把开局和分工安排好了。"},
+        "intel": {"title": "情报分析位", "detail": "你喜欢先搞懂规则和线索。别人靠感觉往前冲，你负责指出哪里值得试、哪里别浪费时间。"},
+        "carry": {"title": "关键时刻输出位", "detail": "你倾向先做再说，重要环节也敢自己接。副本里最怕的就是没人动手，而你通常不会干等。"},
+        "cheer": {"title": "队伍气氛位", "detail": "你能把一群人变成一支队伍。提醒、鼓励和截图艾特全员，都是你的关键技能。"}
+      }
+    }
+  ]
+}

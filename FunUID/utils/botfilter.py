@@ -20,7 +20,7 @@ _FEATURE_OF_MODULE = {'funuid_fish': '钓鱼', 'funuid_woodfish': '木鱼', 'fun
     'funuid_food': '菜谱', 'funuid_daily': '每日密码', 'funuid_shop': '商店', 'funuid_sign': '签到',
     'funuid_hub': '主页', 'funuid_help': '菜单'}
 _REVIEW_ALWAYS = frozenset({'superpower_contact_master', 'superpower_review', 'superpower_pass_all',
-    'superpower_pending', 'superpower_review_pm', 'superpower_pending_pm'})
+    'superpower_pending', 'superpower_review_pm', 'superpower_pending_pm', 'superpower_refresh_today'})
 _SCOPE_CACHE: Dict[str, str] = {}
 _SCOPE_RAW: Optional[str] = None
 def _scope_table(raw: str) -> Dict[str, str]:

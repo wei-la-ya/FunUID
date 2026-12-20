@@ -32,5 +32,7 @@ def _find_plugin_root() -> Path:
         f'；题库种子与图标可能不可用')
     return fallback
 PLUGIN_ROOT: Path = _find_plugin_root()
+TURTLE_SOUP_PATH: Path = PLUGIN_ROOT / 'resources' / 'turtle_soup.json'
+FUN_TESTS_PATH: Path = PLUGIN_ROOT / 'resources' / 'fun_tests.json'
 SEED_PATH: Path = PLUGIN_ROOT / 'resources' / 'superpower_seed.json'
 ICON_PATH: Path = PLUGIN_ROOT / 'ICON.png'

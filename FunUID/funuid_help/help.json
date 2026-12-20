@@ -308,6 +308,13 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
+      },
+      {
+        "name": "刷新今日超能力",
+        "eg": "#刷新今日超能力",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
       }
     ]
   },
@@ -615,6 +622,77 @@
       {
         "name": "连续签到排行",
         "eg": "#连续签到排行",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "小游戏菜单": {
+    "desc": "棋类、闯关、反应、问答和情境推理小游戏入口",
+    "data": [
+      {
+        "name": "小游戏菜单",
+        "eg": "#小游戏菜单",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "海龟汤": {
+    "desc": "群聊共享一题，私聊个人开局；按题库线索回答是/否/无关",
+    "data": [
+      {
+        "name": "海龟汤",
+        "eg": "#海龟汤",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "提问",
+        "eg": "#问汤 这个人打嗝吗",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "猜汤底",
+        "eg": "#猜汤底 酒保用枪吓停了他的打嗝",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "提示",
+        "eg": "#海龟汤提示",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "揭晓汤底",
+        "eg": "#揭晓海龟汤",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "趣味测试": {
+    "desc": "五题情境选择，得到荒岛小队、旅行搭子或群聊副本定位结果",
+    "data": [
+      {
+        "name": "趣味测试",
+        "eg": "#趣味测试",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "开始测试",
+        "eg": "#开始趣味测试 荒岛小队角色",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
