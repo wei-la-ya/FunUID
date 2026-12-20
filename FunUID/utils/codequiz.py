@@ -332,7 +332,8 @@ async def start_formula(bot_id: str, user_id: str) -> Tuple[Optional[bytes], Lis
     hint = (f"发 `{cmd_text('答A')}` / `{cmd_text('答B')}` / `{cmd_text('答C')}` / `{cmd_text('答D')}`"
         f" 选择答案（限时 {_timeout_seconds()} 秒）。")
     title = f'## 📐 每日一题 · {FORMULA_LABEL.get(q.lang, q.lang)}'
-    content = '\n'.join([title, '', q.stem, '', *_formula_lines(q), '', hint])
+    options_text = '\n\n'.join(_formula_lines(q))
+    content = '\n'.join([title, '', q.stem, '', options_text, '', hint])
     rows = [[btn('A', '答A'), btn('B', '答B'), btn('C', '答C'), btn('D', '答D')],
         [btn('换一道', '每日一题公式'), btn('普通题', '每日一题')]]
     msgs = panel(f'{at}{content}', rows)
@@ -360,7 +361,7 @@ async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes
         lines = ['## ✅ 回答正确！' if correct else '## ❌ 回答错误！', '']
         if not correct:
             lines += [f'> 正确答案：**{q.answer}**', '']
-        lines += _formula_lines(q, letter.upper(), correct)
+        lines += ['\n\n'.join(_formula_lines(q, letter.upper(), correct))]
         if q.explanation.strip():
             lines += ['', f'> 解析：{q.explanation}']
         msgs = panel(f'{at}' + '\n'.join(lines), [[btn('再出一道', '每日一题公式'), btn('普通题', '每日一题')], [
