@@ -482,5 +482,115 @@
    "纳维-斯托克斯方程"
   ],
   "explanation": "描述温度随时间扩散的方程，$\\alpha$ 为热扩散率。"
+ },
+ {
+  "level": "hard",
+  "stem": "质量 $4\\,\\mathrm{kg}$ 的物体速度从 $2\\,\\mathrm{m/s}$ 增加到 $4\\,\\mathrm{m/s}$，合外力做的功是？",
+  "answer": "$24\\,\\mathrm{J}$",
+  "wrongs": [
+   "$12\\,\\mathrm{J}$",
+   "$48\\,\\mathrm{J}$",
+   "$8\\,\\mathrm{J}$"
+  ],
+  "explanation": "$W=\\Delta E_k=\\frac{1}{2}\\times 4\\times(4^2-2^2)=24\\,\\mathrm{J}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "质量 $2\\,\\mathrm{kg}$ 的物体以 $3\\,\\mathrm{m/s}$ 撞墙后以 $2\\,\\mathrm{m/s}$ 原路弹回，动量变化量的大小是？",
+  "answer": "$10\\,\\mathrm{kg\\cdot m/s}$",
+  "wrongs": [
+   "$2\\,\\mathrm{kg\\cdot m/s}$",
+   "$6\\,\\mathrm{kg\\cdot m/s}$",
+   "$4\\,\\mathrm{kg\\cdot m/s}$"
+  ],
+  "explanation": "取原方向为正：$\\Delta p=2\\times(-2)-2\\times3=-10\\,\\mathrm{kg\\cdot m/s}$，大小为 10。"
+ },
+ {
+  "level": "hard",
+  "stem": "起重机 $2\\,\\mathrm{s}$ 内把 $100\\,\\mathrm{kg}$ 的物体匀速提高 $5\\,\\mathrm{m}$（取 $g=10\\,\\mathrm{m/s^2}$），功率是？",
+  "answer": "$2500\\,\\mathrm{W}$",
+  "wrongs": [
+   "$500\\,\\mathrm{W}$",
+   "$5000\\,\\mathrm{W}$",
+   "$250\\,\\mathrm{W}$"
+  ],
+  "explanation": "$P=\\frac{mgh}{t}=\\frac{100\\times 10\\times 5}{2}=2500\\,\\mathrm{W}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "$3\\,\\Omega$ 与 $6\\,\\Omega$ 两个电阻串联接在 $9\\,\\mathrm{V}$ 电源上，电路中的电流是？",
+  "answer": "$1\\,\\mathrm{A}$",
+  "wrongs": [
+   "$0.5\\,\\mathrm{A}$",
+   "$2\\,\\mathrm{A}$",
+   "$3\\,\\mathrm{A}$"
+  ],
+  "explanation": "$R=3+6=9\\,\\Omega$，$I=\\frac{U}{R}=1\\,\\mathrm{A}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "点电荷 $Q=2\\times10^{-6}\\,\\mathrm{C}$，距其 $0.3\\,\\mathrm{m}$ 处的电场强度是（$k=9\\times10^{9}\\,\\mathrm{N\\cdot m^2/C^2}$）？",
+  "answer": "$2\\times10^{5}\\,\\mathrm{N/C}$",
+  "wrongs": [
+   "$6\\times10^{4}\\,\\mathrm{N/C}$",
+   "$2\\times10^{4}\\,\\mathrm{N/C}$",
+   "$6\\times10^{5}\\,\\mathrm{N/C}$"
+  ],
+  "explanation": "$E=\\frac{kQ}{r^2}=\\frac{9\\times10^9\\times 2\\times10^{-6}}{0.3^2}=2\\times10^5\\,\\mathrm{N/C}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "频率为 $50\\,\\mathrm{Hz}$ 的波以 $340\\,\\mathrm{m/s}$ 传播，波长是？",
+  "answer": "$6.8\\,\\mathrm{m}$",
+  "wrongs": [
+   "$17\\,\\mathrm{m}$",
+   "$0.15\\,\\mathrm{m}$",
+   "$3.4\\,\\mathrm{m}$"
+  ],
+  "explanation": "$\\lambda=\\frac{v}{f}=\\frac{340}{50}=6.8\\,\\mathrm{m}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "光从空气射入某介质，入射角 $45^\\circ$，折射角 $30^\\circ$，该介质的折射率是？",
+  "answer": "$\\sqrt{2}$",
+  "wrongs": [
+   "$\\frac{\\sqrt{2}}{2}$",
+   "$2$",
+   "$\\sqrt{3}$"
+  ],
+  "explanation": "$n=\\frac{\\sin 45^\\circ}{\\sin 30^\\circ}=\\sqrt{2}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "物体在 $3\\,\\mathrm{s}$ 内速度从 $5\\,\\mathrm{m/s}$ 匀减速到 $2\\,\\mathrm{m/s}$，加速度的大小是？",
+  "answer": "$1\\,\\mathrm{m/s^2}$",
+  "wrongs": [
+   "$3\\,\\mathrm{m/s^2}$",
+   "$7\\,\\mathrm{m/s^2}$",
+   "$\\frac{3}{5}\\,\\mathrm{m/s^2}$"
+  ],
+  "explanation": "$a=\\frac{\\Delta v}{\\Delta t}=\\frac{2-5}{3}=-1\\,\\mathrm{m/s^2}$，大小为 1。"
+ },
+ {
+  "level": "hard",
+  "stem": "小球以 $10\\,\\mathrm{m/s}$ 水平抛出，$2\\,\\mathrm{s}$ 后水平位移是（不计阻力）？",
+  "answer": "$20\\,\\mathrm{m}$",
+  "wrongs": [
+   "$10\\,\\mathrm{m}$",
+   "$5\\,\\mathrm{m}$",
+   "$40\\,\\mathrm{m}$"
+  ],
+  "explanation": "水平方向匀速运动：$x=v_0t=10\\times 2=20\\,\\mathrm{m}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "$2\\,\\mathrm{kg}$ 的水温度升高 $10^\\circ\\mathrm{C}$ 吸收的热量是（$c=4.2\\times10^3\\,\\mathrm{J/(kg\\cdot^\\circ C)}$）？",
+  "answer": "$8.4\\times10^4\\,\\mathrm{J}$",
+  "wrongs": [
+   "$4.2\\times10^4\\,\\mathrm{J}$",
+   "$8.4\\times10^3\\,\\mathrm{J}$",
+   "$1.68\\times10^5\\,\\mathrm{J}$"
+  ],
+  "explanation": "$Q=cm\\Delta t=4.2\\times10^3\\times 2\\times 10=8.4\\times10^4\\,\\mathrm{J}$。"
  }
 ]

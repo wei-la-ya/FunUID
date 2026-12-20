@@ -416,5 +416,137 @@
    "拉普拉斯算子"
   ],
   "explanation": "向量场的旋度，描述场的旋转程度，结果仍是向量场。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\lim_{x\\to 0}\\frac{e^{2x}-1}{x}$$\n\n等于？",
+  "answer": "$2$",
+  "wrongs": [
+   "$1$",
+   "$e$",
+   "$e^2$"
+  ],
+  "explanation": "$\\frac{e^{2x}-1}{2x}\\to1$，所以原式趋于 2。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\int_0^{\\pi/4}\\sec^2 x\\,dx$$\n\n等于？",
+  "answer": "$1$",
+  "wrongs": [
+   "$\\frac{\\pi}{4}$",
+   "$\\sqrt{2}$",
+   "$2$"
+  ],
+  "explanation": "$(\\tan x)'=\\sec^2 x$，$\\tan\\frac{\\pi}{4}-\\tan 0=1$。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\int_0^1\\frac{1}{\\sqrt{1-x^2}}\\,dx$$\n\n等于？",
+  "answer": "$\\frac{\\pi}{2}$",
+  "wrongs": [
+   "$\\frac{\\pi}{4}$",
+   "$\\pi$",
+   "$1$"
+  ],
+  "explanation": "原函数 $\\arcsin x$，$\\arcsin 1=\\frac{\\pi}{2}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\int_0^{\\infty}xe^{-x}\\,dx$$\n\n等于？",
+  "answer": "$1$",
+  "wrongs": [
+   "$e$",
+   "$0$",
+   "$\\infty$"
+  ],
+  "explanation": "分部积分得原函数 $-(x+1)e^{-x}$，代入得 1。"
+ },
+ {
+  "level": "hard",
+  "stem": "$e^x$ 在 $x=0$ 处的泰勒展开式中，$x^5$ 项的系数是？",
+  "answer": "$\\frac{1}{120}$",
+  "wrongs": [
+   "$\\frac{1}{24}$",
+   "$\\frac{1}{5}$",
+   "$\\frac{1}{60}$"
+  ],
+  "explanation": "$e^x=\\sum\\frac{x^n}{n!}$，$x^5$ 项系数为 $\\frac{1}{5!}=\\frac{1}{120}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\sum_{n=1}^{\\infty}\\frac{x^n}{n}$$\n\n的收敛半径是？",
+  "answer": "$1$",
+  "wrongs": [
+   "$\\frac{1}{2}$",
+   "$2$",
+   "$\\infty$"
+  ],
+  "explanation": "比值法：$\\frac{n}{n+1}\\to1$，收敛半径 $R=1$。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\sum_{n=1}^{\\infty}\\frac{1}{n^p}$$\n\n收敛的条件是？",
+  "answer": "$p>1$",
+  "wrongs": [
+   "$p\\ge 1$",
+   "$0<p<1$",
+   "$p>0$"
+  ],
+  "explanation": "$p$-级数当且仅当 $p>1$ 时收敛，$p=1$ 为调和级数发散。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\sum_{n=1}^{\\infty}\\frac{n}{2^n}$$\n\n等于？",
+  "answer": "$2$",
+  "wrongs": [
+   "$1$",
+   "$4$",
+   "$\\frac{3}{2}$"
+  ],
+  "explanation": "利用 $\\sum nx^n=\\frac{x}{(1-x)^2}$，代入 $x=\\frac{1}{2}$ 得 2。"
+ },
+ {
+  "level": "hard",
+  "stem": "曲线 $y=e^x$ 在 $x=0$ 处的切线方程是？",
+  "answer": "$y=x+1$",
+  "wrongs": [
+   "$y=ex$",
+   "$y=x$",
+   "$y=-x+1$"
+  ],
+  "explanation": "$y(0)=1$，斜率 $y'(0)=1$，切线为 $y-1=x$。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\frac{d}{dx}\\sqrt{x^2+1}$$\n\n等于？",
+  "answer": "$\\frac{x}{\\sqrt{x^2+1}}$",
+  "wrongs": [
+   "$\\frac{1}{\\sqrt{x^2+1}}$",
+   "$\\frac{2x}{\\sqrt{x^2+1}}$",
+   "$\\frac{x^2}{2\\sqrt{x^2+1}}$"
+  ],
+  "explanation": "链式法则：$\\frac{1}{2\\sqrt{x^2+1}}\\cdot 2x=\\frac{x}{\\sqrt{x^2+1}}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\int_0^1\\frac{1}{\\sqrt x}\\,dx$$\n\n等于？",
+  "answer": "$2$",
+  "wrongs": [
+   "$1$",
+   "$\\frac{1}{2}$",
+   "发散"
+  ],
+  "explanation": "原函数 $2\\sqrt x$，在 0 到 1 上的增量为 2。"
+ },
+ {
+  "level": "hard",
+  "stem": "曲线 $y=\\sqrt{x}$（$0\\le x\\le 1$）与 $x$ 轴围成的图形绕 $x$ 轴旋转一周，所得旋转体的体积是？",
+  "answer": "$\\frac{\\pi}{2}$",
+  "wrongs": [
+   "$\\frac{\\pi}{4}$",
+   "$\\pi$",
+   "$\\frac{1}{2}$"
+  ],
+  "explanation": "$V=\\pi\\int_0^1 y^2\\,dx=\\pi\\int_0^1 x\\,dx=\\frac{\\pi}{2}$。"
  }
 ]
