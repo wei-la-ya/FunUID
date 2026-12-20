@@ -18,7 +18,8 @@ _FEATURE_OF_MODULE = {'funuid_fish': '钓鱼', 'funuid_woodfish': '木鱼', 'fun
     'funuid_rps': '猜拳', 'funuid_chiral': '手性碳', 'funuid_dailyquiz': '每日一题', 'funuid_g2048': '2048',
     'funuid_mine': '扫雷', 'funuid_point24': '24点', 'funuid_idiom': '成语接龙', 'funuid_superpower': '超能力',
     'funuid_food': '菜谱', 'funuid_daily': '每日密码', 'funuid_shop': '商店', 'funuid_sign': '签到',
-    'funuid_hub': '主页', 'funuid_help': '菜单'}
+    'funuid_hub': '主页', 'funuid_help': '菜单', 'funuid_doro': 'Doro结局', 'funuid_quiz': '趣味测试',
+    'funuid_soup': '海龟汤'}
 _REVIEW_ALWAYS = frozenset({'superpower_contact_master', 'superpower_review', 'superpower_pass_all',
     'superpower_pending', 'superpower_review_pm', 'superpower_pending_pm', 'superpower_refresh_today'})
 _SCOPE_CACHE: Dict[str, str] = {}

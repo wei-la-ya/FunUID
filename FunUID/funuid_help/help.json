@@ -641,7 +641,7 @@
     ]
   },
   "海龟汤": {
-    "desc": "群聊共享一题，私聊个人开局；按题库线索回答是/否/无关",
+    "desc": "15 道题，群聊共享一题、私聊个人开局；可点示例提问填入命令",
     "data": [
       {
         "name": "海龟汤",
@@ -681,21 +681,54 @@
     ]
   },
   "趣味测试": {
-    "desc": "五题情境选择，得到荒岛小队、旅行搭子或群聊副本定位结果",
+    "desc": "趣测入口；含人格探索、情境冒险、社交趣味分类，逐题按钮作答，每人独立一局",
     "data": [
       {
-        "name": "趣味测试",
-        "eg": "#趣味测试",
+        "name": "趣测",
+        "eg": "#趣测",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
-        "name": "开始测试",
-        "eg": "#开始趣味测试 荒岛小队角色",
+        "name": "随机测试",
+        "eg": "#趣测随机 人格",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
+      },
+      {
+        "name": "开始指定测试",
+        "eg": "#趣测开始 快速MBTI测试",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "退出测试",
+        "eg": "#趣测退出",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "Doro结局": {
+    "desc": "每人每天固定抽取一个结局，展示配图；图片通过 CNB 外置资源库同步",
+    "data": [
+      {
+        "name": "今日Doro结局",
+        "eg": "#今日Doro结局",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "同步Doro资源（主人）",
+        "eg": "#同步Doro资源",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
       }
     ]
   },

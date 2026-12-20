@@ -16,7 +16,7 @@ MINIGAME_GROUPS: Sequence[Tuple[str, Sequence[Feature]]] = (
     ('🧩 闯关练习', (('2048', '2048'), ('扫雷', '扫雷'), ('舒尔特', '开始训练'))),
     ('⚡ 反应抢答', (('找守岸人', '找守岸人'), ('24点', '24点'), ('成语接龙', '成语接龙'))),
     ('❓ 知识问答', (('每日一题', '每日一题'), ('公式题', '每日一题公式'), ('手性碳', '手性碳'))),
-    ('🐢 情境推理', (('海龟汤', '海龟汤'), ('趣味测试', '趣味测试'))),
+    ('🐢 情境推理', (('海龟汤', '海龟汤'), ('趣测', '趣测'))),
 )
 def _rows(features: Sequence[Feature], per_row: int=3) -> List[List]:
     rows: List[List] = []
@@ -26,8 +26,14 @@ def _rows(features: Sequence[Feature], per_row: int=3) -> List[List]:
     return rows
 def menu_messages() -> List[Message]:
     content = f"## 🎏 娱乐菜单\n{inline_md('小游戏', '小游戏菜单')}"
-    rows = _rows(ECONOMY) + _rows(DAILY) + _rows(SKILL) + _rows(ACCOUNT)
-    return panel(with_feedback(content), rows[:5])
+    rows = [
+        [btn('钓鱼', '抛竿'), btn('木鱼', '木鱼'), btn('签到', '签到'), btn('商店', '商店')],
+        [btn('小猪', '今日小猪'), btn('能力', '今日超能力'), btn('吃啥', '吃什么'), btn('密码', '每日密码')],
+        [btn('谐音梗', '谐音梗挑战'), btn('世界事件', '世界事件')],
+        [btn('Doro结局', '今日Doro结局'), btn('积分', '我的积分')],
+        [btn('进度', '首页'), btn('功德', '功德榜')],
+    ]
+    return panel(with_feedback(content), rows)
 def minigame_menu_messages() -> List[Message]:
     descriptions = '\n'.join((f'> {name}' for name, _features in MINIGAME_GROUPS))
     rows: List[List] = []

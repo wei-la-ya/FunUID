@@ -48,7 +48,7 @@ ROUNDS: Dict[Tuple[str, str], SoupRound] = {}
 TASKS = TaskGroup('海龟汤')
 _BANK: Optional[SoupBank] = None
 _IDLE_SECONDS = 900
-_NEGATION = ('不是', '并非', '没有', '没', '不曾', '未', '不')
+_NEGATION = ('不是', '并非', '没有', '没', '不曾', '未', '不会', '不需要', '不能')
 def _bank() -> SoupBank:
     global _BANK
     if _BANK is None:
@@ -67,8 +67,9 @@ def _was_negated(question: str, term: str, index: int) -> bool:
     term_index = cleaned.find(term)
     if term_index < 0:
         term_index = index
-    before = cleaned[:term_index]
-    return any(before.endswith(marker) or marker in before[-6:] for marker in _NEGATION)
+    before = cleaned[max(0, term_index - 8):term_index]
+    after = cleaned[term_index + len(term):term_index + len(term) + 6]
+    return any(marker in before or marker in after for marker in _NEGATION)
 def _fact_answer(puzzle: SoupPuzzle, question: str) -> Optional[SoupAnswer]:
     normalized = _normalize(question)
     matches: List[Tuple[int, SoupAnswer, str, int]] = []
@@ -94,6 +95,7 @@ def _key(bot_id: str, user_id: str, group_id: str) -> Tuple[str, str]:
     return (str(bot_id), f'g:{group_id}' if group_id else f'u:{user_id}')
 def _controls(round_: SoupRound) -> List[List]:
     return [[btn('💬 提问', '问汤 ', enter=False), btn('🎯 猜汤底', '猜汤底 ', enter=False)], [
+        btn('试问示例', f'问汤 {round_.puzzle.sample_question}', enter=False)], [
         btn('💡 提示', '海龟汤提示'), btn('🏁 揭晓汤底', f'揭晓海龟汤 {round_.token}', owner=round_.starter_id)]]
 def _round_panel(round_: SoupRound, content: str) -> List[Message]:
     return panel(content, _controls(round_))

@@ -3,6 +3,7 @@
     {
       "id": "island_team",
       "name": "荒岛小队角色",
+      "category": "adventure",
       "description": "五个选择，看看你在临时小队里会负责什么。",
       "questions": [
         {"text": "醒来发现自己和几个人困在海岛上，你先做什么？", "options": [
@@ -31,6 +32,7 @@
     {
       "id": "weekend_trip",
       "name": "周末旅行搭子",
+      "category": "social",
       "description": "选完五题，看看朋友旅行时最该把哪件事交给你。",
       "questions": [
         {"text": "临时决定周末出门，你第一件事会？", "options": [
@@ -59,6 +61,7 @@
     {
       "id": "group_quest",
       "name": "群聊副本定位",
+      "category": "social",
       "description": "假设群友突然组队开副本，五个选择决定你的队伍定位。",
       "questions": [
         {"text": "队伍刚集合，大家都在等别人开口。", "options": [
@@ -82,6 +85,93 @@
         "intel": {"title": "情报分析位", "detail": "你喜欢先搞懂规则和线索。别人靠感觉往前冲，你负责指出哪里值得试、哪里别浪费时间。"},
         "carry": {"title": "关键时刻输出位", "detail": "你倾向先做再说，重要环节也敢自己接。副本里最怕的就是没人动手，而你通常不会干等。"},
         "cheer": {"title": "队伍气氛位", "detail": "你能把一群人变成一支队伍。提醒、鼓励和截图艾特全员，都是你的关键技能。"}
+      }
+    },
+    {
+      "id": "energy_style",
+      "name": "你的充电方式",
+      "category": "personality",
+      "description": "做五个日常选择，看看什么最能帮你恢复好心情。",
+      "questions": [
+        {"text": "难得有一个完全空闲的晚上，你最想？", "options": [
+          {"text": "安静待着，按自己的节奏做事", "type": "quiet"}, {"text": "约熟悉的人聊聊天", "type": "people"},
+          {"text": "做点东西，完成一个小目标", "type": "maker"}, {"text": "出门走走换个环境", "type": "motion"}]},
+        {"text": "忙完一周后，哪种安排最舒服？", "options": [
+          {"text": "关掉提醒，留一段独处时间", "type": "quiet"}, {"text": "和朋友吃顿饭", "type": "people"},
+          {"text": "整理房间或修好拖了很久的小东西", "type": "maker"}, {"text": "去公园或街区散步", "type": "motion"}]},
+        {"text": "遇到一个新爱好，你最容易被什么吸引？", "options": [
+          {"text": "可以自己慢慢研究", "type": "quiet"}, {"text": "能和别人一起体验", "type": "people"},
+          {"text": "能亲手做出作品", "type": "maker"}, {"text": "需要活动身体或探索地点", "type": "motion"}]},
+        {"text": "临时计划取消了，你通常会？", "options": [
+          {"text": "正好享受自己的时间", "type": "quiet"}, {"text": "看看能不能约另一个朋友", "type": "people"},
+          {"text": "把空出来的时间用来做事", "type": "maker"}, {"text": "临时找个地方去逛逛", "type": "motion"}]},
+        {"text": "你觉得自己恢复状态最快的时刻是？", "options": [
+          {"text": "没人催我，安静待一会儿", "type": "quiet"}, {"text": "有人认真听我说话", "type": "people"},
+          {"text": "看见自己把一件事完成了", "type": "maker"}, {"text": "走出去后发现了新鲜东西", "type": "motion"}]}
+      ],
+      "results": {
+        "quiet": {"title": "安静续航型", "detail": "你需要留白来恢复能量。给自己一点不被打断的时间，往往比把日程塞满更管用。"},
+        "people": {"title": "陪伴充电型", "detail": "舒服的交流能给你补充能量。几个聊得来的人，比一大群热闹更适合你。"},
+        "maker": {"title": "完成感充电型", "detail": "动手做完一件小事会让你重新有劲。你喜欢看见想法落地，也擅长一点点把事情推进。"},
+        "motion": {"title": "探索充电型", "detail": "换个地方、走一段路，你的状态就容易松动起来。新鲜感是你的移动电源。"}
+      }
+    },
+    {
+      "id": "chat_vibe",
+      "name": "群聊气氛担当",
+      "category": "social",
+      "description": "假设群里突然有了新话题，看看大家最容易把哪种任务交给你。",
+      "questions": [
+        {"text": "群里突然安静了很久，你会？", "options": [
+          {"text": "丢个表情包试试水温", "type": "meme"}, {"text": "发起一个大家都能参与的话题", "type": "host"},
+          {"text": "私聊问问最近比较安静的朋友", "type": "listener"}, {"text": "分享一个刚发现的新东西", "type": "spark"}]},
+        {"text": "大家约活动时，最常见的情况是？", "options": [
+          {"text": "我负责把聊天变成梗", "type": "meme"}, {"text": "我整理时间地点和人数", "type": "host"},
+          {"text": "我留意谁还没表达意见", "type": "listener"}, {"text": "我提出一个意料之外的方案", "type": "spark"}]},
+        {"text": "朋友发来一条很长的烦恼消息，你会先？", "options": [
+          {"text": "找个合适的玩笑让他喘口气", "type": "meme"}, {"text": "帮他把问题拆成几步", "type": "host"},
+          {"text": "先听完，确认他现在最在意什么", "type": "listener"}, {"text": "分享一个新的看法或可能性", "type": "spark"}]},
+        {"text": "聚会出现冷场时，你更可能？", "options": [
+          {"text": "翻出一个旧梗", "type": "meme"}, {"text": "安排下一轮游戏", "type": "host"},
+          {"text": "和落单的人聊起来", "type": "listener"}, {"text": "提议换个地方或玩法", "type": "spark"}]},
+        {"text": "朋友们会因为什么想到你？", "options": [
+          {"text": "你发的东西总能逗笑人", "type": "meme"}, {"text": "有你在，事情比较容易成", "type": "host"},
+          {"text": "你真的会认真听", "type": "listener"}, {"text": "你总能带来新点子", "type": "spark"}]}
+      ],
+      "results": {
+        "meme": {"title": "表情包投手", "detail": "你很会抓住聊天里的笑点。一个贴切的梗，能让大家重新接上话。"},
+        "host": {"title": "活动发起人", "detail": "你擅长把“有空聚聚”变成确定的时间地点。群聊里有你，计划更容易真的发生。"},
+        "listener": {"title": "认真倾听位", "detail": "你会注意到话题之外的人和情绪。别人愿意找你，是因为你听得进去。"},
+        "spark": {"title": "新话题点火器", "detail": "你常能带来新鲜话题和意外点子。只要开个头，群里的讨论就有机会拐进好玩的方向。"}
+      }
+    },
+    {
+      "id": "fantasy_party",
+      "name": "奇幻小队职业",
+      "category": "adventure",
+      "description": "五个选择，测测你进奇幻小队后最像哪种队友。",
+      "questions": [
+        {"text": "小队来到一扇上锁的古门前，你会？", "options": [
+          {"text": "研究铭文和机关规律", "type": "tactician"}, {"text": "确认队友状态并分配补给", "type": "healer"},
+          {"text": "先找门外有没有别的入口", "type": "scout"}, {"text": "拆开旁边的旧装置看看", "type": "tinkerer"}]},
+        {"text": "前方传来动静，大家都停下来了。", "options": [
+          {"text": "安排站位再观察", "type": "tactician"}, {"text": "提醒大家互相照看", "type": "healer"},
+          {"text": "轻声靠近确认情况", "type": "scout"}, {"text": "做个小装置试探前方", "type": "tinkerer"}]},
+        {"text": "队伍找到一张看不懂的地图。", "options": [
+          {"text": "对照地形找出最稳的路线", "type": "tactician"}, {"text": "先确认所有人都准备好了", "type": "healer"},
+          {"text": "去附近高处看看地标", "type": "scout"}, {"text": "用工具把地图上的标记补全", "type": "tinkerer"}]},
+        {"text": "装备突然出了问题，你会？", "options": [
+          {"text": "先判断它对计划有什么影响", "type": "tactician"}, {"text": "确认有没有人因此受伤", "type": "healer"},
+          {"text": "找材料和安全的替代路线", "type": "scout"}, {"text": "马上动手修理", "type": "tinkerer"}]},
+        {"text": "冒险结束后，队友最感谢你做了什么？", "options": [
+          {"text": "关键时刻想清楚了下一步", "type": "tactician"}, {"text": "让大家都能安心继续", "type": "healer"},
+          {"text": "提前发现了容易错过的线索", "type": "scout"}, {"text": "把坏掉的装备救了回来", "type": "tinkerer"}]}
+      ],
+      "results": {
+        "tactician": {"title": "战术规划师", "detail": "你习惯先看清局面再行动。团队遇到岔路时，你能帮大家找到下一步。"},
+        "healer": {"title": "队伍守护者", "detail": "你会留意队友的状态，让大家有余力继续走下去。可靠的照顾也是冒险能力。"},
+        "scout": {"title": "前路探索者", "detail": "你乐于发现新路线和容易忽略的线索。队伍的视野常常从你的发现开始变宽。"},
+        "tinkerer": {"title": "奇物修理师", "detail": "你相信坏掉的东西还有办法。工具、机关和临时材料到了你手上，总能再试出一种解法。"}
       }
     }
   ]
