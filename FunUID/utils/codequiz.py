@@ -52,6 +52,7 @@ class Question:
     stem: str = ''
     stem_image: Optional[bytes] = None
     formula: bool = False
+    level: str = ''
 EXEC_LANGS: Tuple[str, ...] = ()
 LANGS = ('js', 'python', 'rust', 'go', 'java', 'php', 'c', 'cpp', 'csharp', 'sql', 'latex', 'chinese', 'math',
     'advmath', 'english', 'history', 'biology', 'chemistry', 'physics')
@@ -245,17 +246,26 @@ def load_formula_templates() -> Dict[str, List[Dict]]:
         cache[lang] = merged
     _FORMULA_CACHE = cache
     return cache
-def _generate_formula(lang: str) -> Optional[Question]:
+def _formula_easy_rate() -> float:
+    return min(100, max(0, cfg_int('dailyquiz_formula_easy_rate'))) / 100
+def _pick_formula_tpl(tpls: List[Dict], easy_rate: float) -> Dict:
+    easy = [t for t in tpls if t.get('level') == 'easy']
+    hard = [t for t in tpls if t.get('level') != 'easy']
+    pool = tpls
+    if easy and hard:
+        pool = easy if random.random() < easy_rate else hard
+    return random.choice(pool)
+def _generate_formula(lang: str, easy_rate: Optional[float]=None) -> Optional[Question]:
     tpls = load_formula_templates().get(lang) or []
     if not tpls:
         return None
-    tpl = random.choice(tpls)
+    tpl = _pick_formula_tpl(tpls, _formula_easy_rate() if easy_rate is None else easy_rate)
     if tpl.get('answer') is None:
         return None
     options, answer = _shuffle(str(tpl['answer']), [str(w) for w in tpl.get('wrongs') or []])
     return Question(lang=lang, title=tpl.get('title') or '选出正确的答案', code='', options=options, answer=answer,
         explanation=tpl.get('explanation', ''), mode='preset', started_at=time.monotonic(),
-        stem=tpl.get('stem', ''), formula=True)
+        stem=tpl.get('stem', ''), formula=True, level=str(tpl.get('level') or ''))
 async def generate_formula() -> Optional[Question]:
     bank = await asyncio.to_thread(load_formula_templates)
     langs = [lg for lg in FORMULA_LANGS if bank.get(lg)]

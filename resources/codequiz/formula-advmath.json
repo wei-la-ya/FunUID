@@ -240,5 +240,181 @@
    "$0$"
   ],
   "explanation": "分部积分得原函数 $(x-1)e^x$，代入上下限得 1。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$e^{i\\theta}=\\cos\\theta+i\\sin\\theta$$\n\n这是？",
+  "answer": "欧拉公式",
+  "wrongs": [
+   "棣莫弗公式",
+   "和角公式",
+   "傅里叶变换"
+  ],
+  "explanation": "把复指数与三角函数联系起来的欧拉公式；$\\theta=\\pi$ 时得到 $e^{i\\pi}+1=0$。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\sum_{n=0}^{\\infty}\\frac{f^{(n)}(a)}{n!}(x-a)^n$$\n\n这是？",
+  "answer": "泰勒级数",
+  "wrongs": [
+   "麦克劳林级数",
+   "傅里叶级数",
+   "洛朗级数"
+  ],
+  "explanation": "在 $x=a$ 处展开的泰勒级数；$a=0$ 时的特例称为麦克劳林级数。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$f(x)=\\frac{a_0}{2}+\\sum_{n=1}^{\\infty}\\left(a_n\\cos\\frac{n\\pi x}{L}+b_n\\sin\\frac{n\\pi x}{L}\\right)$$\n\n这是？",
+  "answer": "傅里叶级数",
+  "wrongs": [
+   "泰勒级数",
+   "洛朗级数",
+   "拉普拉斯变换"
+  ],
+  "explanation": "将周期函数展开为正弦、余弦函数的无穷级数。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\hat f(\\xi)=\\int_{-\\infty}^{\\infty}f(x)e^{-2\\pi i x\\xi}\\,dx$$\n\n这是？",
+  "answer": "傅里叶变换",
+  "wrongs": [
+   "拉普拉斯变换",
+   "泰勒展开",
+   "留数定理"
+  ],
+  "explanation": "把函数从时域变到频域的傅里叶变换（频率形式）。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$F(s)=\\int_{0}^{\\infty}f(t)e^{-st}\\,dt$$\n\n这是？",
+  "answer": "拉普拉斯变换",
+  "wrongs": [
+   "傅里叶变换",
+   "拉普拉斯方程",
+   "Z 变换"
+  ],
+  "explanation": "单边拉普拉斯变换，可把微分方程化为代数方程。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\nabla^2\\varphi=0$$\n\n这是？",
+  "answer": "拉普拉斯方程",
+  "wrongs": [
+   "泊松方程",
+   "波动方程",
+   "热传导方程"
+  ],
+  "explanation": "拉普拉斯方程；当右端有源项 $\\frac{\\rho}{\\varepsilon_0}$ 时是泊松方程。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\iiint_{V}\\nabla\\cdot\\mathbf F\\,dV=\\iint_{\\partial V}\\mathbf F\\cdot d\\mathbf S$$\n\n这是？",
+  "answer": "高斯散度定理",
+  "wrongs": [
+   "斯托克斯定理",
+   "格林公式",
+   "高斯定律"
+  ],
+  "explanation": "把向量场散度的体积分化为边界曲面上的通量积分。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\oint_{\\partial\\Sigma}\\mathbf F\\cdot d\\mathbf r=\\iint_{\\Sigma}(\\nabla\\times\\mathbf F)\\cdot d\\mathbf S$$\n\n这是？",
+  "answer": "斯托克斯定理",
+  "wrongs": [
+   "高斯散度定理",
+   "格林公式",
+   "拉格朗日中值定理"
+  ],
+  "explanation": "沿闭合曲线的线积分等于曲面上旋度的面积分。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\oint_{\\partial D}(L\\,dx+M\\,dy)=\\iint_{D}\\left(\\frac{\\partial M}{\\partial x}-\\frac{\\partial L}{\\partial y}\\right)dx\\,dy$$\n\n这是？",
+  "answer": "格林公式",
+  "wrongs": [
+   "斯托克斯定理",
+   "高斯散度定理",
+   "牛顿-莱布尼茨公式"
+  ],
+  "explanation": "平面区域上的二重积分与边界曲线积分之间的关系。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$f(a)=\\frac{1}{2\\pi i}\\oint_{\\gamma}\\frac{f(z)}{z-a}\\,dz$$\n\n这是？",
+  "answer": "柯西积分公式",
+  "wrongs": [
+   "留数定理",
+   "柯西-施瓦茨不等式",
+   "柯西中值定理"
+  ],
+  "explanation": "解析函数在区域内部的值由边界上的积分决定。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\oint_{\\gamma}f(z)\\,dz=2\\pi i\\sum_{k}\\mathrm{Res}(f,z_k)$$\n\n这是？",
+  "answer": "留数定理",
+  "wrongs": [
+   "柯西积分公式",
+   "格林公式",
+   "柯西中值定理"
+  ],
+  "explanation": "闭合路径上的复积分等于路径内各奇点留数之和的 $2\\pi i$ 倍。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\frac{d}{dt}\\frac{\\partial L}{\\partial\\dot q}-\\frac{\\partial L}{\\partial q}=0$$\n\n这是？",
+  "answer": "欧拉-拉格朗日方程",
+  "wrongs": [
+   "哈密顿正则方程",
+   "牛顿第二定律",
+   "纳维-斯托克斯方程"
+  ],
+  "explanation": "变分原理给出的分析力学基本方程，$L$ 为拉格朗日量。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$f'(c)=\\frac{f(b)-f(a)}{b-a}$$\n\n这是？",
+  "answer": "拉格朗日中值定理",
+  "wrongs": [
+   "罗尔定理",
+   "柯西中值定理",
+   "泰勒公式"
+  ],
+  "explanation": "在开区间内至少存在一点 $c$，其切线斜率等于两端点连线的斜率。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\int_{-\\infty}^{\\infty}e^{-x^2}\\,dx$$\n\n等于？",
+  "answer": "$\\sqrt{\\pi}$",
+  "wrongs": [
+   "$\\pi$",
+   "$\\frac{\\sqrt{\\pi}}{2}$",
+   "$\\frac{\\pi}{2}$"
+  ],
+  "explanation": "高斯积分 $\\int_{-\\infty}^{\\infty}e^{-x^2}dx=\\sqrt{\\pi}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\nabla\\cdot\\mathbf F=\\frac{\\partial P}{\\partial x}+\\frac{\\partial Q}{\\partial y}+\\frac{\\partial R}{\\partial z}$$\n\n这是？",
+  "answer": "散度",
+  "wrongs": [
+   "旋度",
+   "梯度",
+   "通量"
+  ],
+  "explanation": "向量场 $\\mathbf F=(P,Q,R)$ 的散度，结果是一个标量场。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\nabla\\times\\mathbf F=\\left(\\frac{\\partial R}{\\partial y}-\\frac{\\partial Q}{\\partial z},\\ \\frac{\\partial P}{\\partial z}-\\frac{\\partial R}{\\partial x},\\ \\frac{\\partial Q}{\\partial x}-\\frac{\\partial P}{\\partial y}\\right)$$\n\n这是？",
+  "answer": "旋度",
+  "wrongs": [
+   "散度",
+   "梯度",
+   "拉普拉斯算子"
+  ],
+  "explanation": "向量场的旋度，描述场的旋转程度，结果仍是向量场。"
  }
 ]

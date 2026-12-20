@@ -295,5 +295,192 @@
    "$\\pi\\,\\mathrm{s}$"
   ],
   "explanation": "$T=2\\pi\\sqrt{\\frac{l}{g}}=2\\pi\\sqrt{\\frac{1}{\\pi^2}}=2\\,\\mathrm{s}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\vec F=q\\left(\\vec E+\\vec v\\times\\vec B\\right)$$\n\n这是？",
+  "answer": "洛伦兹力",
+  "wrongs": [
+   "安培力",
+   "库仑力",
+   "向心力"
+  ],
+  "explanation": "运动电荷在电磁场中受到的力：电场分量 $q\\vec E$ 加磁场分量 $q\\vec v\\times\\vec B$。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$i\\hbar\\frac{\\partial}{\\partial t}\\Psi(\\mathbf r,t)=\\left[-\\frac{\\hbar^2}{2m}\\nabla^2+V(\\mathbf r)\\right]\\Psi(\\mathbf r,t)$$\n\n这是？",
+  "answer": "薛定谔方程",
+  "wrongs": [
+   "狄拉克方程",
+   "克莱因-戈登方程",
+   "麦克斯韦方程组"
+  ],
+  "explanation": "含时薛定谔方程，描述非相对论量子态随时间的演化。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$(i\\gamma^{\\mu}\\partial_{\\mu}-m)\\psi=0$$\n\n这是？",
+  "answer": "狄拉克方程",
+  "wrongs": [
+   "克莱因-戈登方程",
+   "薛定谔方程",
+   "泡利方程"
+  ],
+  "explanation": "相对论性电子方程（自然单位制 $\\hbar=c=1$），自旋自然包含其中。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\nabla\\cdot\\mathbf E=\\frac{\\rho}{\\varepsilon_0}$$\n\n$$\\nabla\\cdot\\mathbf B=0$$\n\n$$\\nabla\\times\\mathbf E=-\\frac{\\partial\\mathbf B}{\\partial t}$$\n\n$$\\nabla\\times\\mathbf B=\\mu_0\\mathbf J+\\mu_0\\varepsilon_0\\frac{\\partial\\mathbf E}{\\partial t}$$\n\n这组方程是？",
+  "answer": "麦克斯韦方程组",
+  "wrongs": [
+   "洛伦兹方程组",
+   "纳维-斯托克斯方程",
+   "薛定谔方程组"
+  ],
+  "explanation": "电磁学基本方程组：高斯定律、磁场无源、法拉第电磁感应定律和安培-麦克斯韦定律。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\nabla\\times\\mathbf B=\\mu_0\\mathbf J+\\mu_0\\varepsilon_0\\frac{\\partial\\mathbf E}{\\partial t}$$\n\n这是？",
+  "answer": "安培-麦克斯韦定律",
+  "wrongs": [
+   "法拉第电磁感应定律",
+   "高斯定律",
+   "毕奥-萨伐尔定律"
+  ],
+  "explanation": "位移电流项 $\\mu_0\\varepsilon_0\\frac{\\partial\\mathbf E}{\\partial t}$ 由麦克斯韦补充，使方程组自洽。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\nabla\\times\\mathbf E=-\\frac{\\partial\\mathbf B}{\\partial t}$$\n\n这是？",
+  "answer": "法拉第电磁感应定律",
+  "wrongs": [
+   "安培环路定律",
+   "高斯定律",
+   "楞次定律"
+  ],
+  "explanation": "变化的磁场激发涡旋电场，负号体现楞次定律。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$PV=nRT$$\n\n这是？",
+  "answer": "理想气体状态方程",
+  "wrongs": [
+   "玻意耳定律",
+   "查理定律",
+   "范德华方程"
+  ],
+  "explanation": "理想气体的压强、体积、物质的量与热力学温度之间的关系。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$x'=\\gamma(x-vt),\\qquad \\gamma=\\frac{1}{\\sqrt{1-\\frac{v^2}{c^2}}}$$\n\n这是？",
+  "answer": "洛伦兹变换",
+  "wrongs": [
+   "伽利略变换",
+   "时间膨胀公式",
+   "质能方程"
+  ],
+  "explanation": "狭义相对论中沿 $x$ 轴的坐标变换，$\\gamma$ 为洛伦兹因子。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$E^2=p^2c^2+m^2c^4$$\n\n这是？",
+  "answer": "相对论能量-动量关系",
+  "wrongs": [
+   "质能方程",
+   "德布罗意关系",
+   "光电效应方程"
+  ],
+  "explanation": "总能量与动量、静质量的关系；静止时退化为 $E=mc^2$。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\Delta x\\,\\Delta p\\ge\\frac{\\hbar}{2}$$\n\n这是？",
+  "answer": "海森堡不确定性原理",
+  "wrongs": [
+   "泡利不相容原理",
+   "德布罗意关系",
+   "能量量子化条件"
+  ],
+  "explanation": "位置与动量不能同时被任意精确地确定，两者不确定度的乘积有下界。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\lambda=\\frac{h}{p}$$\n\n这是？",
+  "answer": "德布罗意关系",
+  "wrongs": [
+   "光电效应方程",
+   "普朗克能量子公式",
+   "康普顿散射公式"
+  ],
+  "explanation": "物质波波长等于普朗克常量除以动量。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\varepsilon=h\\nu$$\n\n这是？",
+  "answer": "普朗克能量子公式",
+  "wrongs": [
+   "光电效应方程",
+   "德布罗意关系",
+   "质能方程"
+  ],
+  "explanation": "光子的能量与频率成正比，$h$ 为普朗克常量。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$G_{\\mu\\nu}+\\Lambda g_{\\mu\\nu}=\\frac{8\\pi G}{c^4}T_{\\mu\\nu}$$\n\n这是？",
+  "answer": "爱因斯坦场方程",
+  "wrongs": [
+   "爱因斯坦质能方程",
+   "弗里德曼方程",
+   "薛定谔方程"
+  ],
+  "explanation": "广义相对论的核心方程，描述时空曲率与能量-动量张量的关系。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\rho\\left(\\frac{\\partial\\mathbf u}{\\partial t}+\\mathbf u\\cdot\\nabla\\mathbf u\\right)=-\\nabla p+\\mu\\nabla^2\\mathbf u+\\mathbf f$$\n\n这是？",
+  "answer": "纳维-斯托克斯方程",
+  "wrongs": [
+   "欧拉方程",
+   "伯努利方程",
+   "连续性方程"
+  ],
+  "explanation": "黏性不可压缩流体的动量方程；无黏（$\\mu=0$）时退化为欧拉方程。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\frac{d^2x}{dt^2}+\\omega^2x=0$$\n\n这是？",
+  "answer": "简谐运动微分方程",
+  "wrongs": [
+   "阻尼振动方程",
+   "受迫振动方程",
+   "波动方程"
+  ],
+  "explanation": "解为 $x=A\\cos(\\omega t+\\varphi)$，$\\omega$ 为圆频率。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\frac{\\partial^2 u}{\\partial t^2}=c^2\\nabla^2 u$$\n\n这是？",
+  "answer": "波动方程",
+  "wrongs": [
+   "热传导方程",
+   "拉普拉斯方程",
+   "泊松方程"
+  ],
+  "explanation": "以速度 $c$ 传播的波所满足的方程。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\frac{\\partial u}{\\partial t}=\\alpha\\nabla^2 u$$\n\n这是？",
+  "answer": "热传导方程",
+  "wrongs": [
+   "波动方程",
+   "拉普拉斯方程",
+   "纳维-斯托克斯方程"
+  ],
+  "explanation": "描述温度随时间扩散的方程，$\\alpha$ 为热扩散率。"
  }
 ]

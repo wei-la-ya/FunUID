@@ -153,7 +153,9 @@ CONFIG_DEFAULT: Dict[str, GSC] = {'no_global_button': GsBoolConfig(title='发送
     '连续第 30 天额外给多少积分（之后每 30 天一次）', data=50, max_value=1000), 'dailyquiz_divider': GsDivider(title=
     '每日一题', desc='代码输出选择题，移植自 Yunzai daily-question'), 'dailyquiz_enable': GsBoolConfig(title=
     '启用每日一题', desc='关闭后命令不响应', data=True), 'dailyquiz_timeout': GsIntConfig(title='答题限时（秒）', desc=
-    '超时作废需重新出题', data=120, max_value=600), 'chiral_divider': GsDivider(title='手性碳猜谜', desc=
+    '超时作废需重新出题', data=120, max_value=600), 'dailyquiz_formula_easy_rate': GsIntConfig(title=
+    '公式题简单题占比（%）', desc='每日一题公式抽到简单题的概率 0～100；难题再多也保持简单题约三成，0 = 只抽难题',
+    data=30, max_value=100), 'chiral_divider': GsDivider(title='手性碳猜谜', desc=
     '玩法移植自 koishi-plugin-chiral-carbon-verifier（MIT），只抄答题'), 'chiral_enable': GsBoolConfig(title=
     '启用手性碳', desc='关闭后手性碳命令不响应', data=True), 'chiral_api_url': GsStrConfig(title='手性碳题库 API', desc=
     '留空用默认 https://carbon.crystelf.top；第三方接口，挂了会提示稍后再试', data=''), 'chiral_timeout': GsIntConfig(

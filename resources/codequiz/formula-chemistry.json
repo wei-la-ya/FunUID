@@ -196,5 +196,93 @@
    "$\\frac{n_2}{n_1}$"
   ],
   "explanation": "同温同压下，气体体积之比等于物质的量之比（阿伏伽德罗定律）。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\left(p+\\frac{an^2}{V^2}\\right)(V-nb)=nRT$$\n\n这是？",
+  "answer": "范德华方程",
+  "wrongs": [
+   "理想气体状态方程",
+   "克拉佩龙方程",
+   "阿伦尼乌斯公式"
+  ],
+  "explanation": "对理想气体状态方程的修正，考虑了分子间作用力（$a$）和分子自身体积（$b$）。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$k=Ae^{-\\frac{E_a}{RT}}$$\n\n这是？",
+  "answer": "阿伦尼乌斯公式",
+  "wrongs": [
+   "能斯特方程",
+   "克拉佩龙方程",
+   "一级反应速率方程"
+  ],
+  "explanation": "反应速率常数随温度变化的指数关系，$E_a$ 为活化能。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$E=E^\\circ-\\frac{RT}{nF}\\ln Q$$\n\n这是？",
+  "answer": "能斯特方程",
+  "wrongs": [
+   "阿伦尼乌斯公式",
+   "吉布斯自由能公式",
+   "法拉第电解定律"
+  ],
+  "explanation": "电极电势与反应商 $Q$ 的关系，$n$ 为转移电子数。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\Delta G=\\Delta H-T\\Delta S$$\n\n这是？",
+  "answer": "吉布斯自由能公式",
+  "wrongs": [
+   "能斯特方程",
+   "盖斯定律",
+   "范特霍夫方程"
+  ],
+  "explanation": "等温等压下 $\\Delta G<0$ 时过程自发。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\Delta_r G^\\circ=-RT\\ln K^\\circ$$\n\n这是？",
+  "answer": "标准吉布斯自由能与平衡常数的关系",
+  "wrongs": [
+   "能斯特方程",
+   "阿伦尼乌斯公式",
+   "范特霍夫方程"
+  ],
+  "explanation": "用标准吉布斯自由能变求标准平衡常数。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\ln c=\\ln c_0-kt$$\n\n这是？",
+  "answer": "一级反应的速率方程",
+  "wrongs": [
+   "零级反应的速率方程",
+   "二级反应的速率方程",
+   "理想气体状态方程"
+  ],
+  "explanation": "一级反应中浓度的对数随时间线性下降。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$\\ln\\frac{p_2}{p_1}=\\frac{\\Delta H_{\\mathrm{vap}}}{R}\\left(\\frac{1}{T_1}-\\frac{1}{T_2}\\right)$$\n\n这是？",
+  "answer": "克劳修斯-克拉佩龙方程",
+  "wrongs": [
+   "范德华方程",
+   "阿伦尼乌斯公式",
+   "能斯特方程"
+  ],
+  "explanation": "描述液体饱和蒸气压随温度的变化。"
+ },
+ {
+  "level": "hard",
+  "stem": "$$m=\\frac{MQ}{zF}$$\n\n这是？",
+  "answer": "法拉第电解定律",
+  "wrongs": [
+   "能斯特方程",
+   "亨利定律",
+   "拉乌尔定律"
+  ],
+  "explanation": "电解析出物质的质量 $m$ 与通过的电量 $Q$ 成正比，$z$ 为转移电子数。"
  }
 ]
