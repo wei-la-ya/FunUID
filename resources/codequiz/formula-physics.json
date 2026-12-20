@@ -1,0 +1,299 @@
+[
+ {
+  "level": "easy",
+  "stem": "初速度为 $v_0$、加速度为 $a$ 的匀变速直线运动，经过时间 $t$ 后的速度 $v$ 等于？",
+  "answer": "$v_0+at$",
+  "wrongs": [
+   "$v_0+\\frac{1}{2}at$",
+   "$v_0+at^2$",
+   "$v_0+\\frac{1}{2}at^2$"
+  ],
+  "explanation": "速度公式：$v=v_0+at$；带 $\\frac{1}{2}at^2$ 的是位移公式。"
+ },
+ {
+  "level": "easy",
+  "stem": "质量为 $m$ 的物体受到合外力 $F$ 时，加速度 $a$ 满足？",
+  "answer": "$F=ma$",
+  "wrongs": [
+   "$F=\\frac{m}{a}$",
+   "$F=mv$",
+   "$F=\\frac{1}{2}ma^2$"
+  ],
+  "explanation": "牛顿第二定律：合外力等于质量乘加速度。"
+ },
+ {
+  "level": "easy",
+  "stem": "质量为 $m$、速度为 $v$ 的物体，动能 $E_k$ 等于？",
+  "answer": "$\\frac{1}{2}mv^2$",
+  "wrongs": [
+   "$mv^2$",
+   "$\\frac{1}{2}mv$",
+   "$mgh$"
+  ],
+  "explanation": "动能 $E_k=\\frac{1}{2}mv^2$。"
+ },
+ {
+  "level": "easy",
+  "stem": "部分电路欧姆定律中，电流 $I$ 等于？",
+  "answer": "$\\frac{U}{R}$",
+  "wrongs": [
+   "$\\frac{R}{U}$",
+   "$UR$",
+   "$\\frac{U^2}{R}$"
+  ],
+  "explanation": "欧姆定律：$I=\\frac{U}{R}$。"
+ },
+ {
+  "level": "easy",
+  "stem": "恒力 $F$ 与位移 $s$ 的夹角为 $\\theta$，该力做的功 $W$ 等于？",
+  "answer": "$Fs\\cos\\theta$",
+  "wrongs": [
+   "$Fs\\sin\\theta$",
+   "$\\frac{1}{2}Fs^2$",
+   "$Fs\\tan\\theta$"
+  ],
+  "explanation": "功等于力、位移以及二者夹角余弦的乘积。"
+ },
+ {
+  "level": "easy",
+  "stem": "质量分别为 $m_1$、$m_2$、相距 $r$ 的两质点间万有引力 $F$ 等于？",
+  "answer": "$G\\frac{m_1m_2}{r^2}$",
+  "wrongs": [
+   "$G\\frac{m_1m_2}{r}$",
+   "$G\\frac{m_1m_2}{r^3}$",
+   "$G\\frac{m_1+m_2}{r^2}$"
+  ],
+  "explanation": "万有引力与两质量乘积成正比，与距离平方成反比。"
+ },
+ {
+  "level": "easy",
+  "stem": "爱因斯坦质能方程是？",
+  "answer": "$E=mc^2$",
+  "wrongs": [
+   "$E=\\frac{1}{2}mc^2$",
+   "$E=mc$",
+   "$E=mgh$"
+  ],
+  "explanation": "质能方程：$E=mc^2$。"
+ },
+ {
+  "level": "hard",
+  "stem": "初速度为 $v_0$、加速度为 $a$ 的匀变速直线运动，时间 $t$ 内的位移 $x$ 等于？",
+  "answer": "$v_0t+\\frac{1}{2}at^2$",
+  "wrongs": [
+   "$v_0t+at^2$",
+   "$\\frac{1}{2}v_0t+at^2$",
+   "$v_0t+\\frac{1}{2}a^2t$"
+  ],
+  "explanation": "位移公式：$x=v_0t+\\frac{1}{2}at^2$。"
+ },
+ {
+  "level": "hard",
+  "stem": "匀变速直线运动中，$v^2-v_0^2$ 等于？",
+  "answer": "$2ax$",
+  "wrongs": [
+   "$ax$",
+   "$\\frac{1}{2}ax$",
+   "$2a^2x$"
+  ],
+  "explanation": "由速度公式和位移公式消去 $t$，得 $v^2-v_0^2=2ax$。"
+ },
+ {
+  "level": "hard",
+  "stem": "质点以线速度 $v$ 做半径为 $r$ 的匀速圆周运动，向心加速度 $a_n$ 等于？",
+  "answer": "$\\frac{v^2}{r}$",
+  "wrongs": [
+   "$\\frac{v}{r}$",
+   "$v^2r$",
+   "$\\frac{v^2}{r^2}$"
+  ],
+  "explanation": "向心加速度 $a_n=\\frac{v^2}{r}=\\omega^2r$。"
+ },
+ {
+  "level": "hard",
+  "stem": "质量为 $M$ 的天体，距其球心 $r$ 处做匀速圆周运动的卫星线速度 $v$ 等于？",
+  "answer": "$\\sqrt{\\frac{GM}{r}}$",
+  "wrongs": [
+   "$\\sqrt{\\frac{GM}{r^2}}$",
+   "$\\sqrt{\\frac{Gr}{M}}$",
+   "$\\frac{GM}{r}$"
+  ],
+  "explanation": "万有引力提供向心力：$G\\frac{Mm}{r^2}=m\\frac{v^2}{r}$，解得 $v=\\sqrt{\\frac{GM}{r}}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "真空中电荷量分别为 $q_1$、$q_2$、相距 $r$ 的两点电荷间静电力 $F$ 等于？",
+  "answer": "$k\\frac{q_1q_2}{r^2}$",
+  "wrongs": [
+   "$k\\frac{q_1q_2}{r}$",
+   "$k\\frac{q_1q_2}{r^3}$",
+   "$k\\frac{q_1+q_2}{r^2}$"
+  ],
+  "explanation": "库仑定律：与电荷量乘积成正比，与距离平方成反比。"
+ },
+ {
+  "level": "hard",
+  "stem": "试探电荷 $q$ 在电场中某点受到的静电力为 $F$，该点电场强度 $E$ 等于？",
+  "answer": "$\\frac{F}{q}$",
+  "wrongs": [
+   "$\\frac{q}{F}$",
+   "$Fq$",
+   "$\\frac{F}{q^2}$"
+  ],
+  "explanation": "电场强度定义式 $E=\\frac{F}{q}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "电阻率为 $\\rho$、长为 $l$、横截面积为 $S$ 的导体电阻 $R$ 等于？",
+  "answer": "$\\rho\\frac{l}{S}$",
+  "wrongs": [
+   "$\\rho\\frac{S}{l}$",
+   "$\\rho lS$",
+   "$\\frac{l}{\\rho S}$"
+  ],
+  "explanation": "电阻定律：$R=\\rho\\frac{l}{S}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "阻值为 $R_1$、$R_2$ 的两个电阻并联，总电阻 $R$ 等于？",
+  "answer": "$\\frac{R_1R_2}{R_1+R_2}$",
+  "wrongs": [
+   "$R_1+R_2$",
+   "$\\frac{R_1+R_2}{R_1R_2}$",
+   "$\\frac{R_1R_2}{R_1-R_2}$"
+  ],
+  "explanation": "并联满足 $\\frac{1}{R}=\\frac{1}{R_1}+\\frac{1}{R_2}$，通分得 $\\frac{R_1R_2}{R_1+R_2}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "长为 $L$ 的直导线通有电流 $I$，垂直放入磁感应强度为 $B$ 的匀强磁场，所受安培力 $F$ 等于？",
+  "answer": "$BIL$",
+  "wrongs": [
+   "$BIL^2$",
+   "$Bqv$",
+   "$\\frac{B}{IL}$"
+  ],
+  "explanation": "导线与磁场垂直时安培力最大，$F=BIL$。"
+ },
+ {
+  "level": "hard",
+  "stem": "单匝线圈中磁通量变化率为 $\\frac{\\Delta\\Phi}{\\Delta t}$，产生的感应电动势 $E$ 等于？",
+  "answer": "$\\frac{\\Delta\\Phi}{\\Delta t}$",
+  "wrongs": [
+   "$\\Delta\\Phi\\cdot\\Delta t$",
+   "$\\frac{\\Delta t}{\\Delta\\Phi}$",
+   "$\\Phi\\Delta t$"
+  ],
+  "explanation": "法拉第电磁感应定律：$E=n\\frac{\\Delta\\Phi}{\\Delta t}$，单匝时 $n=1$。"
+ },
+ {
+  "level": "hard",
+  "stem": "光从空气斜射入折射率为 $n$ 的介质，入射角为 $i$、折射角为 $r$，则 $n$ 等于？",
+  "answer": "$\\frac{\\sin i}{\\sin r}$",
+  "wrongs": [
+   "$\\frac{\\sin r}{\\sin i}$",
+   "$\\frac{i}{r}$",
+   "$\\sin i\\sin r$"
+  ],
+  "explanation": "折射定律：$n=\\frac{\\sin i}{\\sin r}$（光从真空或空气射入介质）。"
+ },
+ {
+  "level": "hard",
+  "stem": "摆长为 $l$ 的单摆，重力加速度为 $g$，小角度摆动周期 $T$ 等于？",
+  "answer": "$2\\pi\\sqrt{\\frac{l}{g}}$",
+  "wrongs": [
+   "$2\\pi\\sqrt{\\frac{g}{l}}$",
+   "$\\pi\\sqrt{\\frac{l}{g}}$",
+   "$\\sqrt{\\frac{l}{2\\pi g}}$"
+  ],
+  "explanation": "单摆周期公式：$T=2\\pi\\sqrt{\\frac{l}{g}}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "入射光频率为 $\\nu$、金属逸出功为 $W_0$、普朗克常量为 $h$，光电子的最大初动能 $E_k$ 等于？",
+  "answer": "$h\\nu-W_0$",
+  "wrongs": [
+   "$h\\nu+W_0$",
+   "$W_0-h\\nu$",
+   "$\\frac{h\\nu}{W_0}$"
+  ],
+  "explanation": "爱因斯坦光电效应方程：$E_k=h\\nu-W_0$。"
+ },
+ {
+  "level": "hard",
+  "stem": "理想变压器原、副线圈匝数分别为 $n_1$、$n_2$，则电压之比 $\\frac{U_1}{U_2}$ 等于？",
+  "answer": "$\\frac{n_1}{n_2}$",
+  "wrongs": [
+   "$\\frac{n_2}{n_1}$",
+   "$\\frac{n_1^2}{n_2^2}$",
+   "$\\frac{n_2^2}{n_1^2}$"
+  ],
+  "explanation": "理想变压器电压比等于匝数比：$\\frac{U_1}{U_2}=\\frac{n_1}{n_2}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "质量 $2\\,\\mathrm{kg}$ 的物体受到 $10\\,\\mathrm{N}$ 的合外力，加速度是？",
+  "answer": "$5\\,\\mathrm{m/s^2}$",
+  "wrongs": [
+   "$20\\,\\mathrm{m/s^2}$",
+   "$0.2\\,\\mathrm{m/s^2}$",
+   "$10\\,\\mathrm{m/s^2}$"
+  ],
+  "explanation": "$a=\\frac{F}{m}=\\frac{10}{2}=5\\,\\mathrm{m/s^2}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "物体从静止开始自由下落 2 s（取 $g=10\\,\\mathrm{m/s^2}$），下落高度是？",
+  "answer": "$20\\,\\mathrm{m}$",
+  "wrongs": [
+   "$10\\,\\mathrm{m}$",
+   "$40\\,\\mathrm{m}$",
+   "$5\\,\\mathrm{m}$"
+  ],
+  "explanation": "$h=\\frac{1}{2}gt^2=\\frac{1}{2}\\times 10\\times 2^2=20\\,\\mathrm{m}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "阻值 $2\\,\\Omega$ 和 $3\\,\\Omega$ 的电阻并联，总电阻是？",
+  "answer": "$1.2\\,\\Omega$",
+  "wrongs": [
+   "$5\\,\\Omega$",
+   "$2.5\\,\\Omega$",
+   "$0.2\\,\\Omega$"
+  ],
+  "explanation": "$R=\\frac{2\\times 3}{2+3}=1.2\\,\\Omega$。"
+ },
+ {
+  "level": "hard",
+  "stem": "质量 $2\\,\\mathrm{kg}$、速度 $3\\,\\mathrm{m/s}$ 的物体动能是？",
+  "answer": "$9\\,\\mathrm{J}$",
+  "wrongs": [
+   "$6\\,\\mathrm{J}$",
+   "$18\\,\\mathrm{J}$",
+   "$12\\,\\mathrm{J}$"
+  ],
+  "explanation": "$E_k=\\frac{1}{2}\\times 2\\times 3^2=9\\,\\mathrm{J}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "长 $1\\,\\mathrm{m}$ 的直导线通 $2\\,\\mathrm{A}$ 电流，垂直放入 $B=0.5\\,\\mathrm{T}$ 的匀强磁场，安培力是？",
+  "answer": "$1\\,\\mathrm{N}$",
+  "wrongs": [
+   "$0.25\\,\\mathrm{N}$",
+   "$2\\,\\mathrm{N}$",
+   "$0.5\\,\\mathrm{N}$"
+  ],
+  "explanation": "$F=BIL=0.5\\times 2\\times 1=1\\,\\mathrm{N}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "摆长 $1\\,\\mathrm{m}$ 的单摆做小角度摆动（取 $g=\\pi^2\\,\\mathrm{m/s^2}$），周期是？",
+  "answer": "$2\\,\\mathrm{s}$",
+  "wrongs": [
+   "$1\\,\\mathrm{s}$",
+   "$4\\,\\mathrm{s}$",
+   "$\\pi\\,\\mathrm{s}$"
+  ],
+  "explanation": "$T=2\\pi\\sqrt{\\frac{l}{g}}=2\\pi\\sqrt{\\frac{1}{\\pi^2}}=2\\,\\mathrm{s}$。"
+ }
+]

@@ -1,0 +1,200 @@
+[
+ {
+  "level": "easy",
+  "stem": "水的化学式是？",
+  "answer": "$\\mathrm{H_2O}$",
+  "wrongs": [
+   "$\\mathrm{H_2O_2}$",
+   "$\\mathrm{CO_2}$",
+   "$\\mathrm{NaCl}$"
+  ],
+  "explanation": "水由两个氢原子和一个氧原子构成。"
+ },
+ {
+  "level": "easy",
+  "stem": "硫酸的化学式是？",
+  "answer": "$\\mathrm{H_2SO_4}$",
+  "wrongs": [
+   "$\\mathrm{H_2SO_3}$",
+   "$\\mathrm{HNO_3}$",
+   "$\\mathrm{H_2S}$"
+  ],
+  "explanation": "硫酸是 $\\mathrm{H_2SO_4}$；$\\mathrm{H_2SO_3}$ 是亚硫酸。"
+ },
+ {
+  "level": "easy",
+  "stem": "氢氧化钠的化学式是？",
+  "answer": "$\\mathrm{NaOH}$",
+  "wrongs": [
+   "$\\mathrm{Na_2O}$",
+   "$\\mathrm{Na_2CO_3}$",
+   "$\\mathrm{NaHCO_3}$"
+  ],
+  "explanation": "氢氧化钠（烧碱）是 $\\mathrm{NaOH}$。"
+ },
+ {
+  "level": "easy",
+  "stem": "二氧化碳的化学式是？",
+  "answer": "$\\mathrm{CO_2}$",
+  "wrongs": [
+   "$\\mathrm{CO}$",
+   "$\\mathrm{SO_2}$",
+   "$\\mathrm{NO_2}$"
+  ],
+  "explanation": "二氧化碳是 $\\mathrm{CO_2}$；$\\mathrm{CO}$ 是一氧化碳。"
+ },
+ {
+  "level": "easy",
+  "stem": "质量 $m$、摩尔质量 $M$ 的物质，其物质的量 $n$ 等于？",
+  "answer": "$\\frac{m}{M}$",
+  "wrongs": [
+   "$\\frac{M}{m}$",
+   "$mM$",
+   "$\\frac{m}{M^2}$"
+  ],
+  "explanation": "$n=\\frac{m}{M}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "甲烷完全燃烧的化学方程式是？",
+  "answer": "$\\mathrm{CH_4}+2\\mathrm{O_2}\\rightarrow \\mathrm{CO_2}+2\\mathrm{H_2O}$",
+  "wrongs": [
+   "$\\mathrm{CH_4}+\\mathrm{O_2}\\rightarrow \\mathrm{CO_2}+\\mathrm{H_2O}$",
+   "$2\\mathrm{CH_4}+3\\mathrm{O_2}\\rightarrow 2\\mathrm{CO}+4\\mathrm{H_2O}$",
+   "$\\mathrm{CH_4}+\\mathrm{O_2}\\rightarrow \\mathrm{CO_2}+2\\mathrm{H_2}$"
+  ],
+  "explanation": "甲烷完全燃烧生成二氧化碳和水，配平后氧气系数为 2；生成 CO 的是不完全燃烧。"
+ },
+ {
+  "level": "hard",
+  "stem": "氢氧化钠溶液与稀盐酸恰好完全反应的化学方程式是？",
+  "answer": "$\\mathrm{NaOH}+\\mathrm{HCl}\\rightarrow \\mathrm{NaCl}+\\mathrm{H_2O}$",
+  "wrongs": [
+   "$\\mathrm{NaOH}+\\mathrm{HCl}\\rightarrow \\mathrm{NaCl}$",
+   "$\\mathrm{NaOH}+\\mathrm{HCl}\\rightarrow \\mathrm{NaCl}+\\mathrm{H_2O_2}$",
+   "$\\mathrm{Na_2O}+\\mathrm{H_2O}\\rightarrow 2\\mathrm{NaOH}$"
+  ],
+  "explanation": "中和反应生成盐和水：$\\mathrm{NaOH}+\\mathrm{HCl}\\rightarrow \\mathrm{NaCl}+\\mathrm{H_2O}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "铁片放入硫酸铜溶液中发生置换反应，化学方程式是？",
+  "answer": "$\\mathrm{Fe}+\\mathrm{CuSO_4}\\rightarrow \\mathrm{FeSO_4}+\\mathrm{Cu}$",
+  "wrongs": [
+   "$2\\mathrm{Fe}+3\\mathrm{CuSO_4}\\rightarrow \\mathrm{Fe_2(SO_4)_3}+3\\mathrm{Cu}$",
+   "$\\mathrm{Cu}+\\mathrm{FeSO_4}\\rightarrow \\mathrm{Fe}+\\mathrm{CuSO_4}$",
+   "$\\mathrm{Fe}+\\mathrm{CuO}\\rightarrow \\mathrm{FeO}+\\mathrm{Cu}$"
+  ],
+  "explanation": "铁在置换反应中生成 +2 价亚铁：$\\mathrm{Fe}+\\mathrm{CuSO_4}\\rightarrow \\mathrm{FeSO_4}+\\mathrm{Cu}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "氢气在氧气中燃烧的化学方程式是？",
+  "answer": "$2\\mathrm{H_2}+\\mathrm{O_2}\\rightarrow 2\\mathrm{H_2O}$",
+  "wrongs": [
+   "$\\mathrm{H_2}+\\mathrm{O_2}\\rightarrow \\mathrm{H_2O}$",
+   "$\\mathrm{H_2}+\\mathrm{O_2}\\rightarrow \\mathrm{H_2O_2}$",
+   "$\\mathrm{H_2}+\\mathrm{O_2}\\rightarrow 2\\mathrm{H_2O}$"
+  ],
+  "explanation": "氢气燃烧生成水，配平后为 $2\\mathrm{H_2}+\\mathrm{O_2}\\rightarrow 2\\mathrm{H_2O}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "加热高锰酸钾制取氧气的化学方程式是？",
+  "answer": "$2\\mathrm{KMnO_4}\\xrightarrow{\\Delta}\\mathrm{K_2MnO_4}+\\mathrm{MnO_2}+\\mathrm{O_2}\\uparrow$",
+  "wrongs": [
+   "$\\mathrm{KMnO_4}\\xrightarrow{\\Delta}\\mathrm{K_2MnO_4}+\\mathrm{MnO_2}+\\mathrm{O_2}\\uparrow$",
+   "$2\\mathrm{KMnO_4}\\xrightarrow{\\Delta}\\mathrm{K_2MnO_4}+\\mathrm{MnO_2}+2\\mathrm{O_2}\\uparrow$",
+   "$2\\mathrm{KMnO_4}\\xrightarrow{\\Delta}\\mathrm{K_2O}+\\mathrm{MnO_2}+\\mathrm{O_2}\\uparrow$"
+  ],
+  "explanation": "配平后高锰酸钾系数为 2，生成锰酸钾、二氧化锰和氧气。"
+ },
+ {
+  "level": "hard",
+  "stem": "溶质的物质的量为 $n$、溶液体积为 $V$ 时，物质的量浓度 $c$ 等于？",
+  "answer": "$\\frac{n}{V}$",
+  "wrongs": [
+   "$\\frac{V}{n}$",
+   "$nV$",
+   "$\\frac{n}{V^2}$"
+  ],
+  "explanation": "$c=\\frac{n}{V}$，其中 $V$ 的单位用升（L）。"
+ },
+ {
+  "level": "hard",
+  "stem": "标准状况下 $2.24\\,\\mathrm{L}$ 某气体的物质的量是？",
+  "answer": "$0.1\\,\\mathrm{mol}$",
+  "wrongs": [
+   "$0.01\\,\\mathrm{mol}$",
+   "$1\\,\\mathrm{mol}$",
+   "$0.224\\,\\mathrm{mol}$"
+  ],
+  "explanation": "标准状况下气体摩尔体积约 $22.4\\,\\mathrm{L/mol}$，$n=\\frac{2.24}{22.4}=0.1\\,\\mathrm{mol}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "溶液稀释前后溶质的物质的量不变，$c_1$、$V_1$ 与 $c_2$、$V_2$ 的关系是？",
+  "answer": "$c_1V_1=c_2V_2$",
+  "wrongs": [
+   "$\\frac{c_1}{V_1}=\\frac{c_2}{V_2}$",
+   "$c_1V_2=c_2V_1$",
+   "$c_1+V_1=c_2+V_2$"
+  ],
+  "explanation": "稀释前后溶质的量 $n=cV$ 不变。"
+ },
+ {
+  "level": "hard",
+  "stem": "常温下溶液中 $\\mathrm{pH}$ 的定义式是（$c(\\mathrm{H^+})$ 为氢离子浓度）？",
+  "answer": "$\\mathrm{pH}=-\\lg c(\\mathrm{H^+})$",
+  "wrongs": [
+   "$\\mathrm{pH}=\\lg c(\\mathrm{H^+})$",
+   "$\\mathrm{pH}=-\\ln c(\\mathrm{H^+})$",
+   "$\\mathrm{pH}=\\frac{1}{c(\\mathrm{H^+})}$"
+  ],
+  "explanation": "pH 是氢离子浓度的负常用对数。"
+ },
+ {
+  "level": "hard",
+  "stem": "反应 $\\mathrm{N_2}+3\\mathrm{H_2}\\rightleftharpoons 2\\mathrm{NH_3}$ 的平衡常数 $K$ 表达式是？",
+  "answer": "$K=\\frac{[\\mathrm{NH_3}]^2}{[\\mathrm{N_2}][\\mathrm{H_2}]^3}$",
+  "wrongs": [
+   "$K=\\frac{[\\mathrm{NH_3}]^2}{[\\mathrm{N_2}][\\mathrm{H_2}]}$",
+   "$K=\\frac{[\\mathrm{N_2}][\\mathrm{H_2}]^3}{[\\mathrm{NH_3}]^2}$",
+   "$K=\\frac{[\\mathrm{NH_3}]}{[\\mathrm{N_2}][\\mathrm{H_2}]}$"
+  ],
+  "explanation": "生成物浓度幂之积除以反应物浓度幂之积，指数等于化学计量数。"
+ },
+ {
+  "level": "hard",
+  "stem": "配制 $0.1\\,\\mathrm{mol/L}$ 的 $\\mathrm{NaOH}$ 溶液 $500\\,\\mathrm{mL}$，需要 $\\mathrm{NaOH}$ 的质量是（$M=40\\,\\mathrm{g/mol}$）？",
+  "answer": "$2.0\\,\\mathrm{g}$",
+  "wrongs": [
+   "$4.0\\,\\mathrm{g}$",
+   "$0.5\\,\\mathrm{g}$",
+   "$20\\,\\mathrm{g}$"
+  ],
+  "explanation": "$n=cV=0.1\\times 0.5=0.05\\,\\mathrm{mol}$，$m=nM=0.05\\times 40=2.0\\,\\mathrm{g}$。"
+ },
+ {
+  "level": "hard",
+  "stem": "$0.01\\,\\mathrm{mol/L}$ 盐酸的 $\\mathrm{pH}$ 是？",
+  "answer": "$2$",
+  "wrongs": [
+   "$1$",
+   "$12$",
+   "$0.01$"
+  ],
+  "explanation": "$c(\\mathrm{H^+})=0.01\\,\\mathrm{mol/L}=10^{-2}\\,\\mathrm{mol/L}$，所以 $\\mathrm{pH}=2$。"
+ },
+ {
+  "level": "hard",
+  "stem": "同温同压下，两种气体的体积比 $\\frac{V_1}{V_2}$ 等于？",
+  "answer": "$\\frac{n_1}{n_2}$",
+  "wrongs": [
+   "$\\frac{m_1}{m_2}$",
+   "$\\frac{M_1}{M_2}$",
+   "$\\frac{n_2}{n_1}$"
+  ],
+  "explanation": "同温同压下，气体体积之比等于物质的量之比（阿伏伽德罗定律）。"
+ }
+]

@@ -51,9 +51,12 @@ class Question:
     started_at: float = 0.0
     stem: str = ''
     stem_image: Optional[bytes] = None
+    formula: bool = False
 EXEC_LANGS: Tuple[str, ...] = ()
 LANGS = ('js', 'python', 'rust', 'go', 'java', 'php', 'c', 'cpp', 'csharp', 'sql', 'latex', 'chinese', 'math',
     'advmath', 'english', 'history', 'biology', 'chemistry', 'physics')
+FORMULA_LANGS = ('math', 'advmath', 'physics', 'chemistry')
+FORMULA_LABEL = {'math': '数学', 'advmath': '高数', 'physics': '物理', 'chemistry': '化学'}
 ROUNDS: Dict[Tuple[str, str], Question] = {}
 _ROUNDS_MAX = 500
 def _timeout_seconds() -> int:
@@ -222,6 +225,54 @@ def _generate(lang: str) -> Optional[Question]:
         started_at=time.monotonic(), stem=stem)
 async def generate(lang: str) -> Optional[Question]:
     return await asyncio.to_thread(_generate, lang)
+_FORMULA_CACHE: Optional[Dict[str, List[Dict]]] = None
+def load_formula_templates() -> Dict[str, List[Dict]]:
+    global _FORMULA_CACHE
+    if _FORMULA_CACHE is not None:
+        return _FORMULA_CACHE
+    cache: Dict[str, List[Dict]] = {}
+    for lang in FORMULA_LANGS:
+        path = TPL_DIR / f'formula-{lang}.json'
+        merged: List[Dict] = []
+        if path.exists():
+            try:
+                raw = json.loads(path.read_text(encoding='utf-8'))
+            except (OSError, ValueError) as exc:
+                logger.warning(f'[FunUID] 公式题题库加载失败 {path.name}: {exc}')
+                raw = []
+            if isinstance(raw, list):
+                merged = raw
+        cache[lang] = merged
+    _FORMULA_CACHE = cache
+    return cache
+def _generate_formula(lang: str) -> Optional[Question]:
+    tpls = load_formula_templates().get(lang) or []
+    if not tpls:
+        return None
+    tpl = random.choice(tpls)
+    if tpl.get('answer') is None:
+        return None
+    options, answer = _shuffle(str(tpl['answer']), [str(w) for w in tpl.get('wrongs') or []])
+    return Question(lang=lang, title=tpl.get('title') or '选出正确的答案', code='', options=options, answer=answer,
+        explanation=tpl.get('explanation', ''), mode='preset', started_at=time.monotonic(),
+        stem=tpl.get('stem', ''), formula=True)
+async def generate_formula() -> Optional[Question]:
+    bank = await asyncio.to_thread(load_formula_templates)
+    langs = [lg for lg in FORMULA_LANGS if bank.get(lg)]
+    if not langs:
+        return None
+    return await asyncio.to_thread(_generate_formula, random.choice(langs))
+def _formula_lines(q: Question, user_ans: str='', correct: bool=False) -> List[str]:
+    lines: List[str] = []
+    for opt in q.options:
+        line = f'**{opt.tag}.** {opt.text}'
+        if user_ans:
+            if opt.tag == q.answer:
+                line += ' ✅'
+            elif opt.tag == user_ans and (not correct):
+                line += ' ❌'
+        lines.append(line)
+    return lines
 async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
     from .msg import btn, tip, panel, at_head, cmd_text, at_panel_head
     from .adapter import is_rich, is_private_context
@@ -252,6 +303,31 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
     head = [] if is_private_context() else at_head(user_id, is_rich(bot_id))
     await track('每日一题', bot_id)
     return (img, head + msgs)
+async def start_formula(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
+    from .msg import btn, tip, panel, cmd_text, at_panel_head
+    from .adapter import is_rich, is_private_context
+    at, at_msgs = at_panel_head(user_id, not is_private_context())
+    if not cfg_bool('dailyquiz_enable'):
+        return (None, at_msgs + tip(f'{at}每日一题未开启。', [[btn('娱乐菜单', '娱乐菜单')]]))
+    if not is_rich(bot_id):
+        msg = f"{at}公式题用 QQ 的 LaTeX 渲染公式，当前适配器不支持；发 `{cmd_text('每日一题')}` 可做图片题卡。"
+        return (None, at_msgs + tip(msg, [[btn('每日一题', '每日一题')]]))
+    q = await generate_formula()
+    if q is None:
+        return (None, at_msgs + tip(f'{at}公式题题库加载失败，稍后再试。', [[btn('娱乐菜单', '娱乐菜单')]]))
+    if len(ROUNDS) > _ROUNDS_MAX:
+        for key in [k for k, v in ROUNDS.items() if time.monotonic() - v.started_at > _timeout_seconds()]:
+            ROUNDS.pop(key, None)
+    ROUNDS[bot_id, user_id] = q
+    hint = (f"发 `{cmd_text('答A')}` / `{cmd_text('答B')}` / `{cmd_text('答C')}` / `{cmd_text('答D')}`"
+        f" 选择答案（限时 {_timeout_seconds()} 秒）。")
+    title = f'## 📐 每日一题 · {FORMULA_LABEL.get(q.lang, q.lang)}'
+    content = '\n'.join([title, '', q.stem, '', *_formula_lines(q), '', hint])
+    rows = [[btn('A', '答A'), btn('B', '答B'), btn('C', '答C'), btn('D', '答D')],
+        [btn('换一道', '每日一题公式'), btn('普通题', '每日一题')]]
+    msgs = panel(f'{at}{content}', rows)
+    await track('每日一题公式', bot_id)
+    return (None, at_msgs + msgs)
 async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes], List]:
     from .msg import btn, tip, panel, at_head, cmd_text, at_panel_head
     from .adapter import is_rich, is_private_context
@@ -259,14 +335,27 @@ async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes
     at, at_msgs = at_panel_head(user_id, not is_private_context())
     q = ROUNDS.get((bot_id, user_id))
     if q is None:
-        return (None, at_msgs + tip(f"{at}未找到你的答题记录，发 `{cmd_text('每日一题')}` 开一题。", [[btn('每日一题',
-            '每日一题')]]))
+        msg = f"{at}未找到你的答题记录，发 `{cmd_text('每日一题')}` 或 `{cmd_text('每日一题公式')}` 开一题。"
+        return (None, at_msgs + tip(msg, [[btn('每日一题', '每日一题'), btn('每日一题公式', '每日一题公式')]]))
     if time.monotonic() - q.started_at > _timeout_seconds():
         ROUNDS.pop((bot_id, user_id), None)
+        if q.formula:
+            msg = f"{at}⏰ 答题超时（{_timeout_seconds()} 秒），发 `{cmd_text('每日一题公式')}` 重来。"
+            return (None, at_msgs + tip(msg, [[btn('每日一题公式', '每日一题公式')]]))
         return (None, at_msgs + tip(f"{at}⏰ 答题超时（{_timeout_seconds()} 秒），发 `{cmd_text('每日一题')}` 重来。", [
             [btn('每日一题', '每日一题')]]))
     ROUNDS.pop((bot_id, user_id), None)
     correct = letter.upper() == q.answer
+    if q.formula:
+        lines = ['## ✅ 回答正确！' if correct else '## ❌ 回答错误！', '']
+        if not correct:
+            lines += [f'> 正确答案：**{q.answer}**', '']
+        lines += _formula_lines(q, letter.upper(), correct)
+        if q.explanation.strip():
+            lines += ['', f'> 解析：{q.explanation}']
+        msgs = panel(f'{at}' + '\n'.join(lines), [[btn('再出一道', '每日一题公式'), btn('普通题', '每日一题')], [
+            btn('娱乐菜单', '娱乐菜单')]])
+        return (None, at_msgs + msgs)
     img = await asyncio.to_thread(render_result, q, letter.upper(), correct)
     head = '✅ 回答正确！' if correct else f'❌ 回答错误！正确答案是 **{q.answer}**'
     msgs = panel(f'{head}\n\n📖 解析见卡片。', [[btn('再来一题', '再来一题')]])
