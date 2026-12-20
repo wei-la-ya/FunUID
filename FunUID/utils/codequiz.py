@@ -331,7 +331,8 @@ async def start_formula(bot_id: str, user_id: str) -> Tuple[Optional[bytes], Lis
     ROUNDS[bot_id, user_id] = q
     hint = (f"发 `{cmd_text('答A')}` / `{cmd_text('答B')}` / `{cmd_text('答C')}` / `{cmd_text('答D')}`"
         f" 选择答案（限时 {_timeout_seconds()} 秒）。")
-    title = f'## 📐 每日一题 · {FORMULA_LABEL.get(q.lang, q.lang)}'
+    label = f'📐 每日一题 · {FORMULA_LABEL.get(q.lang, q.lang)}'
+    title = f'**{label}**' if at else f'## {label}'
     options_text = '\n\n'.join(_formula_lines(q))
     content = '\n'.join([title, '', q.stem, '', options_text, '', hint])
     rows = [[btn('A', '答A'), btn('B', '答B'), btn('C', '答C'), btn('D', '答D')],
@@ -358,7 +359,8 @@ async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes
     ROUNDS.pop((bot_id, user_id), None)
     correct = letter.upper() == q.answer
     if q.formula:
-        lines = ['## ✅ 回答正确！' if correct else '## ❌ 回答错误！', '']
+        verdict = '✅ 回答正确！' if correct else '❌ 回答错误！'
+        lines = [f'**{verdict}**' if at else f'## {verdict}', '']
         if not correct:
             lines += [f'> 正确答案：**{q.answer}**', '']
         lines += ['\n\n'.join(_formula_lines(q, letter.upper(), correct))]
