@@ -21,14 +21,11 @@ from ..utils.database.models import FunSuperpowerComment
 sv_superpower: SV = FunSV('FunUID 超能力', pm=6, priority=5)
 sv_superpower_review: SV = FunSV('FunUID 超能力审核', pm=0, priority=5)
 REVIEW_TARGET_TASK = 'FunUID超能力审核地点'
-def _question_buttons(can_refresh: bool=False) -> List[List[Button]]:
-    rows = [[btn('✅ 按下', '按下'), btn('📝 评论', '评论 ', action=2, enter=False), btn('❌ 不按', '不按')], [btn(
+def _question_buttons() -> List[List[Button]]:
+    return [[btn('✅ 按下', '按下'), btn('📝 评论', '评论 ', action=2, enter=False), btn('❌ 不按', '不按')], [btn(
         '📖 查看评论', '查看评论')]]
-    if can_refresh:
-        rows.append([btn('🔄 刷新今日超能力', '刷新今日超能力')])
-    return rows
-def _panel(text: str, rows: Optional[List[List[Button]]]=None, can_refresh: bool=False) -> List[Message]:
-    return panel(text, rows if rows is not None else _question_buttons(can_refresh))
+def _panel(text: str, rows: Optional[List[List[Button]]]=None) -> List[Message]:
+    return panel(text, rows if rows is not None else _question_buttons())
 @sv_superpower.on_regex('^[今昨明][日天]超能力$', block=True)
 async def superpower_show(bot: Bot, ev: Event) -> None:
     if not cfg_bool('superpower_enable'):
@@ -36,7 +33,7 @@ async def superpower_show(bot: Bot, ev: Event) -> None:
     raw = ev.raw_text.strip()
     bot_id = str(ev.bot_id)
     if '今' in raw:
-        await bot.send(_panel(await sp.today_text(bot_id), can_refresh=ev.user_pm == 0))
+        await bot.send(_panel(await sp.today_text(bot_id)))
         return
     if '昨' in raw:
         await bot.send(tip(await sp.yesterday_text(bot_id), [[btn('今日超能力', '今日超能力'), btn('查看评论',
@@ -50,7 +47,7 @@ async def superpower_action(bot: Bot, ev: Event) -> None:
         return
     action = 'press' if ev.command == '按下' else 'notPress'
     select = await sp.set_action(str(ev.bot_id), str(ev.user_id), action)
-    await bot.send(_panel(await sp.today_text(str(ev.bot_id), select), can_refresh=ev.user_pm == 0))
+    await bot.send(_panel(await sp.today_text(str(ev.bot_id), select)))
 @sv_superpower.on_command('评论', block=True)
 async def superpower_comment(bot: Bot, ev: Event) -> None:
     if not cfg_bool('superpower_enable'):
@@ -106,7 +103,7 @@ async def superpower_refresh_today(bot: Bot, ev: Event) -> None:
     bot_id = str(ev.bot_id)
     await sp.refresh_day(bot_id, sp.day_key(0))
     refreshed = await sp.today_text(bot_id)
-    await bot.send(_panel(f'## ✅ 今日超能力已刷新\n\n{refreshed}', can_refresh=True))
+    await bot.send(_panel(f'## ✅ 今日超能力已刷新\n\n{refreshed}'))
 async def _notify_master(seq: int, message: str, bot: Optional[Bot]=None, ev: Optional[Event]=None) -> bool:
     if not cfg_bool('superpower_pm_enable'):
         logger.info('[FunUID] 超能力待审通知已关闭（superpower_pm_enable=false）')
