@@ -1,5 +1,4 @@
 import random
-import secrets
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -79,7 +78,7 @@ class SimpleTestBank(msgspec.Struct):
 @dataclass
 class TestSession:
     test_id: str
-    token: str = field(default_factory=lambda: secrets.token_hex(4))
+    user_id: str
     current_id: str = ''
     index: int = 0
     score: int = 0
@@ -265,7 +264,7 @@ def _question_panel(session: TestSession, quiz: FunTest, note: str = '') -> List
     letters = 'ABCDEFGH'
     for index in range(0, len(question.options), 2):
         rows.append([
-            btn(f'{letters[pos]}. {question.options[pos].text}', f'趣味测试答 {session.token} {letters[pos]}')
+            btn(f'{letters[pos]}. {question.options[pos].text}', f'趣味测试答 {letters[pos]}')
             for pos in range(index, min(index + 2, len(question.options)))
         ])
     rows.append([btn('退出测试', '退出趣味测试'), btn('小游戏菜单', '小游戏菜单')])
@@ -274,12 +273,13 @@ def _question_panel(session: TestSession, quiz: FunTest, note: str = '') -> List
     content_parts = [f'## 🧭 {quiz.name}', '']
     if session.index == 0 and quiz.description:
         intro = quiz.description.replace('\n', ' ')
-        content_parts.extend([f'> {intro}', ''])
+        content_parts.extend([f'> {intro}', '> 本测试仅供娱乐。', ''])
     content_parts.extend([progress, '', question.text])
     content = '\n'.join(content_parts)
     if note:
         content = f'{note}\n\n{content}'
-    return panel(content, rows)
+    at, at_msgs = at_panel_head(session.user_id, not is_private_context())
+    return at_msgs + panel(f'{at}{content}', rows)
 
 
 async def start_test(bot_id: str, user_id: str, test_id: str) -> List[Message]:
@@ -293,7 +293,7 @@ async def start_test(bot_id: str, user_id: str, test_id: str) -> List[Message]:
         if current is not None:
             return _question_panel(existing, current, '你已经有一份测试在进行，先答完或退出再开新的一局。')
     scores = {result_id: 0 for result_id in quiz.results} if quiz.mode == 'type' else {}
-    session = TestSession(test_id=quiz.id, current_id=quiz.start, scores=scores)
+    session = TestSession(test_id=quiz.id, user_id=user_id, current_id=quiz.start, scores=scores)
     SESSIONS[key] = session
     await track('趣味测试', bot_id)
     return _question_panel(session, quiz)
@@ -338,7 +338,7 @@ def _result_panel(key: Tuple[str, str], quiz: FunTest, result_id: str) -> List[M
         '',
         result.detail,
         '',
-        '> 这是娱乐测试结果，适合转发给朋友对答案。',
+        '> 本测试仅供娱乐，结果不代表专业心理测评。',
     ])
     at, at_msgs = at_panel_head(key[1], not is_private_context())
     return at_msgs + panel(f'{at}{content}', [
@@ -360,12 +360,9 @@ async def answer(bot_id: str, user_id: str, raw_answer: str) -> List[Message]:
         SESSIONS.pop(key, None)
         return test_menu()
     parts = raw_answer.strip().upper().split()
-    if len(parts) == 1:
-        letter = parts[0]
-    elif len(parts) == 2 and parts[0].lower() == session.token:
-        letter = parts[1]
-    else:
+    if len(parts) != 1:
         return _question_panel(session, quiz)
+    letter = parts[0]
     option_index = ord(letter) - ord('A') if len(letter) == 1 and 'A' <= letter <= 'H' else -1
     question = _question(quiz, session.current_id)
     if question is None or option_index < 0 or option_index >= len(question.options):
