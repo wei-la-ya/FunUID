@@ -220,11 +220,11 @@ def test_menu(category: str = '') -> List[Message]:
     if selected:
         title = _CATEGORY_NAMES.get(selected, '趣味测试')
         rows = [
-            [btn(item.name, f'趣测开始 {item.id}') for item in tests[index:index + 2]]
+            [btn(item.name, f'趣味测试开始 {item.id}') for item in tests[index:index + 2]]
             for index in range(0, len(tests), 2)
         ]
         rows.extend([
-            [btn('🎲 本类随机', f'趣测随机 {selected}'), btn('换个分类', '趣测')],
+            [btn('🎲 本类随机', f'趣味测试随机 {selected}'), btn('换个分类', '趣味测试')],
             [btn('小游戏菜单', '小游戏菜单')],
         ])
         descriptions = '\n'.join(
@@ -234,13 +234,13 @@ def test_menu(category: str = '') -> List[Message]:
         content = '\n'.join([f'## 🧭 {title}', '', '点一个测试开始，或让机器人随机挑一份。', '', descriptions])
         return panel(content, rows)
     rows = [
-        [btn('人格探索', '趣测分类 personality'), btn('情境冒险', '趣测分类 adventure')],
-        [btn('社交趣味', '趣测分类 social'), btn('🎲 随机来一个', '趣测随机')],
+        [btn('人格探索', '趣味测试分类 personality'), btn('情境冒险', '趣味测试分类 adventure')],
+        [btn('社交趣味', '趣味测试分类 social'), btn('🎲 随机来一个', '趣味测试随机')],
         [btn('小游戏菜单', '小游戏菜单')],
     ]
     count = len(tests)
     content = '\n'.join([
-        '## 🧭 趣测',
+        '## 🧭 趣味测试',
         '',
         f'共 **{count}** 份轻松测试。每题点选一个答案，按你的选择继续展开，最后生成可转发的结果。',
         '',
@@ -265,10 +265,10 @@ def _question_panel(session: TestSession, quiz: FunTest, note: str = '') -> List
     letters = 'ABCDEFGH'
     for index in range(0, len(question.options), 2):
         rows.append([
-            btn(f'{letters[pos]}. {question.options[pos].text}', f'趣答 {session.token} {letters[pos]}')
+            btn(f'{letters[pos]}. {question.options[pos].text}', f'趣味测试答 {session.token} {letters[pos]}')
             for pos in range(index, min(index + 2, len(question.options)))
         ])
-    rows.append([btn('退出测试', '趣测退出'), btn('小游戏菜单', '小游戏菜单')])
+    rows.append([btn('退出测试', '退出趣味测试'), btn('小游戏菜单', '小游戏菜单')])
     step = session.index + 1
     progress = f'第 **{step} / {len(quiz.questions)}** 题' if quiz.mode != 'route' else f'第 **{step}** 题'
     content_parts = [f'## 🧭 {quiz.name}', '']
@@ -342,7 +342,7 @@ def _result_panel(key: Tuple[str, str], quiz: FunTest, result_id: str) -> List[M
     ])
     at, at_msgs = at_panel_head(key[1], not is_private_context())
     return at_msgs + panel(f'{at}{content}', [
-        [btn('🎲 再测一个', '趣测随机'), btn('换个分类', '趣测')],
+        [btn('🎲 再测一个', '趣味测试随机'), btn('换个分类', '趣味测试')],
         [btn('小游戏菜单', '小游戏菜单')],
     ])
 
@@ -351,10 +351,10 @@ async def answer(bot_id: str, user_id: str, raw_answer: str) -> List[Message]:
     key = _session_key(bot_id, user_id)
     session = SESSIONS.get(key)
     if session is None:
-        return panel(f'你还没有开始测试，发 `{cmd_text("趣测")}` 选一项。', [[btn('趣测', '趣测')]])
+        return panel(f'你还没有开始测试，发 `{cmd_text("趣味测试")}` 选一项。', [[btn('趣味测试', '趣味测试')]])
     if time.monotonic() - session.started_at > _SESSION_TIMEOUT:
         SESSIONS.pop(key, None)
-        return panel('这份测试已经过期，重新选一项开始吧。', [[btn('趣测', '趣测')]])
+        return panel('这份测试已经过期，重新选一项开始吧。', [[btn('趣味测试', '趣味测试')]])
     quiz = _test(session.test_id)
     if quiz is None:
         SESSIONS.pop(key, None)
@@ -409,4 +409,4 @@ async def answer(bot_id: str, user_id: str, raw_answer: str) -> List[Message]:
 
 def quit_test(bot_id: str, user_id: str) -> List[Message]:
     SESSIONS.pop(_session_key(bot_id, user_id), None)
-    return panel('已退出这份测试。', [[btn('🎲 再测一个', '趣测随机'), btn('趣测分类', '趣测')]])
+    return panel('已退出这份测试。', [[btn('🎲 再测一个', '趣味测试随机'), btn('回测试菜单', '趣味测试')]])
