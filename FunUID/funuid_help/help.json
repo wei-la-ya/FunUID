@@ -684,7 +684,14 @@
     "desc": "趣测入口；含人格探索、情境冒险、社交趣味分类，逐题按钮作答，每人独立一局",
     "data": [
       {
-        "name": "趣测",
+        "name": "趣味测试",
+        "eg": "#趣味测试",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "测试分类",
         "eg": "#趣测",
         "need_ck": false,
         "need_sk": false,
