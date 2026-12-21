@@ -7,7 +7,7 @@ import msgspec
 from gsuid_core.models import Message
 from gsuid_core.message_models import Button
 
-from .adapter import is_rich, md_to_plain, current_bot_id
+from .adapter import is_private_context, is_rich, md_to_plain, current_bot_id
 
 
 @dataclass
@@ -92,7 +92,7 @@ def btn(text: str, data: str, action: Literal[-1, 0, 1, 2]=2, owner: str='', ent
         action=action, prefix=f'{command_start()}{cmd_prefix()}' if is_command else '')
     if enter is not None:
         button.enter_override = enter
-    if owner:
+    if owner and not is_private_context():
         button.permisson = 0
         button.specify_user_ids = [owner]
     return button
@@ -100,7 +100,13 @@ def _button_payload(button: Button) -> Dict[str, object]:
     payload: Dict[str, object] = dict(msgspec.to_builtins(button))
     override = payload.pop('enter_override', None)
     payload['enter'] = button.action == 2 if override is None else bool(override)
-    payload['permission'] = int(button.permisson)
+    if is_private_context():
+        payload.pop('permission', None)
+        payload.pop('permisson', None)
+        payload.pop('specify_user_ids', None)
+        payload.pop('specify_role_ids', None)
+    else:
+        payload['permission'] = int(button.permisson)
     if _small_button():
         payload['small'] = True
     return payload
