@@ -302,7 +302,7 @@ def _question_panel(session: TestSession, quiz: FunTest, note: str = '') -> List
     letters = 'ABCDEFGH'
     for index in range(0, len(question.options), 2):
         rows.append([
-            btn(f'{letters[pos]}. {question.options[pos].text}', f'趣味测试答 {letters[pos]}')
+            btn(f'选{letters[pos]}', f'趣味测试答 {letters[pos]}')
             for pos in range(index, min(index + 2, len(question.options)))
         ])
     rows.append([btn('退出测试', '退出趣味测试'), btn('小游戏菜单', '小游戏菜单')])
@@ -312,7 +312,11 @@ def _question_panel(session: TestSession, quiz: FunTest, note: str = '') -> List
     if session.index == 0 and quiz.description:
         intro = quiz.description.replace('\n', ' ')
         content_parts.extend([f'> {intro}', '> 本测试仅供娱乐。', ''])
-    content_parts.extend([progress, '', question.text])
+    option_lines = [
+        f'✅选{letters[index]}: {option.text}'
+        for index, option in enumerate(question.options)
+    ]
+    content_parts.extend([progress, '', question.text, '', *option_lines])
     content = '\n'.join(content_parts)
     if note:
         content = f'{note}\n\n{content}'
