@@ -28,6 +28,7 @@ def menu_messages() -> List[Message]:
     shortcuts = ' · '.join((
         inline_md('🎮 小游戏', '小游戏菜单'),
         inline_md('🧭 趣味测试', '趣味测试'),
+        inline_md('📅 签到', '签到'),
         inline_md('🛒 商店', '商店'),
         inline_md('⭐ 我的积分', '我的积分'),
         inline_md('🏠 我的进度', '首页'),
