@@ -27,6 +27,7 @@ def _rows(features: Sequence[Feature], per_row: int=3) -> List[List]:
 def menu_messages() -> List[Message]:
     shortcuts = ' · '.join((
         inline_md('🎮 小游戏', '小游戏菜单'),
+        inline_md('🧭 趣味测试', '趣味测试'),
         inline_md('🛒 商店', '商店'),
         inline_md('⭐ 我的积分', '我的积分'),
         inline_md('🏠 我的进度', '首页'),
@@ -36,7 +37,7 @@ def menu_messages() -> List[Message]:
         [btn('🎣 钓鱼', '抛竿'), btn('🪷 电子木鱼', '木鱼'), btn('📅 每日签到', '签到')],
         [btn('🐷 今日小猪', '今日小猪'), btn('🔮 今日超能力', '今日超能力')],
         [btn('🍽️ 今天吃什么', '吃什么'), btn('🔐 每日密码', '每日密码'), btn('🌍 世界事件', '世界事件')],
-        [btn('🎯 谐音梗挑战', '谐音梗挑战'), btn('🐣 今日Doro结局', '今日Doro结局'), btn('🧭 趣味测试', '趣味测试')],
+        [btn('🎯 谐音梗挑战', '谐音梗挑战'), btn('🐣 今日Doro结局', '今日Doro结局')],
         [btn('⭐ 我的积分', '我的积分'), btn('🙏 功德榜', '功德榜'), btn('🏠 我的进度', '首页')],
     ]
     return panel(with_feedback(content), rows)
