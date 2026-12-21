@@ -92,15 +92,32 @@ SESSIONS: Dict[Tuple[str, str], TestSession] = {}
 _BANK: Optional[List[FunTest]] = None
 _SESSION_TIMEOUT = 1800
 _CATEGORY_NAMES = {
-    'personality': '人格探索',
-    'adventure': '情境冒险',
-    'social': '社交趣味',
+    'personality': '性格与MBTI',
+    'energy': '情绪与能量',
+    'adventure': '冒险角色',
+    'social': '群聊与社交',
+    'travel': '旅行搭子',
+    'survival': '生存挑战',
+}
+_CATEGORY_DESCRIPTIONS = {
+    'personality': 'MBTI 与内外在特质',
+    'energy': '恢复状态和补充能量的方式',
+    'adventure': '荒岛求生和奇幻小队分工',
+    'social': '群聊气氛与组队协作定位',
+    'travel': '旅行安排和出游搭子风格',
+    'survival': '末日危机中的选择与生存结果',
 }
 _CATEGORY_ALIASES = {
     '人格': 'personality',
     '人格探索': 'personality',
     '性格': 'personality',
+    '性格与MBTI': 'personality',
+    'MBTI': 'personality',
     'personality': 'personality',
+    '情绪': 'energy',
+    '能量': 'energy',
+    '情绪与能量': 'energy',
+    'energy': 'energy',
     '情境': 'adventure',
     '冒险': 'adventure',
     '情境冒险': 'adventure',
@@ -108,11 +125,22 @@ _CATEGORY_ALIASES = {
     '社交': 'social',
     '社交趣味': 'social',
     'social': 'social',
+    '旅行': 'travel',
+    '旅行搭子': 'travel',
+    'travel': 'travel',
+    '生存': 'survival',
+    '生存挑战': 'survival',
+    'survival': 'survival',
 }
 _PSYTEST_IDS = {
     '快速MBTI测试': ('rapid_mbti', 'personality'),
     '内外在特质': ('inner_outer_traits', 'personality'),
-    '末日到来你能活几天': ('apocalypse_survival', 'adventure'),
+    '末日到来你能活几天': ('apocalypse_survival', 'survival'),
+}
+_PSYTEST_DESCRIPTIONS = {
+    '快速MBTI测试': '通过多道情境选择，看看你的偏好更接近哪种 MBTI 类型。',
+    '内外在特质': '在一段情境故事中连续选择，看看你的内在倾向与外在表现。',
+    '末日到来你能活几天': '面对末日情境逐题选择，看看你的生存判断会走向哪种结果。',
 }
 
 
@@ -157,7 +185,7 @@ def _convert_psytest(path: Path) -> FunTest:
         id=test_id,
         name=name,
         category=category,
-        description=intro,
+        description=_PSYTEST_DESCRIPTIONS.get(name, intro),
         mode=mode,
         start=first_question,
         questions=questions,
@@ -230,20 +258,30 @@ def test_menu(category: str = '') -> List[Message]:
             f'> **{item.name}** · {item.description.replace(chr(10), " ")[:100]}'
             for item in tests
         )
-        content = '\n'.join([f'## 🧭 {title}', '', '点一个测试开始，或让机器人随机挑一份。', '', descriptions])
+        content = '\n'.join([
+            f'## 🧭 {title}',
+            '',
+            f'{_CATEGORY_DESCRIPTIONS.get(selected, "按主题挑一份测试")} · 共 **{len(tests)}** 份主题测试。',
+            '每份测试包含多道答题题目，点选答案逐步完成。',
+            '',
+            descriptions,
+        ])
         return panel(content, rows)
+    categories = list(_CATEGORY_NAMES.items())
     rows = [
-        [btn('人格探索', '趣味测试分类 personality'), btn('情境冒险', '趣味测试分类 adventure')],
-        [btn('社交趣味', '趣味测试分类 social'), btn('🎲 随机来一个', '趣味测试随机')],
-        [btn('小游戏菜单', '小游戏菜单')],
+        [btn(_CATEGORY_NAMES[key], f'趣味测试分类 {key}') for key, _name in categories[index:index + 2]]
+        for index in range(0, len(categories), 2)
     ]
+    rows.extend([[btn('🎲 随机来一个', '趣味测试随机'), btn('小游戏菜单', '小游戏菜单')]])
     count = len(tests)
     content = '\n'.join([
         '## 🧭 趣味测试',
         '',
-        f'共 **{count}** 份轻松测试。每题点选一个答案，按你的选择继续展开，最后生成可转发的结果。',
+        f'共 **{count}** 份主题测试，分成 **{len(categories)}** 类。每份测试包含多道答题题目，按选项逐题完成后查看结果。',
         '',
-        '> 每人单独一局，群里可以一起玩、对答案。结果仅供娱乐。',
+        *[f'> **{_CATEGORY_NAMES[key]}**：{_CATEGORY_DESCRIPTIONS[key]}' for key, _name in categories],
+        '',
+        '> 每人单独进行一份测试，结果仅供娱乐。',
     ])
     return panel(content, rows)
 
