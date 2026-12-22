@@ -135,11 +135,11 @@ CONFIG_DEFAULT: Dict[str, GSC] = {'no_global_button': GsBoolConfig(title='发送
     'shore_penalty': GsIntConfig(title='失败扣分', desc='点错 / 超时 / 抢跑，扣到 0 为止', data=1, max_value=100),
     'shore_delay_max': GsIntConfig(title='出现延迟上限（秒）', desc=
     '0～这个值之间随机决定角色什么时候出现（截图是 7 秒）', data=7, max_value=10), 'shore_min_ms': GsIntConfig(title=
-    '回合要求下限（毫秒）', desc='每局随机取区间；成绩已扣回调固有开销 CALLBACK_COMP_MS', data=1500, max_value=5000),
+    '回合要求下限（毫秒）', desc='每局随机取区间；用时从方格发送回执返回起算到点击到达', data=1500, max_value=5000),
     'shore_high_ms': GsIntConfig(title='回合要求上限（毫秒）', desc=
-    '每局随机取区间；拼用户反应，成绩为扣开销后的净用时', data=2000, max_value=5000), 'shore_idle_s': GsIntConfig(title=
-    '静默超时（秒）', desc='方格出现后这么久完全没人点才判超时并发超时文案；点了但太慢走「太慢」结算，不会叠发超时文案',
-    data=10, max_value=60), 'grid_callback_button': GsBoolConfig(title='格子按钮用回调按钮', desc=
+    '每局随机取区间；用时从方格发送回执返回起算到点击到达', data=2000, max_value=5000), 'shore_idle_s': GsIntConfig(
+    title='静默超时（秒）', desc='方格出现后这么久完全没人点才判超时并发超时文案；点了但太慢走「太慢」结算，'
+    '不会叠发超时文案', data=10, max_value=60), 'grid_callback_button': GsBoolConfig(title='格子按钮用回调按钮', desc=
     '开=action=1 回调按钮（点击不在群里留消息，需要适配器实现回调上报）；关=action=2 命令按钮（每次'
     '点击发一条 data 文本）。格子类玩法共用', data=True), 'point_divider': GsDivider(title='积分系统', desc=
     '移植玩法的独立积分，与功德互不兑换'), 'point_xieyin': GsIntConfig(title='谐音梗答对积分', desc=

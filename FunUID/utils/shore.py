@@ -96,7 +96,6 @@ def _grid_rows(round_: Round) -> List[List]:
     return rows
 async def _recall(round_: Round) -> None:
     await recall_round(round_, '守岸人', lambda row: '守岸人' in (row.content or ''))
-CALLBACK_COMP_MS = 1000
 async def cooldown_left(user_id: str, bot_id: str) -> int:
     row = await FunShoreScore.get_score(user_id, bot_id)
     if row is None or row.last_at <= 0:
@@ -108,11 +107,10 @@ async def _reveal(bot: Bot, sid: str) -> None:
         return
     await asyncio.sleep(round_.delay)
     round_ = ROUNDS.get(sid)
-    if round_ is None or round_.done:
+    if round_ is None or round_.done or round_.revealed or round_.sending:
         return
     target = round_
     target.sending = True
-    target.appear_at = time.monotonic()
     at, at_msgs = at_panel_head(target.user_id, target.group_chat)
     try:
         ids = await bot.send(at_msgs + panel(f'{at}## 🔍 快速找出守岸人！', _grid_rows(target)), wait_recall=True)
@@ -129,6 +127,9 @@ async def _reveal(bot: Bot, sid: str) -> None:
     if round_ is None or round_.done:
         TASKS.schedule(_recall_later(target))
         return
+    # wait_recall=True 在桥接把方格发给 QQ 并回传 recall_message_id 后才返回：
+    # 这就是 Core 已知的「方格已发出」确认点，从这一刻计时，不再预先打点后扣固定开销。
+    round_.appear_at = time.monotonic()
     round_.revealed = True
     round_.reveal_event.set()
 async def _timeout(bot: Bot, sid: str) -> None:
@@ -267,7 +268,7 @@ async def click(sid: str, nonce: str, name: str, user_id: str, bot_id: str, enfo
         _drop(round_)
         image, messages = await _settle(round_, win=False, elapsed=0, reason='early')
         return (image, messages)
-    elapsed = max(1, int((arrival - round_.appear_at) * 1000) - CALLBACK_COMP_MS)
+    elapsed = max(1, int((arrival - round_.appear_at) * 1000))
     win = name == TARGET and elapsed <= round_.deadline_ms
     _drop(round_)
     return await _settle(round_, win=win, elapsed=elapsed, reason='wrong' if name != TARGET else 'slow', wrong_name=name
