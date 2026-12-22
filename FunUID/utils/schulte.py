@@ -35,6 +35,9 @@ class Session:
     started_at: float = 0.0
     nonce: str = ''
     message_ids: List[MsgId] = field(default_factory=list)
+    pending: Dict[int, float] = field(default_factory=dict)
+    first_click_at: float = 0.0
+    done: bool = False
 SESSIONS: Dict[str, Session] = {}
 USER_INDEX: Dict[str, str] = {}
 LAST_START: Dict[str, float] = {}
@@ -66,6 +69,7 @@ def _session_of(user_id: str, bot_id: str) -> Optional[Session]:
         return None
     return SESSIONS.get(sid)
 def _drop(session: Session) -> None:
+    session.done = True
     SESSIONS.pop(session.sid, None)
     key = _user_key(session.bot_id, session.user_id)
     if USER_INDEX.get(key) == session.sid:
@@ -102,6 +106,24 @@ def _limit_ms() -> int:
     return _limit_seconds() * 1000
 def _elapsed_ms(session: Session) -> int:
     return max(0, int((time.monotonic() - session.started_at) * 1000))
+def _reorder_s() -> float:
+    return max(0, min(1000, cfg_int('schulte_reorder_ms') or 0)) / 1000
+def _drain(session: Session) -> Optional[float]:
+    finish: Optional[float] = None
+    while session.next_num <= TOTAL and session.next_num in session.pending:
+        arrived = session.pending.pop(session.next_num)
+        if not session.first_click_at:
+            session.first_click_at = arrived
+        if session.next_num < TOTAL:
+            session.next_num += 1
+        else:
+            session.next_num = TOTAL + 1
+            finish = arrived
+    return finish
+def _start_base(session: Session) -> float:
+    if session.first_click_at and session.first_click_at < session.started_at:
+        return session.first_click_at
+    return session.started_at
 async def _timeout(sid: str) -> None:
     await asyncio.sleep(_limit_seconds() + 1)
     session = SESSIONS.get(sid)
@@ -153,7 +175,11 @@ async def start(user_id: str, nickname: str, bot_id: str, group_id: str, group_c
         raise
     if ids:
         session.message_ids.extend(ids)
-    session.started_at = time.monotonic()
+    if session.done:
+        await _recall(session)
+        return []
+    ready = time.monotonic()
+    session.started_at = min(ready, session.first_click_at) if session.first_click_at else ready
     TASKS.schedule(_timeout(session.sid))
     return []
 async def click(sid: str, nonce: str, num: int, user_id: str, bot_id: str, enforce_owner: bool=True) -> Tuple[Optional[
@@ -175,20 +201,33 @@ async def click(sid: str, nonce: str, num: int, user_id: str, bot_id: str, enfor
     if enforce_owner and session.user_id != user_id:
         at, at_msgs = _at_head(user_id, session.group_chat)
         return (None, at_msgs + panel(f'{at}⚠️ 这不是你的训练方格，你不能替他点。', [[btn('开始训练', '开始训练')]]))
-    if num < session.next_num:
+    if num < session.next_num or num in session.pending:
         return (None, [])
-    if num != session.next_num:
-        expected = session.next_num
+    session.pending[num] = time.monotonic()
+    finish_at = _drain(session)
+    wrong: Optional[Tuple[int, int]] = None
+    if finish_at is None and num in session.pending:
+        grace = _reorder_s()
+        if grace > 0:
+            await asyncio.sleep(grace)
+        cur = SESSIONS.get(sid)
+        if cur is None or cur.done:
+            return (None, [])
+        session = cur
+        finish_at = _drain(session)
+        if finish_at is None and num in session.pending:
+            wrong = (session.next_num, min(session.pending))
+    if wrong is not None:
         _end(session)
+        expected, clicked = wrong
         await track('舒尔特方格', bot_id)
         at, at_msgs = _at_head(session.user_id, session.group_chat)
-        return (None, at_msgs + panel(f'{at}## 💥 测试结束\n\n> 应点击：**{expected}**\n> 你点了：**{num}**', [[btn(
+        return (None, at_msgs + panel(f'{at}## 💥 测试结束\n\n> 应点击：**{expected}**\n> 你点了：**{clicked}**', [[btn(
             '再来一局', '开始训练'), btn('舒尔特排行', '舒尔特排行')]]))
-    if num < TOTAL:
-        session.next_num = num + 1
+    if finish_at is None:
         return (None, [])
     _end(session)
-    duration_ms = max(1, int((time.monotonic() - session.started_at) * 1000))
+    duration_ms = max(1, int((finish_at - _start_base(session)) * 1000))
     await FunSchulteRecord.add_record(session.user_id, bot_id, session.group_id, session.nickname, duration_ms, int(time
         .time()))
     await track('舒尔特方格', bot_id)
@@ -216,9 +255,9 @@ async def stop(user_id: str, bot_id: str) -> List[Message]:
         '开始训练'), btn('排行榜', '舒尔特排行')]])
 async def rank_view(bot_id: str, user_id: str='', group_id: str='') -> RankDelivery:
     return await record_rank_view(FunSchulteRecord, bot_id, user_id, group_id, 'duration_ms', (
-        '🏆 本群舒尔特排行', '🏆 舒尔特全服排行'), '按最快用时', 'ms', '选手',
+        '🏆 本群舒尔特排行', '🏆 舒尔特全服排行'), '按最快用时', '', '选手',
         f"还没有人完成过训练，发 `{cmd_text('开始训练')}` 抢个第一。", [[btn('开始训练', '开始训练'), btn('全服排行',
-        '舒尔特排行')], [btn('本群排行', '本群舒尔特排行'), btn('回首页', '首页')]])
+        '舒尔特排行')], [btn('本群排行', '本群舒尔特排行'), btn('回首页', '首页')]], fmt_value=_fmt)
 async def rank(bot_id: str, user_id: str, group_id: str='') -> List[Message]:
     delivery = await rank_view(bot_id, user_id, group_id)
     return delivery.messages

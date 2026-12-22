@@ -52,14 +52,14 @@ def _plain(text: str) -> str:
 class RankRow:
     user_id: str
     name: str
-    value: int
+    value: int | str
 
 @dataclass
 class RankDelivery:
     image: Optional[bytes]
     messages: List[Message]
-def my_rank_line(rank: int, value: int, unit: str='分', *, with_di: bool=True, comma: bool=True) -> str:
-    shown = f'{value:,}' if comma else str(value)
+def my_rank_line(rank: int, value: int | str, unit: str='分', *, with_di: bool=True, comma: bool=True) -> str:
+    shown = f'{value:,}' if comma and isinstance(value, (int, float)) else str(value)
     if rank <= 0:
         if with_di:
             return f'> 你的排名：未上榜  ·  {shown}{unit}'
@@ -283,15 +283,15 @@ async def send_rank(bot, delivery: RankDelivery) -> None:
     if messages:
         await bot.send(messages)
 async def record_rank_view(record, bot_id: str, user_id: str, group_id: str, metric: str, titles: Tuple[str, str],
-    sort_label: str, unit: str, fallback: str, empty_tail: str, nav_rows) -> RankDelivery:
+    sort_label: str, unit: str, fallback: str, empty_tail: str, nav_rows, fmt_value=None) -> RankDelivery:
     if group_id:
         rows_db = await record.top_group(bot_id, group_id, RANK_LIMIT)
         title, kind = titles[0], '本群'
     else:
         rows_db = await record.top(bot_id, RANK_LIMIT)
         title, kind = titles[1], '全服'
-    rows = [RankRow(row.user_id, row.nickname or short_uid(row.user_id, fallback), getattr(row, metric))
-        for row in rows_db]
+    rows = [RankRow(row.user_id, row.nickname or short_uid(row.user_id, fallback),
+        fmt_value(getattr(row, metric)) if fmt_value else getattr(row, metric)) for row in rows_db]
     if not rows:
         return RankDelivery(None, _panel(f'{kind}{empty_tail}', _nav(nav_rows)))
     image = await rank_card(title, f'{kind} Top {len(rows)}（{sort_label}）', rows, bot_id, unit)
@@ -305,6 +305,8 @@ async def record_rank_view(record, bot_id: str, user_id: str, group_id: str, met
             best = await record.best_of(user_id, bot_id)
             my_value = getattr(best, metric) if best is not None else 0
             my_rank = await record.rank_of(user_id, bot_id)
+    if fmt_value:
+        my_value = fmt_value(my_value)
     return RankDelivery(image, _panel(my_rank_line(my_rank, my_value, unit), _nav(nav_rows)))
 async def sum_rank_view(record, bot_id: str, user_id: str, group_id: str, titles: Tuple[str, str], sort_label: str,
     unit: str, fallback: str, empty_tail: str, nav_rows, global_value=None, card_unit=None, empty_nav=None,

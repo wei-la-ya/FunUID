@@ -126,7 +126,9 @@ CONFIG_DEFAULT: Dict[str, GSC] = {'no_global_button': GsBoolConfig(title='发送
     'schulte_enable': GsBoolConfig(title='启用舒尔特方格', desc='关闭后开始训练 / 排行都不响应', data=True),
     'schulte_cooldown': GsIntConfig(title='开局冷却（秒）', desc='同一人两次开局的最小间隔，防止连点刷面板', data=10,
     max_value=600), 'schulte_timeout': GsIntConfig(title='单局时限（秒）', desc=
-    '超过这个时间没点完，本局作废且不计入排行', data=100, max_value=600), 'shore_divider': GsDivider(title='找守岸人',
+    '超过这个时间没点完，本局作废且不计入排行', data=100, max_value=600), 'schulte_reorder_ms': GsIntConfig(
+    title='点击乱序缓冲（毫秒）', desc='同一局乱序到达的号码先等这么久再判跳号（正常顺序点击零延迟）；0 = 关闭缓冲',
+    data=100, max_value=1000), 'shore_divider': GsDivider(title='找守岸人',
     desc='按参考截图做的反应力小游戏'), 'shore_enable': GsBoolConfig(title='启用找守岸人', desc='', data=True),
     'shore_cooldown': GsIntConfig(title='每局冷却（秒）', desc='一局结束后要等多久才能再开（截图是 60 秒）', data=60,
     max_value=600), 'shore_reward': GsIntConfig(title='成功加分', desc='点到守岸人且不超时', data=5, max_value=100),
