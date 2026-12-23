@@ -1,5 +1,3 @@
-import re
-
 from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
@@ -23,8 +21,7 @@ from ..utils.event_fields import gid, is_private, sender_name
 
 sv_xieyin: SV = FunSV('FunUID 谐音梗', pm=6, priority=5)
 sv_xieyin_admin: SV = FunSV('FunUID 谐音梗管理', pm=0, priority=5)
-ANSWER_PATTERN = '^抢答\\s+(.+)$'
-GUESS_PATTERN = re.compile('^[#/]?猜\\s+(.+)$')
+ANSWER_PATTERN = '^抢答\\s*(\\S.*)$'
 async def _send_all(bot: Bot, deliveries: list[Delivery]) -> None:
     for delivery in deliveries:
         await bot.send(with_image(delivery.image, delivery.messages))
@@ -34,20 +31,17 @@ async def xieyin_new(bot: Bot, ev: Event) -> None:
     await bot.send(with_image(delivery.image, delivery.messages))
 @sv_xieyin.on_regex(ANSWER_PATTERN, block=True)
 async def xieyin_rob(bot: Bot, ev: Event) -> None:
-    text = ev.regex_group[0] if ev.regex_group else ev.text
+    text = str(ev.regex_group[0] if ev.regex_group else ev.text).strip()
     await _send_all(bot, await guess(bot, str(ev.user_id), sender_name(ev), str(ev.bot_id), gid(ev), text))
 @sv_xieyin.on_command('猜', block=True)
 async def xieyin_guess(bot: Bot, ev: Event) -> None:
-    match = GUESS_PATTERN.match(ev.raw_text.strip())
-    if match is None:
-        return
-    if not has_running(str(ev.bot_id), gid(ev), str(ev.user_id)):
-        return
-    text = match.group(1).strip()
+    text = str(ev.text or '').strip()
     if text.startswith('谐音梗'):
         text = text[len('谐音梗'):].strip()
+    if not text or not has_running(str(ev.bot_id), gid(ev), str(ev.user_id)):
+        return
     await _send_all(bot, await guess(bot, str(ev.user_id), sender_name(ev), str(ev.bot_id), gid(ev), text))
-@sv_xieyin.on_fullmatch(('查看答案', '#查看答案', '谐音梗答案'), block=True)
+@sv_xieyin.on_fullmatch(('查看答案', '谐音梗答案'), block=True)
 async def xieyin_answer(bot: Bot, ev: Event) -> None:
     await _send_all(bot, await reveal(bot, str(ev.bot_id), gid(ev), user_id=str(ev.user_id), group_chat=not is_private(
         ev)))

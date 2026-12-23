@@ -1,3 +1,4 @@
+import os
 import json
 import time
 import base64
@@ -77,7 +78,6 @@ async def levels() -> List[Level]:
     global _LEVELS, _LEVELS_LOADED
     if _LEVELS_LOADED:
         return _LEVELS
-    _LEVELS_LOADED = True
     if not LEVELS_PATH.exists():
         return _LEVELS
     try:
@@ -88,6 +88,7 @@ async def levels() -> List[Level]:
     if not isinstance(raw, list):
         return _LEVELS
     _LEVELS = [level for level in map(_as_level, raw) if level is not None]
+    _LEVELS_LOADED = True
     return _LEVELS
 IMAGE_SUFFIXES: Tuple[str, ...] = ('.jpg', '.png')
 def _scan_images(base: Path) -> Dict[int, Dict[int, Path]]:
@@ -122,10 +123,25 @@ async def image_map() -> Dict[int, Dict[int, Path]]:
     return _IMAGES
 def _pack_repo() -> str:
     return cfg_str('xieyin_pack_repo').strip()
-async def _git(*args: str) -> Tuple[int, str]:
-    proc = await asyncio.create_subprocess_exec('git', *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess
-        .STDOUT)
-    out, _ = await proc.communicate()
+async def _git(*args: str, timeout: float=120.0) -> Tuple[int, str]:
+    env = dict(os.environ, GIT_TERMINAL_PROMPT='0', GIT_ASKPASS='echo')
+    try:
+        proc = await asyncio.create_subprocess_exec('git', *args, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio
+            .subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=env)
+    except (OSError, ValueError) as exc:
+        return (127, str(exc))
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+    except asyncio.TimeoutError:
+        if proc.returncode is None:
+            proc.kill()
+            await proc.wait()
+        return (124, f'git 执行超时（>{int(timeout)}s）: {args[0] if args else ""}')
+    except BaseException:
+        if proc.returncode is None:
+            proc.kill()
+            await asyncio.shield(proc.wait())
+        raise
     return (proc.returncode or 0, out.decode('utf-8', 'replace'))
 def _count_images(base: Path) -> int:
     total = 0
@@ -134,7 +150,25 @@ def _count_images(base: Path) -> int:
         if folder.is_dir():
             total += sum((1 for p in folder.iterdir() if p.name.startswith('w') and p.suffix.lower() in IMAGE_SUFFIXES))
     return total
+_ASSET_LOCK = asyncio.Lock()
+_ASSET_SYNC_GEN = 0
+_SYNC_SCHEDULED = False
 async def ensure_assets(force: bool=False) -> Tuple[int, int, int]:
+    global _ASSET_SYNC_GEN
+    gen = _ASSET_SYNC_GEN
+    async with _ASSET_LOCK:
+        target = DEFAULT_IMAGE_DIR
+        if _ASSET_SYNC_GEN != gen:
+            count = await asyncio.to_thread(_count_images, target) if target.is_dir() else 0
+            return (0, count, 0)
+        try:
+            result = await _ensure_assets_inner(force)
+        except Exception as exc:
+            logger.warning(f'[FunUID] 资源同步异常: {exc!r}')
+            result = (0, 0, 1)
+        _ASSET_SYNC_GEN += 1
+        return result
+async def _ensure_assets_inner(force: bool=False) -> Tuple[int, int, int]:
     repo = _pack_repo()
     if not repo:
         return (0, 0, 0)
@@ -142,12 +176,12 @@ async def ensure_assets(force: bool=False) -> Tuple[int, int, int]:
     present = target.is_dir() and any(target.iterdir())
     has_git = (target / '.git').is_dir()
     if not force and has_git:
-        code, out = await _git('-C', str(target), 'ls-files', '--deleted')
+        code, out = await _git('-C', str(target), 'ls-files', '--deleted', timeout=30)
         if code == 0 and (not out.strip()):
             if not cfg_bool('xieyin_check_update'):
                 return (0, await asyncio.to_thread(_count_images, target), 0)
-            rcode, rout = await _git('-C', str(target), 'ls-remote', 'origin', 'main')
-            _, lout = await _git('-C', str(target), 'rev-parse', 'HEAD')
+            rcode, rout = await _git('-C', str(target), 'ls-remote', 'origin', 'main', timeout=30)
+            _, lout = await _git('-C', str(target), 'rev-parse', 'HEAD', timeout=15)
             remote = rout.split()[0] if rout.strip() else ''
             if rcode != 0 or not remote or remote == lout.strip():
                 return (0, await asyncio.to_thread(_count_images, target), 0)
@@ -155,32 +189,49 @@ async def ensure_assets(force: bool=False) -> Tuple[int, int, int]:
     if has_git:
         code, _ = await _git('-C', str(target), 'fetch', '--depth', '1', 'origin', 'main')
         if code != 0:
-            return (0, 0, 1)
-        code, _ = await _git('-C', str(target), 'reset', '--hard', 'FETCH_HEAD')
+            return (0, await asyncio.to_thread(_count_images, target), 1)
+        code, _ = await _git('-C', str(target), 'reset', '--hard', 'FETCH_HEAD', timeout=60)
         changed = 1 if code == 0 else 0
         failed = 0 if code == 0 else 1
     elif present:
         await _git('-C', str(target), 'init', '-q')
-        await _git('-C', str(target), 'remote', 'add', 'origin', repo)
+        rcode, _ = await _git('-C', str(target), 'remote', 'add', 'origin', repo)
+        if rcode != 0:
+            await _git('-C', str(target), 'remote', 'set-url', 'origin', repo)
         code, _ = await _git('-C', str(target), 'fetch', '--depth', '1', 'origin', 'main')
         if code == 0:
-            code, _ = await _git('-C', str(target), 'reset', '--hard', 'FETCH_HEAD')
+            code, _ = await _git('-C', str(target), 'reset', '--hard', 'FETCH_HEAD', timeout=60)
             changed = 1 if code == 0 else 0
             failed = 0 if code == 0 else 1
+        else:
+            failed = 1
     else:
         target.parent.mkdir(parents=True, exist_ok=True)
-        code, _ = await _git('clone', '--depth', '1', repo, str(target))
+        code, out = await _git('clone', '--depth', '1', repo, str(target))
         if code != 0:
+            logger.warning(f'[FunUID] 谐音梗资源 clone 失败: {out.strip()[-200:]}')
             return (0, 0, 1)
         changed = 1
     global _IMAGES_LOADED, _LEVELS_LOADED
     _IMAGES_LOADED = False
     _LEVELS_LOADED = False
     return (changed, await asyncio.to_thread(_count_images, target), failed)
+def schedule_asset_sync(force: bool=False) -> None:
+    global _SYNC_SCHEDULED
+    if _SYNC_SCHEDULED:
+        return
+    async def _run() -> None:
+        global _SYNC_SCHEDULED
+        try:
+            await ensure_assets(force=force)
+        finally:
+            _SYNC_SCHEDULED = False
+    _SYNC_SCHEDULED = True
+    TASKS.schedule(_run())
 @on_core_start(priority=-50)
 async def _startup_assets() -> None:
     if cfg_bool('xieyin_auto_download'):
-        TASKS.schedule(ensure_assets())
+        schedule_asset_sync()
 def _key(bot_id: str, group_id: str, user_id: str='') -> str:
     if group_id:
         return f'{bot_id}:{group_id}'
@@ -261,12 +312,12 @@ async def _question_messages(level: Level, error: str='', remaining: int=0, star
     if error:
         messages.append(text_msg(f'> ❌ {error}\n\n'))
         messages.append(text_msg(
-            f"> 提示：题面类型为 **{level['category'] or '词语'}**\n> 当前剩余时间：**{remaining} 秒**"))
+            f"> 提示：题面类型为 **{level['category'] or '词语'}**\n> 当前剩余时间：**{remaining} 秒**\n> 作答：{cmd_text('猜 答案')} 或 {cmd_text('抢答 答案')}"))
         messages.append(buttons_message([[btn('抢答', '抢答 ', action=2, enter=False), btn('查看答案', '查看答案',
             owner=starter_id)], [btn('结束挑战', '结束挑战', owner=starter_id), btn('排行榜', '谐音梗排行榜')]]))
         return messages
     messages.append(text_msg(
-        f"> 提示：题面类型为 **{level['category'] or '词语'}**\n> 答题限时：**{_limit_seconds()} 秒**"))
+        f"> 提示：题面类型为 **{level['category'] or '词语'}**\n> 答题限时：**{_limit_seconds()} 秒**\n> 作答：{cmd_text('猜 答案')} 或 {cmd_text('抢答 答案')}"))
     messages.append(buttons_message([[btn('抢答', '抢答 ', action=2, enter=False), btn('查看答案', '查看答案', owner=
         starter_id), btn('排行榜', '谐音梗排行榜')], [btn('本群排行', '本群谐音梗排行'), btn('结束挑战', '结束挑战',
         owner=starter_id)]]))

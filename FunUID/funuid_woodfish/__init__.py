@@ -67,42 +67,43 @@ async def woodfish_knock(bot: Bot, ev: Event) -> None:
     if not cfg_bool('woodfish_enable'):
         await bot.send(tip('木鱼功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]]))
         return
-    combo_left = _left_seconds(f'{user_id}:woodfish_combo', cfg_int('woodfish_combo_cooldown'))
+    combo_left = _left_seconds(f'{bot_id}:{user_id}:woodfish_combo', cfg_int('woodfish_combo_cooldown'))
     if combo_left > 0:
         await bot.send(tip(f'⏳ 刚连敲过，木鱼要歇 {int(combo_left) + 1} 秒。', [[btn('功德榜', '功德榜'), btn('去钓鱼',
             '抛竿')]]))
         return
     cooldown = cfg_int('woodfish_cooldown')
-    left = _left_seconds(f'{user_id}:woodfish', cooldown)
+    left = _left_seconds(f'{bot_id}:{user_id}:woodfish', cooldown)
     if left > 0:
         await bot.send(tip(f'⏳ 木鱼冷却中，还要等 {int(left) + 1} 秒。', [[btn('功德榜', '功德榜'), btn('回首页',
             '首页')]]))
         return
-    _mark(f'{user_id}:woodfish')
+    _mark(f'{bot_id}:{user_id}:woodfish')
     result = await knock(user_id, bot_id, group_id, 1, sender_name(ev))
     frag_tip = await maybe_drop_fragment(user_id, bot_id, group_id) if result.succeeded else ''
     await bot.send(append_text(result.messages, frag_tip))
 @sv_woodfish.on_fullmatch(('连敲十下', '连敲'))
 async def woodfish_combo(bot: Bot, ev: Event) -> None:
     user_id = str(ev.user_id)
+    bot_id = str(ev.bot_id)
     if not cfg_bool('woodfish_enable'):
         await bot.send(tip('木鱼功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]]))
         return
-    combo_left = _left_seconds(f'{user_id}:woodfish_combo', cfg_int('woodfish_combo_cooldown'))
+    combo_left = _left_seconds(f'{bot_id}:{user_id}:woodfish_combo', cfg_int('woodfish_combo_cooldown'))
     if combo_left > 0:
         await bot.send(tip(f'⏳ 刚连敲过，木鱼要歇 {int(combo_left) + 1} 秒。', [[btn('功德榜', '功德榜'), btn('去钓鱼',
             '抛竿')]]))
         return
     cooldown = cfg_int('woodfish_cooldown')
-    left = _left_seconds(f'{user_id}:woodfish', cooldown)
+    left = _left_seconds(f'{bot_id}:{user_id}:woodfish', cooldown)
     if left > 0:
         await bot.send(tip(f'⏳ 木鱼冷却中，还要等 {int(left) + 1} 秒。', [[btn('功德榜', '功德榜'), btn('回首页',
             '首页')]]))
         return
-    _mark(f'{user_id}:woodfish')
-    _mark(f'{user_id}:woodfish_combo')
-    result = await knock(user_id, str(ev.bot_id), gid(ev), cfg_int('woodfish_combo'), sender_name(ev))
-    frag_tip = await maybe_drop_fragment(user_id, str(ev.bot_id), gid(ev)) if result.succeeded else ''
+    _mark(f'{bot_id}:{user_id}:woodfish')
+    _mark(f'{bot_id}:{user_id}:woodfish_combo')
+    result = await knock(user_id, bot_id, gid(ev), cfg_int('woodfish_combo'), sender_name(ev))
+    frag_tip = await maybe_drop_fragment(user_id, bot_id, gid(ev)) if result.succeeded else ''
     await bot.send(append_text(result.messages, frag_tip))
 @sv_woodfish.on_command(('上香', '烧香'))
 async def woodfish_incense(bot: Bot, ev: Event) -> None:
@@ -113,14 +114,14 @@ async def woodfish_incense(bot: Bot, ev: Event) -> None:
     bot_id = str(ev.bot_id)
     cooldown = cfg_int('woodfish_incense_cooldown')
     async with _incense_lock(user_id, bot_id):
-        left = _left_seconds(f'{user_id}:incense', cooldown)
+        left = _left_seconds(f'{bot_id}:{user_id}:incense', cooldown)
         if left > 0:
             messages = tip(f'⏳ 香炉还热着，{int(left) + 1} 秒后再上一炷。', [[btn('敲一下', '敲'), btn('商店', '商店'),
                 btn('回首页', '首页')]])
         else:
             messages, burned = await incense(user_id, bot_id, gid(ev), sender_name(ev), str(ev.text or '').strip())
             if burned:
-                _mark(f'{user_id}:incense')
+                _mark(f'{bot_id}:{user_id}:incense')
     await bot.send(messages)
 @sv_woodfish_rank.on_fullmatch('功德榜')
 async def woodfish_rank(bot: Bot, ev: Event) -> None:

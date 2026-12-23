@@ -1,6 +1,5 @@
 import io
 import time
-import base64
 import random
 import asyncio
 import secrets
@@ -45,7 +44,7 @@ from ..utils.water import unlocked_waters
 from ..utils.points import award_points
 from ..utils.recall import MsgId, drop_round, recall_round
 from ..funuid_config import cfg_int, cfg_bool, cfg_float
-from ..utils.adapter import is_rich
+from ..utils.adapter import is_rich, can_buttons
 from ..utils.sprites import strip as sprite_strip
 from ..utils.cooldown import master_exempt
 from ..utils.dex_card import RARITY_ORDER, dex_card, group_by_rarity
@@ -230,7 +229,8 @@ def _grid_rows(round_: Round) -> List[List]:
         for col in range(3):
             index = row_index * 3 + col
             label = HOOK if index == round_.target else SPLASH
-            row.append(btn(label, f'fk|{round_.sid}|{round_.nonce}|{index}', action=1, owner=owner))
+            row.append(btn(label, f'fk|{round_.sid}|{round_.nonce}|{index}', action=1 if cfg_bool(
+                'grid_callback_button') else 2, owner=owner))
         rows.append(row)
     return rows
 def _at_head_msgs(user_id: str, group_chat: bool) -> List[Message]:
@@ -407,7 +407,7 @@ async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
     round_ = Round(sid=secrets.token_hex(4), user_id=user_id, nickname=nickname, bot_id=bot_id, group_id=group_id,
         group_chat=group_chat, water=water, nonce=secrets.token_hex(4), delay=_delay(), target=secrets.SystemRandom()
         .randrange(SLOTS), bite=bite, used_plus_bait=used_plus_bait, rod=rod, rod_left=rod_left, rod_broken=rod_broken,
-        force_ticket=force_ticket, force_charm=force_charm, window=_window(), rich=is_rich(bot_id),
+        force_ticket=force_ticket, force_charm=force_charm, window=_window(), rich=can_buttons(bot_id),
         recallable=is_rich(bot_id), bot=bot)
     at, at_msgs = at_panel_head(user_id, group_chat)
     announcement = at_msgs + [text_msg(f'{at}🎣 抛竿～ 钓点是「{WATERS[water].name}」，等鱼上钩吧！')]
@@ -609,14 +609,14 @@ async def warehouse_panel(user_id: str, bot_id: str, group_id: str) -> List[Mess
 def parse_sell(raw: str) -> Tuple[str, int]:
     tokens = str(raw or '').split()
     amount = 1
-    if len(tokens) > 1 and tokens[-1].isdigit():
+    if len(tokens) > 1 and tokens[-1].isascii() and tokens[-1].isdigit() and len(tokens[-1]) <= 18:
         amount = int(tokens[-1])
         tokens = tokens[:-1]
-    elif len(tokens) > 1 and tokens[0].isdigit():
+    elif len(tokens) > 1 and tokens[0].isascii() and tokens[0].isdigit() and len(tokens[0]) <= 18:
         amount = int(tokens[0])
         tokens = tokens[1:]
     keyword = ' '.join(tokens).strip()
-    if keyword.isdigit():
+    if keyword.isascii() and keyword.isdigit():
         keyword = ''
     return (keyword, max(1, amount))
 async def sell_items(user_id: str, bot_id: str, group_id: str, keyword: str, amount: int=1) -> List[Message]:
@@ -790,14 +790,13 @@ async def dex_of_water(user_id: str, bot_id: str, group_id: str, water_key: str,
         title = WATERS[water_key].name
     shown_owned = sum((1 for _fish, unlocked, _count in picked if unlocked))
     image = await dex_card(title, f'收集 {shown_owned} / {len(picked)}\u3000按稀有度分段', groups)
-    encoded = base64.b64encode(image).decode()
     caption = f'> 收集 **{shown_owned} / {len(picked)}**\u3000黑色轮廓是还没钓到的'
     short = WATERS[water_key].name.split(' ')[-1]
     rarity_buttons = [[btn(label, f'图鉴 {short} {word}') for label, word in (('普通', '普通'), ('稀有', '稀有'), (
         '史诗', '史诗'))], [btn(label, f'图鉴 {short} {word}') for label, word in (('传说', '传说'), ('珍品', '珍品'), (
         '全部', '全部'))]]
-    return [Message(type='image', data=f'base64://{encoded}'), *panel(caption, [*rarity_buttons, [btn('总览', '图鉴'),
-        btn('抛竿', '抛竿'), btn('回首页', '首页')]])]
+    return with_image(image, panel(caption, [*rarity_buttons, [btn('总览', '图鉴'), btn('抛竿', '抛竿'),
+        btn('回首页', '首页')]]))
 async def fish_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     if not cfg_bool('fish_enable'):
         return tip('钓鱼功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]])

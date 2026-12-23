@@ -3,7 +3,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
 from ..utils.msg import btn, panel, cmd_text, with_image
-from ..utils.adapter import is_rich, button_only_tip
+from ..utils.adapter import can_buttons, button_only_tip
 from ..utils.schulte import stop, click, start, rank_view
 from ..utils.botfilter import FunSV
 from ..utils.rank_card import send_rank
@@ -13,7 +13,7 @@ sv_schulte: SV = FunSV('FunUID 舒尔特', pm=6, priority=5)
 CLICK_PATTERN = '^#?st\\|([0-9a-f]+)\\|([0-9a-f]+)\\|(\\d+)$'
 @sv_schulte.on_fullmatch(('开始训练', '舒尔特训练', '舒尔特方格'), block=True)
 async def schulte_start(bot: Bot, ev: Event) -> None:
-    if not is_rich(str(ev.bot_id)):
+    if not can_buttons(str(ev.bot_id)):
         await bot.send(button_only_tip())
         return
     messages = await start(str(ev.user_id), sender_name(ev), str(ev.bot_id), gid(ev), group_chat=not is_private(ev),
@@ -27,7 +27,7 @@ async def schulte_click(bot: Bot, ev: Event) -> None:
     sid = ev.regex_group[0]
     nonce = ev.regex_group[1]
     raw_num = ev.regex_group[2]
-    if not raw_num.isdigit():
+    if not raw_num.isdigit() or len(raw_num) > 10:
         return
     image, messages = await click(sid, nonce, int(raw_num), str(ev.user_id), str(ev.bot_id), enforce_owner=not
         is_private(ev))

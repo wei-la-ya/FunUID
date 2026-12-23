@@ -4,7 +4,6 @@ from gsuid_core.models import Event
 
 from ..utils.msg import btn, tip, panel, cmd_text
 from ..utils.g2048 import play, rank_view
-from ..utils.adapter import is_rich, button_only_tip
 from ..utils.botfilter import FunSV
 from ..utils.rank_card import send_rank
 from ..utils.event_fields import gid, is_private, sender_name
@@ -14,9 +13,6 @@ sv_g2048: SV = FunSV('FunUID 2048', pm=6, priority=5)
 async def g2048(bot: Bot, ev: Event) -> None:
     if not is_private(ev):
         await bot.send(tip('2048 群聊使用过于刷屏，请私聊使用。', [[btn('回首页', '首页')]]))
-        return
-    if not is_rich(str(ev.bot_id)):
-        await bot.send(button_only_tip())
         return
     await play(bot, str(ev.bot_id), str(ev.user_id), str(ev.text or ''), group_chat=not is_private(ev), group_id=gid(ev
         ), nickname=sender_name(ev))

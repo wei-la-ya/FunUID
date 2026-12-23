@@ -30,6 +30,8 @@ def sender_name(ev: Event) -> str:
             return mask_name(name)
     return ''
 def gid(ev: Event) -> str:
+    if is_private(ev):
+        return ''
     return str(ev.group_id) if ev.group_id else ''
 def is_private(ev: Event) -> bool:
     return str(ev.user_type or '') == 'direct'

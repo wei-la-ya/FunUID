@@ -12,7 +12,11 @@ from gsuid_core.logger import logger
 from gsuid_core.server import on_core_start
 from gsuid_core.webconsole.mount_app import PageSchema, GsAdminModel, site
 from gsuid_core.utils.database.startup import exec_list
-from gsuid_core.utils.database.base_models import BaseModel, engine, async_maker, with_session, with_read_session
+from gsuid_core.utils.database.base_models import BaseModel, engine, with_session
+try:
+    from gsuid_core.utils.database.base_models import with_read_session
+except ImportError:
+    with_read_session = with_session
 
 BIG_MS = 10 ** 9
 class FunMeritWallet(BaseModel, table=True):
@@ -1731,38 +1735,40 @@ for _admin_name, _model_name, _label, _icon in _ADMIN_SPECS:
     globals()[_admin_name] = site.register_admin(type(_admin_name, (GsAdminModel,), {
         '__module__': __name__, 'pk_name': 'id',
         'page_schema': PageSchema(label=_label, icon=_icon), 'model': globals()[_model_name]}))
-exec_list.extend(['ALTER TABLE FunMerit ADD COLUMN nickname TEXT DEFAULT ""',
-    'ALTER TABLE FunSuperpowerComment ADD COLUMN seq INTEGER DEFAULT 0',
-    'ALTER TABLE FunSuperpowerComment ADD COLUMN avatar TEXT DEFAULT ""',
-    'ALTER TABLE FunSuperpowerComment ADD COLUMN created_at INTEGER DEFAULT 0',
-    'ALTER TABLE FunXieyinScore ADD COLUMN robbed INTEGER DEFAULT 0',
-    'ALTER TABLE FunXieyinScore ADD COLUMN failed INTEGER DEFAULT 0',
-    'CREATE INDEX IF NOT EXISTS idx_funmerit_bot_group ON FunMerit (bot_id, group_id)',
-    'CREATE INDEX IF NOT EXISTS idx_funpoint_bot_group ON FunPoint (bot_id, group_id)',
-    'CREATE INDEX IF NOT EXISTS idx_funxieyin_bot_group ON FunXieyinScore (bot_id, group_id)',
-    'CREATE INDEX IF NOT EXISTS idx_funschulte_bot_group ON FunSchulteRecord (bot_id, group_id)',
-    'CREATE INDEX IF NOT EXISTS idx_funfishrecord_owner ON FunFishRecord (user_id, bot_id, group_id' ')',
-    'CREATE INDEX IF NOT EXISTS idx_funitem_owner ON FunItem (user_id, bot_id, group_id)',
-    'CREATE INDEX IF NOT EXISTS idx_funmeritwallet_bot ON FunMeritWallet (bot_id)',
-    'CREATE INDEX IF NOT EXISTS idx_funpointwallet_bot ON FunPointWallet (bot_id)',
-    'CREATE INDEX IF NOT EXISTS idx_funshorescore_bot ON FunShoreScore (bot_id)',
-    'CREATE INDEX IF NOT EXISTS idx_funmeritwallet_rank ON FunMeritWallet (bot_id, merit)',
-    'CREATE INDEX IF NOT EXISTS idx_funpointwallet_rank ON FunPointWallet (bot_id, score)',
-    'CREATE INDEX IF NOT EXISTS idx_funshorescore_rank ON FunShoreScore (bot_id, success)',
-    'CREATE INDEX IF NOT EXISTS idx_funxieyin_rank ON FunXieyinScore (bot_id, user_id, score)',
-    'CREATE INDEX IF NOT EXISTS idx_funschulte_rank ON FunSchulteRecord (bot_id, user_id, duration_' 'ms)',
-    'CREATE INDEX IF NOT EXISTS idx_fun2048_bot_group ON Fun2048Record (bot_id, group_id)',
-    'CREATE INDEX IF NOT EXISTS idx_fun2048_rank ON Fun2048Record (bot_id, user_id, score)',
-    'CREATE INDEX IF NOT EXISTS idx_funmine_bot_group ON FunMineRecord (bot_id, group_id)',
-    'CREATE INDEX IF NOT EXISTS idx_funmine_rank ON FunMineRecord (bot_id, user_id, duration_ms)',
-    'CREATE INDEX IF NOT EXISTS idx_fun24_bot_group ON Fun24Score (bot_id, group_id)',
-    'CREATE INDEX IF NOT EXISTS idx_fun24_rank ON Fun24Score (bot_id, user_id, score)',
-    'CREATE INDEX IF NOT EXISTS idx_funidiom_bot_group ON FunIdiomScore (bot_id, group_id)',
-    'CREATE INDEX IF NOT EXISTS idx_funidiom_rank ON FunIdiomScore (bot_id, user_id, score)',
-    'DELETE FROM FunMerit WHERE id NOT IN (SELECT MIN(id) FROM FunMerit GROUP BY user_id, bot_id, g' 'roup_id)',
-    'DELETE FROM FunPoint WHERE id NOT IN (SELECT MIN(id) FROM FunPoint GROUP BY user_id, bot_id, g' 'roup_id)',
-    'CREATE UNIQUE INDEX IF NOT EXISTS uq_funmerit_member ON FunMerit (user_id, bot_id, group_id)',
-    'CREATE UNIQUE INDEX IF NOT EXISTS uq_funpoint_member ON FunPoint (user_id, bot_id, group_id)'])
+exec_list.extend([
+    "ALTER TABLE funmerit ADD COLUMN nickname TEXT DEFAULT ''",
+    'ALTER TABLE funsuperpowercomment ADD COLUMN seq INTEGER DEFAULT 0',
+    "ALTER TABLE funsuperpowercomment ADD COLUMN avatar TEXT DEFAULT ''",
+    'ALTER TABLE funsuperpowercomment ADD COLUMN created_at INTEGER DEFAULT 0',
+    'ALTER TABLE funxieyinscore ADD COLUMN robbed INTEGER DEFAULT 0',
+    'ALTER TABLE funxieyinscore ADD COLUMN failed INTEGER DEFAULT 0',
+    'CREATE INDEX IF NOT EXISTS idx_funmerit_bot_group ON funmerit (bot_id, group_id)',
+    'CREATE INDEX IF NOT EXISTS idx_funpoint_bot_group ON funpoint (bot_id, group_id)',
+    'CREATE INDEX IF NOT EXISTS idx_funxieyin_bot_group ON funxieyinscore (bot_id, group_id)',
+    'CREATE INDEX IF NOT EXISTS idx_funschulte_bot_group ON funschulterecord (bot_id, group_id)',
+    'CREATE INDEX IF NOT EXISTS idx_funfishrecord_owner ON funfishrecord (user_id, bot_id, group_id)',
+    'CREATE INDEX IF NOT EXISTS idx_funitem_owner ON funitem (user_id, bot_id, group_id)',
+    'CREATE INDEX IF NOT EXISTS idx_funmeritwallet_bot ON funmeritwallet (bot_id)',
+    'CREATE INDEX IF NOT EXISTS idx_funpointwallet_bot ON funpointwallet (bot_id)',
+    'CREATE INDEX IF NOT EXISTS idx_funshorescore_bot ON funshorescore (bot_id)',
+    'CREATE INDEX IF NOT EXISTS idx_funmeritwallet_rank ON funmeritwallet (bot_id, merit)',
+    'CREATE INDEX IF NOT EXISTS idx_funpointwallet_rank ON funpointwallet (bot_id, score)',
+    'CREATE INDEX IF NOT EXISTS idx_funshorescore_rank ON funshorescore (bot_id, success)',
+    'CREATE INDEX IF NOT EXISTS idx_funxieyin_rank ON funxieyinscore (bot_id, user_id, score)',
+    'CREATE INDEX IF NOT EXISTS idx_funschulte_rank ON funschulterecord (bot_id, user_id, duration_ms)',
+    'CREATE INDEX IF NOT EXISTS idx_fun2048_bot_group ON fun2048record (bot_id, group_id)',
+    'CREATE INDEX IF NOT EXISTS idx_fun2048_rank ON fun2048record (bot_id, user_id, score)',
+    'CREATE INDEX IF NOT EXISTS idx_funmine_bot_group ON funminerecord (bot_id, group_id)',
+    'CREATE INDEX IF NOT EXISTS idx_funmine_rank ON funminerecord (bot_id, user_id, duration_ms)',
+    'CREATE INDEX IF NOT EXISTS idx_fun24_bot_group ON fun24score (bot_id, group_id)',
+    'CREATE INDEX IF NOT EXISTS idx_fun24_rank ON fun24score (bot_id, user_id, score)',
+    'CREATE INDEX IF NOT EXISTS idx_funidiom_bot_group ON funidiomscore (bot_id, group_id)',
+    'CREATE INDEX IF NOT EXISTS idx_funidiom_rank ON funidiomscore (bot_id, user_id, score)',
+    'DELETE FROM funmerit WHERE id NOT IN (SELECT MIN(id) FROM funmerit GROUP BY user_id, bot_id, group_id)',
+    'DELETE FROM funpoint WHERE id NOT IN (SELECT MIN(id) FROM funpoint GROUP BY user_id, bot_id, group_id)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS uq_funmerit_member ON funmerit (user_id, bot_id, group_id)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS uq_funpoint_member ON funpoint (user_id, bot_id, group_id)',
+])
 _FUNUID_SCHEMA_PATCHES = ['ALTER TABLE funxieyinscore ADD COLUMN robbed INTEGER DEFAULT 0',
     'ALTER TABLE funxieyinscore ADD COLUMN failed INTEGER DEFAULT 0',
     "ALTER TABLE funsuperpowervote ADD COLUMN group_id TEXT NOT NULL DEFAULT ''",
@@ -1793,12 +1799,13 @@ def _insert_ignore(table: str, cols: str, select_sql: str) -> str:
         return f'INSERT INTO {table} ({cols}) {select_sql} ON CONFLICT DO NOTHING'
     return f'INSERT OR IGNORE INTO {table} ({cols}) {select_sql}'
 async def _merge_group_rows(model: type, keys: Tuple[str, ...], sums: Tuple[str, ...]) -> int:
+    from gsuid_core.utils.database import base_models as _base_models
     table = model.__table__.name
     key_cols = ('user_id', 'bot_id', *keys)
     group_by = ', '.join(key_cols)
     keep = 'MIN(id)' if sums else 'MAX(id)'
     where = ' AND '.join((f'{col} = :{col}' for col in key_cols))
-    async with async_maker() as session:
+    async with _base_models.async_maker() as session:
         dup = (await session.execute(text(
             f'SELECT {group_by}, {keep} AS keep_id FROM {table} GROUP BY {group_by} HAVING COUNT(*) > 1'))).mappings(
             ).all()
@@ -1838,15 +1845,36 @@ _PER_USER_INDEXES = ['CREATE UNIQUE INDEX IF NOT EXISTS uq_funfishstat_owner ON 
 _PRE_INDEX_DEDUP = ['DELETE FROM funsignin WHERE id NOT IN (SELECT MAX(id) FROM funsignin GROUP BY user_id, bot_id)',
     'DELETE FROM funsuperpowervote WHERE id NOT IN (SELECT MAX(id) FROM funsuperpowervote GROUP BY '
     'user_id, bot_id, day)']
-async def _ensure_per_user_indexes() -> None:
-    async with async_maker() as session:
-        for statement in _PRE_INDEX_DEDUP + _PER_USER_INDEXES:
-            await session.execute(text(statement))
-        await session.commit()
-async def _seed_wallets() -> None:
-    from sqlalchemy import text as _text
-
+def _dialect_sql(statement: str) -> str:
+    if _dialect_name() == 'mysql':
+        statement = statement.replace('CREATE UNIQUE INDEX IF NOT EXISTS', 'CREATE UNIQUE INDEX').replace(
+            'CREATE INDEX IF NOT EXISTS', 'CREATE INDEX')
+    return statement
+def _benign_ddl_error(exc: Exception) -> bool:
+    msg = str(exc).lower()
+    return any(mark in msg for mark in ('already exists', 'duplicate column', 'duplicate key name', 'duplicate key',
+        '1060', '1061', '42701', '42p07'))
+async def _exec_statements(statements: List[str], label: str, count_indexes: Tuple[int, ...]=()) -> int:
     from gsuid_core.utils.database import base_models as _base_models
+    total = 0
+    for idx, raw_stmt in enumerate(statements):
+        statement = _dialect_sql(raw_stmt)
+        async with _base_models.async_maker() as session:
+            try:
+                result = await session.execute(text(statement))
+                await session.commit()
+                if idx in count_indexes:
+                    total += _rowcount(result)
+            except Exception as exc:
+                await session.rollback()
+                if _benign_ddl_error(exc):
+                    logger.debug(f'[FunUID] {label} 跳过已存在项: {str(exc)[:120]}')
+                else:
+                    logger.warning(f'[FunUID] {label} SQL 失败: {str(exc)[:200]}')
+    return total
+async def _ensure_per_user_indexes() -> None:
+    await _exec_statements(list(_PRE_INDEX_DEDUP) + list(_PER_USER_INDEXES), '按人索引')
+async def _seed_wallets() -> None:
     statements = ['\n        DELETE FROM funmeritwallet WHERE id NOT IN (\n            SELECT id FROM (\n        '
         '        SELECT id, ROW_NUMBER() OVER (\n                    PARTITION BY user_id, bot_id ORDER'
         ' BY merit DESC, id DESC\n                ) AS rn FROM funmeritwallet\n            ) WHERE rn ='
@@ -1855,26 +1883,17 @@ async def _seed_wallets() -> None:
         '        SELECT id, ROW_NUMBER() OVER (\n                    PARTITION BY user_id, bot_id ORDER'
         ' BY score DESC, id DESC\n                ) AS rn FROM funpointwallet\n            ) WHERE rn ='
         ' 1\n        )\n        ',
-        'CREATE UNIQUE INDEX IF NOT EXISTS uq_funmeritwallet_user ON FunMeritWallet (user_id, bot_id)',
-        'CREATE UNIQUE INDEX IF NOT EXISTS uq_funpointwallet_user ON FunPointWallet (user_id, bot_id)', _insert_ignore(
+        'CREATE UNIQUE INDEX IF NOT EXISTS uq_funmeritwallet_user ON funmeritwallet (user_id, bot_id)',
+        'CREATE UNIQUE INDEX IF NOT EXISTS uq_funpointwallet_user ON funpointwallet (user_id, bot_id)', _insert_ignore(
         'funmeritwallet',
-        'user_id, bot_id, nickname, merit, earned, today_merit, today_date, knocks, incense, knock_toda'
-        'y, knock_date',
-        "SELECT user_id, bot_id, MAX(nickname), SUM(merit), SUM(merit), 0, '', SUM(knocks), SUM(incense"
-        "), 0, '' FROM funmerit GROUP BY user_id, bot_id"), _insert_ignore('funpointwallet',
-        'user_id, bot_id, nickname, score, earned, spent, last_at',
-        'SELECT user_id, bot_id, MAX(nickname), SUM(score), SUM(earned), SUM(spent), COALESCE(MAX(last_'
-        'at), 0) FROM funpoint GROUP BY user_id, bot_id'),
+        'user_id, bot_id, nickname, merit, earned, today_merit, today_date, knocks, incense, knock_today, knock_date',
+        "SELECT user_id, bot_id, MAX(nickname), SUM(merit), SUM(merit), 0, '', SUM(knocks), SUM(incense), 0, '' FROM funmerit GROUP BY user_id, bot_id"),
+        _insert_ignore('funpointwallet', 'user_id, bot_id, nickname, score, earned, spent, last_at',
+        'SELECT user_id, bot_id, MAX(nickname), SUM(score), SUM(earned), SUM(spent), COALESCE(MAX(last_at), 0) FROM funpoint GROUP BY user_id, bot_id'),
         'UPDATE funmeritwallet SET earned = merit WHERE earned IS NULL OR earned < merit']
-    async with _base_models.async_maker() as session:
-        seeded = 0
-        for index, statement in enumerate(statements):
-            result = await session.execute(_text(statement))
-            if index >= 4:
-                seeded += _rowcount(result)
-        await session.commit()
-        if seeded:
-            logger.info(f'[FunUID] 钱包补齐 {seeded} 条（历史账本 → 按人余额）')
+    seeded = await _exec_statements(statements, '钱包补齐', count_indexes=(4, 5))
+    if seeded:
+        logger.info(f'[FunUID] 钱包补齐 {seeded} 条（历史账本 → 按人余额）')
 _FAKE_GROUP_TABLES = ('FunMerit', 'FunPoint')
 async def _cleanup_fake_groups() -> None:
     from sqlalchemy import delete
@@ -1918,39 +1937,43 @@ async def _migrate_per_user_tables() -> None:
             continue
         if 'group_id' not in model.__table__.columns:
             continue
-        count = await _merge_group_rows(model, keys, sums)
+        try:
+            count = await _merge_group_rows(model, keys, sums)
+        except Exception as exc:
+            logger.warning(f'[FunUID] 合并 {name} 历史群记录失败: {exc!r}')
+            continue
         if count:
             logger.info(f'[FunUID] {name} 合并历史群记录 {count} 条 → 按人一份')
 async def _apply_schema_patch(statement: str) -> Optional[str]:
-    async with async_maker() as session:
-        result = (await asyncio.gather(session.execute(text(statement)), return_exceptions=True))[0]
-        if isinstance(result, BaseException):
+    from gsuid_core.utils.database import base_models as _base_models
+    async with _base_models.async_maker() as session:
+        try:
+            await session.execute(text(statement))
+            await session.commit()
+            return None
+        except Exception as exc:
             await session.rollback()
-            return str(result)
-        await session.commit()
-        return None
+            return str(exc)
 _SCHEMA_CHECK_DONE = False
+_SCHEMA_LOCK = asyncio.Lock()
 async def _ensure_funuid_schema() -> None:
     global _SCHEMA_CHECK_DONE
-    if not hasattr(engine, 'begin'):
+    if not hasattr(engine, 'begin') or _SCHEMA_CHECK_DONE:
         return
-    if _SCHEMA_CHECK_DONE:
-        return
-    _SCHEMA_CHECK_DONE = True
-    results = await asyncio.gather(*(_apply_schema_patch(statement) for statement in _FUNUID_SCHEMA_PATCHES),
-        return_exceptions=True)
-    migrate_results = []
-    for step in (_seed_wallets, _cleanup_fake_groups, _seed_membership, _migrate_per_user_tables,
-        _ensure_per_user_indexes):
-        migrate_results.append(await asyncio.gather(step(), return_exceptions=True))
-    for result in migrate_results:
-        if isinstance(result, BaseException):
-            logger.warning(f'[FunUID] 数据迁移/索引步骤失败: {result!r}')
-    for statement, result in zip(_FUNUID_SCHEMA_PATCHES, results):
-        if isinstance(result, BaseException):
-            logger.debug(f'[FunUID] schema patch 失败: {statement} -> {result}')
-        elif result:
-            logger.debug(f'[FunUID] schema patch 跳过（已存在）: {result}')
+    async with _SCHEMA_LOCK:
+        if _SCHEMA_CHECK_DONE:
+            return
+        for statement in _FUNUID_SCHEMA_PATCHES:
+            error = await _apply_schema_patch(statement)
+            if error and not _benign_ddl_error(Exception(error)):
+                logger.warning(f'[FunUID] schema patch 失败: {statement} -> {error[:200]}')
+        for label, step in (('钱包补齐', _seed_wallets), ('假群清理', _cleanup_fake_groups), ('名册补齐', _seed_membership),
+            ('按人迁移', _migrate_per_user_tables), ('按人索引', _ensure_per_user_indexes)):
+            try:
+                await step()
+            except Exception as exc:
+                logger.warning(f'[FunUID] {label} 步骤失败: {exc!r}')
+        _SCHEMA_CHECK_DONE = True
 @on_core_start(priority=-60)
 async def _ensure_schema_on_start() -> None:
     await _ensure_funuid_schema()

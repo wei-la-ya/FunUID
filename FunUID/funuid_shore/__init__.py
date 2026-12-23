@@ -4,15 +4,15 @@ from gsuid_core.models import Event
 
 from ..utils.msg import btn as btn, panel as panel, with_image
 from ..utils.shore import click, start, stats, rank_view
-from ..utils.adapter import is_rich, button_only_tip
+from ..utils.adapter import can_buttons, button_only_tip
 from ..utils.botfilter import FunSV
 from ..utils.rank_card import send_rank
 from ..utils.event_fields import gid, is_private, sender_name
 
 sv_shore: SV = FunSV('FunUID 找守岸人', pm=6, priority=5)
-@sv_shore.on_fullmatch(('找守岸人', '#找守岸人', '守岸人'), block=True)
+@sv_shore.on_fullmatch(('找守岸人', '守岸人'), block=True)
 async def shore_start(bot: Bot, ev: Event) -> None:
-    if not is_rich(str(ev.bot_id)):
+    if not can_buttons(str(ev.bot_id)):
         await bot.send(button_only_tip())
         return
     messages = await start(bot, str(ev.user_id), sender_name(ev), str(ev.bot_id), gid(ev), group_chat=not is_private(ev)

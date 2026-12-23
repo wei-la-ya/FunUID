@@ -23,14 +23,14 @@ async def funuid_buy(bot: Bot, ev: Event) -> None:
         return
     by_number = re.match('^(\\d+)\\s*(.*)$', raw)
     if by_number:
-        keyword = by_number.group(1)
+        keyword = by_number.group(1)[:18]
         tail = by_number.group(2)
-        digits = ''.join((ch for ch in tail if ch.isdigit()))
+        digits = ''.join((ch for ch in tail if ch.isascii() and ch.isdigit()))[:9]
         count = int(digits) if digits else 1
     else:
-        digits = ''.join((ch for ch in raw if ch.isdigit()))
+        digits = ''.join((ch for ch in raw if ch.isascii() and ch.isdigit()))[:9]
         count = int(digits) if digits else 1
-        keyword = ''.join((ch for ch in raw if not ch.isdigit()))
+        keyword = ''.join((ch for ch in raw if not (ch.isascii() and ch.isdigit())))
         keyword = keyword.replace('功德', '').replace('积分', '').strip()
     currency = shop_currency_of(raw)
     await bot.send(await buy_item(str(ev.user_id), str(ev.bot_id), gid(ev), keyword, count, currency))

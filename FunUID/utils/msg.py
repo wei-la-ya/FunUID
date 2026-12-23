@@ -26,8 +26,33 @@ def _with_no_btn(content: str) -> str:
     if not content or NO_BTN_MARK in content or (not _no_btn_enabled()) or (not is_rich(current_bot_id())):
         return content
     return f'{content}{NO_BTN_MARK}'
+def _split_md_buttons() -> bool:
+    try:
+        from gsuid_core import bot as core_bot
+        return bool(getattr(core_bot, 'is_split_button', False))
+    except Exception:
+        return False
+def _md_seg(content: str) -> Message:
+    data = content if _split_md_buttons() else {'content': content}
+    return Message(type='markdown', data=data)
 def _finish(messages: List[Message]) -> List[Message]:
     if is_rich(current_bot_id()):
+        from .adapter import can_buttons, degrade_buttons, is_qqbot_uid
+        if not can_buttons(current_bot_id()):
+            degraded = degrade_buttons(messages)
+            if isinstance(degraded, list):
+                messages = [item for item in degraded if isinstance(item, Message)]
+        if is_qqbot_uid():
+            out: List[Message] = []
+            for item in messages:
+                if item.type == 'text' and isinstance(item.data, str):
+                    out.append(_md_seg(item.data.replace(NO_BTN_MARK, '')))
+                elif item.type == 'markdown' and isinstance(item.data, dict):
+                    content = str(item.data.get('content', '')).replace(NO_BTN_MARK, '')
+                    out.append(_md_seg(content))
+                else:
+                    out.append(item)
+            return out
         return messages
     from .adapter import degrade
     result = degrade(messages)
@@ -80,7 +105,7 @@ def _payload_rows(rows: Sequence[Sequence[Button]]) -> List[List[Dict[str, objec
     from gsuid_core.segment import process_buttons
     return [[_button_payload(button) for button in row] for row in process_buttons([list(row) for row in rows if row])]
 def md_message(content: str, buttons: Optional[Sequence[Sequence[Button]]]=None) -> List[Message]:
-    msg: List[Message] = [Message(type='markdown', data={'content': _with_no_btn(content)})]
+    msg: List[Message] = [_md_seg(_with_no_btn(content))]
     if buttons:
         payload_rows = _payload_rows(buttons)
         if payload_rows:
@@ -109,6 +134,7 @@ def _button_payload(button: Button) -> Dict[str, object]:
         payload['permission'] = int(button.permisson)
     if _small_button():
         payload['small'] = True
+        payload['smallbtn'] = True
     return payload
 def buttons_message(rows: Sequence[Sequence[Button]]) -> Message:
     message = Message(type='buttons', data=_payload_rows(nav(rows)))
@@ -116,7 +142,7 @@ def buttons_message(rows: Sequence[Sequence[Button]]) -> Message:
     return finished[0] if finished else Message(type='text', data='')
 def panel(content: str, rows: Sequence[Sequence[Button]]) -> List[Message]:
     payload_rows = _payload_rows(nav(rows))
-    messages: List[Message] = [Message(type='markdown', data={'content': _with_no_btn(content)})]
+    messages: List[Message] = [_md_seg(_with_no_btn(content))]
     if payload_rows:
         messages.append(Message(type='buttons', data=payload_rows))
     return _finish(messages)
@@ -161,6 +187,8 @@ def _nl_tail(msg: Message) -> Message:
 def _as_text(msg: Message) -> Message:
     if msg.type == 'markdown' and isinstance(msg.data, dict):
         return Message(type='text', data=str(msg.data.get('content', '')))
+    if msg.type == 'markdown' and isinstance(msg.data, str):
+        return Message(type='text', data=msg.data)
     return msg
 def _is_at_head(msg: Message) -> bool:
     if msg.type == 'at':
@@ -193,6 +221,9 @@ def append_text(msgs: List[Message], tail: str) -> List[Message]:
             if not isinstance(msg.data.get('content'), str):
                 continue
             msgs[index] = Message(type='markdown', data={**msg.data, 'content': f"{msg.data['content']}{tail}"})
+            return msgs
+        if msg.type == 'markdown' and isinstance(msg.data, str):
+            msgs[index] = _md_seg(f'{msg.data}{tail}')
             return msgs
         if msg.type == 'text' and isinstance(msg.data, str):
             msgs[index] = Message(type='text', data=f'{msg.data}{tail}')

@@ -1,6 +1,6 @@
 # FunUID 玩法与两套货币（功德 / 积分）
 
-> 技术链路（QQ → QQBotfork → ws-plugin → GsCore → 插件）见 [INTEGRATION.md](INTEGRATION.md)。
+> 安装与使用说明见 [README.md](README.md)。
 
 ---
 

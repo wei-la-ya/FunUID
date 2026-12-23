@@ -23,7 +23,7 @@ from ..utils.fish import (
     warehouse_panel,
     achievement_panel,
 )
-from ..utils.adapter import is_rich
+from ..utils.adapter import can_buttons
 from ..utils.botfilter import FunSV
 from ..utils.event_fields import gid, is_private, sender_name
 from ..utils.database.models import FunItem, FunFishStat
@@ -39,7 +39,7 @@ WATER_ALIAS = {'池塘': 'pond', '村口池塘': 'pond', 'pond': 'pond', '河湾
 async def _cast(bot: Bot, ev: Event, force_ticket: bool=False, force_charm: bool=False) -> None:
     user_id = str(ev.user_id)
     bot_id = str(ev.bot_id)
-    if not is_rich(bot_id):
+    if not can_buttons(bot_id):
         hooked = await hook_text(user_id, bot_id)
         if hooked is not None:
             image, messages = hooked
@@ -59,7 +59,7 @@ async def fish_click(bot: Bot, ev: Event) -> None:
     sid = ev.regex_group[0]
     nonce = ev.regex_group[1]
     raw_index = ev.regex_group[2]
-    if not raw_index.isdigit():
+    if not raw_index.isdigit() or len(raw_index) > 10:
         return
     image, messages = await click(sid, nonce, int(raw_index), str(ev.user_id), str(ev.bot_id), group_chat=not
         is_private(ev))
@@ -149,13 +149,13 @@ async def fish_open_box(bot: Bot, ev: Event) -> None:
 async def fish_craft_key(bot: Bot, ev: Event) -> None:
     raw = str(ev.text or '').strip()
     tier = tier_from_text(raw).key
-    digits = ''.join((ch for ch in raw if ch.isdigit()))
+    digits = ''.join((ch for ch in raw if ch.isascii() and ch.isdigit()))[:9]
     times = int(digits) if digits else 1
     await bot.send(await craft_key(str(ev.user_id), str(ev.bot_id), gid(ev), tier, times))
 def _parse_purchase(ev: Event) -> tuple[int, str, str]:
     raw = str(ev.text or '').strip()
     use_merit = '功德' in raw
-    digits = ''.join((ch for ch in raw if ch.isdigit()))
+    digits = ''.join((ch for ch in raw if ch.isascii() and ch.isdigit()))[:9]
     count = int(digits) if digits else 1
     tier = tier_from_text(raw).key
     return (count, 'merit' if use_merit else 'point', tier)

@@ -6,10 +6,11 @@ from gsuid_core.logger import logger
 
 MsgId = Union[str, int]
 async def recall(bot: Optional[Bot], ids: List[MsgId], name: str='') -> None:
-    if bot is None or not ids:
+    clean = [item for item in ids if item is not None and str(item).strip() not in ('', 'None', 'undefined', 'null')]
+    if bot is None or not clean:
         return
     try:
-        await bot.unsend(list(ids))
+        await bot.unsend(list(clean))
     except Exception as exc:
         logger.warning(f'[FunUID] {name}撤回失败: {exc}')
 
@@ -31,16 +32,8 @@ async def recall_round(round_, name: str, match) -> None:
     if bot is None:
         return
     ids: List[MsgId] = list(round_.message_ids)
-    if not ids and round_.sent_wall > 0:
-        try:
-            from gsuid_core.message_history.cache import CoreMessageCache
-            rows = await CoreMessageCache.select_recent(bot.session_id, 12)
-            ids = [row.msg_id for row in rows if row.role != 'user' and row.msg_id
-                and (row.timestamp >= round_.sent_wall - 0.5) and match(row)]
-        except Exception as exc:
-            logger.debug(f'[FunUID] {name}撤回兜底查询失败: {exc}')
     if not ids:
-        logger.warning(f'[FunUID] {name}结算撤回跳过：适配器未返回消息 id 且出站历史无记录')
+        logger.debug(f'[FunUID] {name}结算撤回跳过：适配器未返回消息 id')
         return
     round_.message_ids.clear()
     await recall(bot, ids, name)

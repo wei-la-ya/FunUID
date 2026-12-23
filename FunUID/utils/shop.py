@@ -111,7 +111,7 @@ def find_item(text: str) -> Optional[ShopItem]:
     raw = text.strip().lstrip('#')
     if not raw:
         return None
-    if raw.isdigit():
+    if raw.isascii() and raw.isdigit() and len(raw) <= 9:
         index = int(raw) - 1
         if 0 <= index < len(SHOP_ITEMS):
             return SHOP_ITEMS[index]

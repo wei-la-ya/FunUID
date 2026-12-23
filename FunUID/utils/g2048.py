@@ -143,7 +143,7 @@ async def _send_board(game: Game, note: str, again: bool=False) -> None:
         rows = _dir_rows() + [[btn('重开', '2048')]]
     head = at_head(game.key[1], is_rich()) if game.group_chat else []
     messages: List[Message] = with_image(image, head + panel(f'## 2048\n\n{note}', rows))
-    gs.remember_ids(LAST_IDS, game.key, await bot.send(messages, wait_recall=True), _GAMES_MAX)
+    gs.remember_ids(LAST_IDS, game.key, await bot.send(messages, wait_recall=is_rich(game.key[0])), _GAMES_MAX)
 async def _settle(game: Game, win: bool) -> None:
     _finish(game)
     user_id, bot_id = (game.key[1], game.key[0])

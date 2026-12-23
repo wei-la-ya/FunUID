@@ -15,8 +15,15 @@ from ..utils.namefilter import DEFAULT_NAME_BAN_WORDS
 CONFIG_DEFAULT: Dict[str, GSC] = {'no_global_button': GsBoolConfig(title='发送时不带适配器全局按钮', desc=
     '开启后所有消息末尾会带 [[NO_BTN]] 标记，QQBotfork（>= dd69927c80）会剥掉标记并跳过全局按钮；旧'
     '版适配器不支持，会把标记原样发出去', data=False), 'small_button': GsBoolConfig(title='小按钮', desc=
-    '给按钮 JSON 加 small 标记（字号变小）。QQBotfork 侧另有全局 config.smallButton 开关，两者任一' '开启都能生效',
-    data=False), 'name_filter_builtin': GsBoolConfig(title='启用昵称默认屏蔽词', desc=
+    '给按钮加 small / smallbtn 标记：QQBotUID 等官方适配器会识别；QQBotfork 只看它自己的全局 '
+    'config.smallButton 开关', data=False), 'rich_bot_ids': GsListStrConfig(title='富文本平台 bot_id 列表', desc=
+    '这些 bot_id 发 Markdown 面板。桥接把 QQ 官机 bot_id 改成了别的名字时，把新名字加进来', data=[
+        'qqgroup', 'qqguild', 'qqchannel', 'qqbot']),
+    'no_button_bot_ids': GsListStrConfig(title='不用按钮的 bot_id 列表', desc=
+    '这些 bot_id 把按钮转成文字命令提示（markdown 保留）。默认填 qqguild / qqchannel：QQBotfork + '
+    'ws-plugin 会丢弃频道按钮回调，桥接支持频道按钮时可清空。QQBotUID 未在 Core 勾选 qqgroup 发送按钮平台时也会自动转文字提示',
+    data=['qqguild', 'qqchannel']),
+    'name_filter_builtin': GsBoolConfig(title='启用昵称默认屏蔽词', desc=
     '内置辱骂/引流/违规交易词表；关掉后只用下面的自定义词', data=True), 'name_banwords': GsListStrConfig(title=
     '昵称屏蔽词', desc='昵称命中就显示成 ***；已带辱骂/引流/违规交易默认词，超能力的内置违禁词同样生效', data=
     DEFAULT_NAME_BAN_WORDS), 'command_cooldowns': GsStrConfig(title='命令冷却（秒/人）', desc=
@@ -208,5 +215,5 @@ CONFIG_DEFAULT: Dict[str, GSC] = {'no_global_button': GsBoolConfig(title='发送
     'feature_scope': GsStrConfig(title='功能会话范围', desc=
     '每行「功能=群聊」或「功能=私聊」，限制单个功能只能在群聊/私聊用；没列出的功能两边都能用。功能'
     '名：钓鱼/木鱼/小猪/抢答/舒尔特/守岸人/超能力/菜谱/每日密码/商店/签到/主页/菜单/井字棋/五子棋/'
-    '猜拳/手性碳/每日一题/2048/扫雷/24点/成语接龙。例如 抢答=群聊', data=''), 'prefix_hint': GsStrConfig(title='徽记',
+    '猜拳/手性碳/每日一题/2048/扫雷/24点/成语接龙/小游戏菜单/Doro结局/趣味测试。例如 抢答=群聊', data=''), 'prefix_hint': GsStrConfig(title='徽记',
     desc='卡片标题前缀装饰', data='🎏')}

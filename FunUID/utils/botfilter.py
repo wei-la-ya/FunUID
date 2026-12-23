@@ -18,7 +18,8 @@ _FEATURE_OF_MODULE = {'funuid_fish': '钓鱼', 'funuid_woodfish': '木鱼', 'fun
     'funuid_rps': '猜拳', 'funuid_chiral': '手性碳', 'funuid_dailyquiz': '每日一题', 'funuid_g2048': '2048',
     'funuid_mine': '扫雷', 'funuid_point24': '24点', 'funuid_idiom': '成语接龙', 'funuid_superpower': '超能力',
     'funuid_food': '菜谱', 'funuid_daily': '每日密码', 'funuid_shop': '商店', 'funuid_sign': '签到',
-    'funuid_hub': '主页', 'funuid_help': '菜单', 'funuid_doro': 'Doro结局', 'funuid_quiz': '趣味测试'}
+    'funuid_hub': '主页', 'funuid_help': '菜单', 'funuid_doro': 'Doro结局', 'funuid_quiz': '趣味测试',
+    'funuid_minigame': '小游戏菜单'}
 _REVIEW_ALWAYS = frozenset({'superpower_contact_master', 'superpower_review', 'superpower_pass_all',
     'superpower_pending', 'superpower_review_pm', 'superpower_pending_pm', 'superpower_refresh_today'})
 _SCOPE_CACHE: Dict[str, str] = {}
@@ -51,7 +52,8 @@ def _feature_of(func: Callable) -> str:
 _MEMBER_SEEN: Set[Tuple[str, str, str]] = set()
 _MEMBER_SEEN_MAX = 20000
 async def _ensure_member(ev: Event) -> None:
-    group_id = str(ev.group_id or '')
+    from .event_fields import gid
+    group_id = gid(ev)
     if not group_id:
         return
     key = (str(ev.bot_id), group_id, str(ev.user_id))
@@ -63,11 +65,12 @@ async def _ensure_member(ev: Event) -> None:
     from .database.models import FunMerit, FunPoint
     await FunMerit.ensure_member(str(ev.user_id), str(ev.bot_id), group_id)
     await FunPoint.ensure_member(str(ev.user_id), str(ev.bot_id), group_id)
-_WRAPPED: Dict[int, Callable] = {}
-def _remember_adapter(func: Callable) -> Callable:
+_WRAPPED: Dict[Tuple[int, bool], Callable] = {}
+def _remember_adapter(func: Callable, is_regex: bool=False) -> Callable:
     if 'funuid_profile' in func.__module__:
         return func
-    cached = _WRAPPED.get(id(func))
+    cache_key = (id(func), is_regex)
+    cached = _WRAPPED.get(cache_key)
     if cached is not None:
         return cached
     @functools.wraps(func)
@@ -77,7 +80,8 @@ def _remember_adapter(func: Callable) -> Callable:
         if ev is None:
             return await func(*args, **kwargs)
         private = str(ev.user_type or '') == 'direct'
-        with adapter_context(str(ev.bot_id or ''), private, pm=int(ev.user_pm) if ev.user_pm is not None else 6):
+        with adapter_context(str(ev.bot_id or ''), private, pm=int(ev.user_pm) if ev.user_pm is not None else 6,
+            ws_bot_id=str(getattr(ev, 'WS_BOT_ID', '') or '')):
             from ..funuid_config import cfg_str
             if func.__name__ not in _REVIEW_ALWAYS:
                 feature = _feature_of(func)
@@ -88,10 +92,13 @@ def _remember_adapter(func: Callable) -> Callable:
                 if scope == 'direct' and (not private):
                     await _warn_scope(bot, f'「{feature}」仅限私聊使用，请私聊机器人。')
                     return None
-            from .msg import strip_prefix
-            raw = strip_prefix(str(ev.raw_text or ev.text or ''))
-            tokens = raw.split()
-            command = tokens[0] if tokens else str(ev.command or '')
+            if not is_regex and str(ev.command or '').strip():
+                command = str(ev.command).strip()
+            else:
+                from .msg import strip_prefix
+                raw = strip_prefix(str(ev.raw_text or ev.text or ''))
+                tokens = raw.split()
+                command = tokens[0] if tokens else str(ev.command or '')
             left = 0.0 if cooldown.master_exempt() else cooldown.remaining(str(ev.user_id), str(ev.bot_id), command)
             if left > 0:
                 await _warn_cooldown(bot, command, left)
@@ -101,7 +108,7 @@ def _remember_adapter(func: Callable) -> Callable:
                 cooldown.mark(str(ev.user_id), str(ev.bot_id), command)
             await _ensure_member(ev)
             return result
-    _WRAPPED[id(func)] = wrapper
+    _WRAPPED[cache_key] = wrapper
     return wrapper
 def _find_event(args: Tuple[object, ...], kwargs: Dict[str, object]) -> Optional[Event]:
     candidate = kwargs.get('ev')
@@ -142,7 +149,7 @@ class FunSV(SV):
         to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=None
         ) -> Callable:
         return self._guard(super().on_regex(keyword, block=block, to_me=to_me, prefix=prefix, to_ai=to_ai, covers=
-            covers, aliases=aliases, aside=aside))
+            covers, aliases=aliases, aside=aside), is_regex=True)
     def on_prefix(self, keyword: Union[str, Tuple[str, ...]], block: bool=False, to_me: bool=False, prefix: bool=True,
         to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=None
         ) -> Callable:
@@ -159,8 +166,8 @@ class FunSV(SV):
         return self._guard(super().on_keyword(keyword, block=block, to_me=to_me, prefix=prefix, to_ai=to_ai, covers=
             covers, aliases=aliases, aside=aside))
     @staticmethod
-    def _guard(deco: Callable) -> Callable:
+    def _guard(deco: Callable, is_regex: bool=False) -> Callable:
         def outer(func: Callable) -> Callable:
-            return deco(_remember_adapter(func))
+            return deco(_remember_adapter(func, is_regex=is_regex))
         return outer
 __all__: List[str] = ['FunSV']
