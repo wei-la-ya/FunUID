@@ -1669,21 +1669,31 @@ class FunSignIn(BaseModel, table=True):
     @classmethod
     @with_read_session
     async def rank_total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
-        mine = (await session.execute(select(cls.total_days).where(cls.user_id == user_id).where(cls.bot_id == bot_id))
-            ).scalar_one_or_none()
-        if mine is None or mine <= 0:
+        mine = (await session.execute(select(cls.total_days, cls.streak).where(cls.user_id == user_id).where(cls
+            .bot_id == bot_id))).first()
+        if mine is None or int(mine[0] or 0) <= 0:
             return 0
-        higher = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.total_days > mine)
-        return int((await session.execute(higher)).scalar() or 0) + 1
+        total, streak = int(mine[0]), int(mine[1] or 0)
+        base = select(func.count()).select_from(cls).where(cls.bot_id == bot_id)
+        c1 = await session.execute(base.where(cls.total_days > total))
+        c2 = await session.execute(base.where(cls.total_days == total).where(cls.streak > streak))
+        c3 = await session.execute(base.where(cls.total_days == total).where(cls.streak == streak).where(col(cls
+            .user_id) < user_id))
+        return int(c1.scalar() or 0) + int(c2.scalar() or 0) + int(c3.scalar() or 0) + 1
     @classmethod
     @with_read_session
     async def rank_streak_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
-        mine = (await session.execute(select(cls.streak).where(cls.user_id == user_id).where(cls.bot_id == bot_id))
-            ).scalar_one_or_none()
-        if mine is None or mine <= 0:
+        mine = (await session.execute(select(cls.streak, cls.total_days).where(cls.user_id == user_id).where(cls
+            .bot_id == bot_id))).first()
+        if mine is None or int(mine[0] or 0) <= 0:
             return 0
-        higher = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.streak > mine)
-        return int((await session.execute(higher)).scalar() or 0) + 1
+        streak, total = int(mine[0]), int(mine[1] or 0)
+        base = select(func.count()).select_from(cls).where(cls.bot_id == bot_id)
+        c1 = await session.execute(base.where(cls.streak > streak))
+        c2 = await session.execute(base.where(cls.streak == streak).where(cls.total_days > total))
+        c3 = await session.execute(base.where(cls.streak == streak).where(cls.total_days == total).where(col(cls
+            .user_id) < user_id))
+        return int(c1.scalar() or 0) + int(c2.scalar() or 0) + int(c3.scalar() or 0) + 1
 _ADMIN_SPECS = [
     ('FunItemAdmin', 'FunItem', 'FunUID 背包', 'fa fa-suitcase'),
     ('FunSignInAdmin', 'FunSignIn', 'FunUID 签到', 'fa fa-calendar-check-o'),
