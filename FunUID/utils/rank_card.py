@@ -333,6 +333,8 @@ async def sum_rank_view(record, bot_id: str, user_id: str, group_id: str, titles
             my_rank = await record.rank_of(user_id, bot_id)
             if global_value:
                 val = global_value(user_id, bot_id, my_rank)
+            elif callable(getattr(record, 'total_of', None)):
+                val = record.total_of(user_id, bot_id)
             else:
                 val = next((r.value for r in rows if r.user_id == user_id), 0)
             my_value = await val if asyncio.iscoroutine(val) else val

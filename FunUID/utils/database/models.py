@@ -822,7 +822,9 @@ class FunXieyinScore(BaseModel, table=True):
         totals = select(cls.user_id, func.sum(cls.score).label('total')).where(cls.bot_id == bot_id).group_by(cls
             .user_id).subquery()
         higher = select(func.count()).select_from(totals).where(totals.c.total > my_total)
-        return int((await session.execute(higher)).scalar() or 0) + 1
+        tied = select(func.count()).select_from(totals).where(totals.c.total == my_total).where(totals.c
+            .user_id < user_id)
+        return int((await session.execute(higher)).scalar() or 0) + int((await session.execute(tied)).scalar() or 0) + 1
     @classmethod
     @with_read_session
     async def rank_group_of(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> int:
@@ -832,9 +834,10 @@ class FunXieyinScore(BaseModel, table=True):
         row = (await session.execute(stmt)).scalar_one_or_none()
         if row is None or row.score <= 0:
             return 0
-        higher = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id
-            ).where(cls.score > row.score)
-        return int((await session.execute(higher)).scalar() or 0) + 1
+        base = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+        higher = await session.execute(base.where(cls.score > row.score))
+        tied = await session.execute(base.where(cls.score == row.score).where(col(cls.user_id) < user_id))
+        return int(higher.scalar() or 0) + int(tied.scalar() or 0) + 1
 
 class FunPigDaily(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
@@ -1131,7 +1134,8 @@ class _BestBoard:
             return 0
         cond = best.c.best > mine if cls._higher else best.c.best < mine
         higher = select(func.count()).select_from(best).where(cond)
-        return int((await session.execute(higher)).scalar() or 0) + 1
+        tied = select(func.count()).select_from(best).where(best.c.best == mine).where(best.c.user_id < user_id)
+        return int((await session.execute(higher)).scalar() or 0) + int((await session.execute(tied)).scalar() or 0) + 1
     @classmethod
     @with_read_session
     async def rank_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
@@ -1177,15 +1181,22 @@ class _SumBoard:
         return list((await session.execute(stmt)).scalars().all())
     @classmethod
     @with_read_session
+    async def total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        stmt = select(func.coalesce(func.sum(cls.score), 0)).where(cls.bot_id == bot_id).where(cls
+            .user_id == user_id).where(cls.score > 0)
+        return int((await session.execute(stmt)).scalar() or 0)
+    @classmethod
+    @with_read_session
     async def rank_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
-        totals = select(cls.user_id, func.sum(cls.score).label('total')).where(cls.bot_id == bot_id).group_by(
-            cls.user_id).subquery()
+        totals = select(cls.user_id, func.sum(cls.score).label('total')).where(cls.bot_id == bot_id).where(
+            cls.score > 0).group_by(cls.user_id).subquery()
         mine = (await session.execute(select(totals.c.total).where(totals.c.user_id == user_id))
             ).scalar_one_or_none()
         if not mine:
             return 0
         higher = select(func.count()).select_from(totals).where(totals.c.total > mine)
-        return int((await session.execute(higher)).scalar() or 0) + 1
+        tied = select(func.count()).select_from(totals).where(totals.c.total == mine).where(totals.c.user_id < user_id)
+        return int((await session.execute(higher)).scalar() or 0) + int((await session.execute(tied)).scalar() or 0) + 1
     @classmethod
     @with_read_session
     async def rank_group_of(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> int:
@@ -1195,9 +1206,10 @@ class _SumBoard:
         row = (await session.execute(stmt)).scalar_one_or_none()
         if row is None or row.score <= 0:
             return 0
-        higher = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id
-            ).where(cls.score > row.score)
-        return int((await session.execute(higher)).scalar() or 0) + 1
+        base = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+        higher = await session.execute(base.where(cls.score > row.score))
+        tied = await session.execute(base.where(cls.score == row.score).where(col(cls.user_id) < user_id))
+        return int(higher.scalar() or 0) + int(tied.scalar() or 0) + 1
 
 class FunSchulteRecord(_BestBoard, BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
