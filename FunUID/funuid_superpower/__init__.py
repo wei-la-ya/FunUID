@@ -6,7 +6,6 @@ from gsuid_core.config import core_config
 from gsuid_core.logger import logger
 from gsuid_core.models import Event, Message
 from gsuid_core.subscribe import gs_subscribe
-from gsuid_core.utils.message import send_msg_to_master
 from gsuid_core.message_models import Button
 from gsuid_core.utils.database.models import Subscribe
 
@@ -78,8 +77,8 @@ async def superpower_comment(bot: Bot, ev: Event) -> None:
         return
     logger.info(f'[FunUID] 超能力评论已落库 #{row_id} user={user_id} 内容={message[:30]}')
     if not await _notify_master(row_id, message, bot, ev):
-        await bot.send(tip(sp.NO_MASTER, [[btn('今日超能力', '今日超能力'), btn('查看评论', '查看评论')], [btn('回首页',
-            '首页')]]))
+        await bot.send(tip(f"评论已提交到待审列表，但暂时没推送到主人，主人可发 `{cmd_text('待审核评论')}` 查看。", [[btn(
+            '今日超能力', '今日超能力'), btn('查看评论', '查看评论')], [btn('回首页', '首页')]]))
         return
     await bot.send(panel(sp.COMMIT_OK, [[btn('查看评论', '查看评论'), btn('今日超能力', '今日超能力')]]))
 @sv_superpower_review.on_fullmatch(('超能力联系主人', '超能力设置审核地点'), block=True)
@@ -120,25 +119,39 @@ async def _notify_master(row_id: int, message: str, bot: Optional[Bot]=None, ev:
     target = next((t for t in reversed(list(targets or [])) if str(t.user_type) == 'direct'), None)
     if target is not None:
         owner = _owner_for(str(target.user_type), masters, str(target.user_id))
-        logger.info(f'[FunUID] 超能力待审 #{row_id} 推送到注册地点 {target.group_id or target.user_id}（'
-            f'{target.user_type}）')
-        with adapter_context(str(target.bot_id or ''), str(target.user_type) == 'direct'):
+        with adapter_context(str(target.bot_id or ''), str(target.user_type) == 'direct', ws_bot_id=str(getattr(target,
+            'WS_BOT_ID', '') or '')):
             review_msg = panel(content, _review_rows([row_id], owner))
-        await target.send(review_msg)
-        return True
+        if await _try_subscribe_send(target, review_msg):
+            logger.info(f'[FunUID] 超能力待审 #{row_id} 已推送到注册地点 {target.group_id or target.user_id}')
+            return True
+        logger.warning(f'[FunUID] 超能力待审 #{row_id} 推送到注册地点失败，改试主人订阅或当前会话')
     subs = await gs_subscribe.get_subscribe('主人用户')
-    if not subs:
-        logger.warning('[FunUID] 找不到「主人用户」订阅，私聊推送不可用；回落到当前会话（按钮限主人点击）')
-        if bot is not None and cfg_bool('superpower_review_in_group'):
-            owner = _owner_for(str(ev.user_type), masters) if ev is not None else ''
+    for sub in subs or []:
+        form_bot = str(sub.bot_id or '')
+        with adapter_context(form_bot, True, ws_bot_id=str(getattr(sub, 'WS_BOT_ID', '') or '')):
+            master_msg = panel(content, _review_rows([row_id]))
+        if await _try_subscribe_send(sub, master_msg):
+            logger.info(f'[FunUID] 超能力待审 #{row_id} 已推送给主人订阅')
+            return True
+    if bot is not None and cfg_bool('superpower_review_in_group'):
+        owner = _owner_for(str(ev.user_type), masters) if ev is not None else ''
+        try:
             await bot.send(panel(content, _review_rows([row_id], owner)))
             return True
+        except Exception as exc:
+            logger.warning(f'[FunUID] 超能力待审 #{row_id} 会话兜底发送失败: {exc!r}')
+    logger.warning(f'[FunUID] 超能力待审 #{row_id} 所有推送渠道均失败')
+    return False
+async def _try_subscribe_send(sub, messages) -> bool:
+    try:
+        ret = await sub.send(messages)
+    except Exception as exc:
+        logger.warning(f'[FunUID] 待审推送异常: {exc!r}')
         return False
-    logger.info(f'[FunUID] 超能力待审 #{row_id} 推送给主人（订阅 {len(subs)} 条）')
-    form_bot = str(subs[0].bot_id or '')
-    with adapter_context(form_bot, True):
-        master_msg = panel(content, _review_rows([row_id]))
-    await send_msg_to_master(master_msg)
+    if ret == -1:
+        logger.warning('[FunUID] 待审推送返回 -1（订阅连接离线或不匹配）')
+        return False
     return True
 def _owner_for(user_type: str, masters: List[str], fallback_user_id: str='') -> str:
     if str(user_type) == 'direct':

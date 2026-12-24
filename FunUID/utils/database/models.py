@@ -9,7 +9,7 @@ from sqlalchemy.engine import Engine, CursorResult
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from gsuid_core.logger import logger
-from gsuid_core.server import on_core_start
+from gsuid_core.server import on_core_start_before
 from gsuid_core.webconsole.mount_app import PageSchema, GsAdminModel, site
 from gsuid_core.utils.database.startup import exec_list
 from gsuid_core.utils.database.base_models import BaseModel, engine, with_session
@@ -262,9 +262,15 @@ class FunMerit(BaseModel, table=True):
         if (await session.execute(exists_stmt)).scalar_one_or_none() is None:
             return 0
         my_merit = await cls.total_of(user_id, bot_id)
-        higher = select(func.count()).select_from(FunMeritWallet).where(FunMeritWallet.bot_id == bot_id).where(col(
-            FunMeritWallet.user_id).in_(member_ids)).where(FunMeritWallet.merit > my_merit)
-        return int((await session.execute(higher)).scalar() or 0) + 1
+        if my_merit <= 0:
+            return 0
+        base = select(func.count()).select_from(FunMeritWallet).where(FunMeritWallet.bot_id == bot_id).where(col(
+            FunMeritWallet.user_id).in_(member_ids))
+        higher = base.where(FunMeritWallet.merit > my_merit)
+        tied = base.where(FunMeritWallet.merit == my_merit).where(col(FunMeritWallet.user_id) < user_id)
+        c1 = int((await session.execute(higher)).scalar() or 0)
+        c2 = int((await session.execute(tied)).scalar() or 0)
+        return c1 + c2 + 1
     @classmethod
     @with_read_session
     async def group_merit_of(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> int:
@@ -294,9 +300,12 @@ class FunMerit(BaseModel, table=True):
         my_total = await cls.total_of(user_id, bot_id)
         if my_total <= 0:
             return 0
-        higher = select(func.count()).select_from(FunMeritWallet).where(FunMeritWallet.bot_id == bot_id).where(
-            FunMeritWallet.merit > my_total)
-        return int((await session.execute(higher)).scalar() or 0) + 1
+        base = select(func.count()).select_from(FunMeritWallet).where(FunMeritWallet.bot_id == bot_id)
+        higher = base.where(FunMeritWallet.merit > my_total)
+        tied = base.where(FunMeritWallet.merit == my_total).where(col(FunMeritWallet.user_id) < user_id)
+        c1 = int((await session.execute(higher)).scalar() or 0)
+        c2 = int((await session.execute(tied)).scalar() or 0)
+        return c1 + c2 + 1
 class FunFishRecord(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -634,18 +643,16 @@ class FunSuperpowerVote(BaseModel, table=True):
     @classmethod
     @with_read_session
     async def choices_of(cls, session: AsyncSession, bot_id: str, day: str) -> Dict[str, str]:
-        stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
+        stmt = select(cls.user_id, cls.choice).where(cls.bot_id == bot_id).where(cls.day == day)
         result = await session.execute(stmt)
-        return {row.user_id: row.choice for row in result.scalars().all()}
+        return {str(r[0]): str(r[1] or '') for r in result.all()}
     @classmethod
     @with_read_session
     async def tally(cls, session: AsyncSession, bot_id: str, day: str) -> tuple[int, int]:
-        stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
-        result = await session.execute(stmt)
-        rows = list(result.scalars().all())
-        press = sum((1 for row in rows if row.choice == 'press'))
-        not_press = sum((1 for row in rows if row.choice == 'notPress'))
-        return (press, not_press)
+        stmt = select(cls.choice, func.count()).where(cls.bot_id == bot_id).where(cls.day == day).group_by(cls.choice)
+        rows = (await session.execute(stmt)).all()
+        counts = {str(r[0]): int(r[1] or 0) for r in rows}
+        return (counts.get('press', 0), counts.get('notPress', 0))
 class FunSuperpowerComment(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     day: str = Field(default='', title='日期')
@@ -1477,9 +1484,15 @@ class FunPoint(BaseModel, table=True):
         if (await session.execute(exists_stmt)).scalar_one_or_none() is None:
             return 0
         my_score = await cls.total_of(user_id, bot_id)
-        higher = select(func.count()).select_from(FunPointWallet).where(FunPointWallet.bot_id == bot_id).where(col(
-            FunPointWallet.user_id).in_(member_ids)).where(FunPointWallet.score > my_score)
-        return int((await session.execute(higher)).scalar() or 0) + 1
+        if my_score <= 0:
+            return 0
+        base = select(func.count()).select_from(FunPointWallet).where(FunPointWallet.bot_id == bot_id).where(col(
+            FunPointWallet.user_id).in_(member_ids))
+        higher = base.where(FunPointWallet.score > my_score)
+        tied = base.where(FunPointWallet.score == my_score).where(col(FunPointWallet.user_id) < user_id)
+        c1 = int((await session.execute(higher)).scalar() or 0)
+        c2 = int((await session.execute(tied)).scalar() or 0)
+        return c1 + c2 + 1
     @classmethod
     @with_read_session
     async def group_score_of(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> int:
@@ -1500,9 +1513,12 @@ class FunPoint(BaseModel, table=True):
         my_total = await cls.total_of(user_id, bot_id)
         if my_total <= 0:
             return 0
-        higher = select(func.count()).select_from(FunPointWallet).where(FunPointWallet.bot_id == bot_id).where(
-            FunPointWallet.score > my_total)
-        return int((await session.execute(higher)).scalar() or 0) + 1
+        base = select(func.count()).select_from(FunPointWallet).where(FunPointWallet.bot_id == bot_id)
+        higher = base.where(FunPointWallet.score > my_total)
+        tied = base.where(FunPointWallet.score == my_total).where(col(FunPointWallet.user_id) < user_id)
+        c1 = int((await session.execute(higher)).scalar() or 0)
+        c2 = int((await session.execute(tied)).scalar() or 0)
+        return c1 + c2 + 1
 
 class FunShoreScore(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
@@ -1522,12 +1538,13 @@ class FunShoreScore(BaseModel, table=True):
         my_success = int(mine[0])
         my_best = int(mine[1] or 0)
         my_eff = my_best if my_best > 0 else BIG_MS
-        higher = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.success > my_success)
-        count = int((await session.execute(higher)).scalar() or 0)
-        same = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.success == my_success).where(
-            cls.best_ms > 0).where(cls.best_ms < my_eff)
-        count += int((await session.execute(same)).scalar() or 0)
-        return count + 1
+        eff = case((cls.best_ms > 0, cls.best_ms), else_=BIG_MS)
+        base = select(func.count()).select_from(cls).where(cls.bot_id == bot_id)
+        c1 = int((await session.execute(base.where(cls.success > my_success))).scalar() or 0)
+        c2 = int((await session.execute(base.where(cls.success == my_success).where(eff < my_eff))).scalar() or 0)
+        c3 = int((await session.execute(base.where(cls.success == my_success).where(eff == my_eff).where(
+            col(cls.user_id) < user_id))).scalar() or 0)
+        return c1 + c2 + c3 + 1
     @classmethod
     @with_session
     async def settle(cls, session: AsyncSession, user_id: str, bot_id: str, nickname: str, win: bool, elapsed_ms: int,
@@ -1992,18 +2009,27 @@ async def _ensure_funuid_schema() -> None:
     async with _SCHEMA_LOCK:
         if _SCHEMA_CHECK_DONE:
             return
+        ok = True
         for statement in _FUNUID_SCHEMA_PATCHES:
             error = await _apply_schema_patch(statement)
             if error and not _benign_ddl_error(Exception(error)):
+                ok = False
                 logger.warning(f'[FunUID] schema patch 失败: {statement} -> {error[:200]}')
         for label, step in (('钱包补齐', _seed_wallets), ('假群清理', _cleanup_fake_groups), ('名册补齐', _seed_membership),
             ('按人迁移', _migrate_per_user_tables), ('按人索引', _ensure_per_user_indexes)):
             try:
                 await step()
             except Exception as exc:
+                ok = False
                 logger.warning(f'[FunUID] {label} 步骤失败: {exc!r}')
-        _SCHEMA_CHECK_DONE = True
-@on_core_start(priority=-60)
+        if ok:
+            _SCHEMA_CHECK_DONE = True
+        else:
+            logger.warning('[FunUID] 部分迁移步骤未完成，保留重试标记')
+@on_core_start_before(priority=-75)
 async def _ensure_schema_on_start() -> None:
-    await _ensure_funuid_schema()
+    try:
+        await _ensure_funuid_schema()
+    except Exception as exc:
+        logger.exception(f'[FunUID] 启动前数据库迁移异常: {exc!r}')
 logger.debug('[FunUID] 数据模型已定义')

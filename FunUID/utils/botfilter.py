@@ -33,7 +33,7 @@ def _scope_table(raw: str) -> Dict[str, str]:
         line = line.strip()
         if not line or line.startswith('#'):
             continue
-        for sep in ('=', ':', '：'):
+        for sep in ('=', '：', ':', '＝'):
             if sep in line:
                 name, _, value = line.partition(sep)
                 break
@@ -97,8 +97,13 @@ def _remember_adapter(func: Callable, is_regex: bool=False) -> Callable:
             else:
                 from .msg import strip_prefix
                 raw = strip_prefix(str(ev.raw_text or ev.text or ''))
-                tokens = raw.split()
-                command = tokens[0] if tokens else str(ev.command or '')
+                keys = sorted(cooldown.table().keys(), key=len, reverse=True)
+                matched_key = next((k for k in keys if k and raw.startswith(k)), '')
+                if matched_key:
+                    command = matched_key
+                else:
+                    tokens = raw.split()
+                    command = tokens[0] if tokens else str(ev.command or '')
             left = 0.0 if cooldown.master_exempt() else cooldown.remaining(str(ev.user_id), str(ev.bot_id), command)
             if left > 0:
                 await _warn_cooldown(bot, command, left)

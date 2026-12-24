@@ -27,8 +27,12 @@ async def pay_points(user_id: str, bot_id: str, group_id: str, price: int, what:
         return (False, have, f'积分不足：{what}要 {price} 积分（你有 {have}）。')
     spent = await deduct_points(user_id, bot_id, group_id, price)
     if spent < price:
-        return (False, have, f'积分不足：{what}要 {price} 积分。')
-    return (True, max(0, have - spent), '')
+        if spent > 0:
+            await FunPoint.refund_points(user_id, bot_id, group_id, spent)
+        left = await FunPoint.total_of(user_id, bot_id)
+        return (False, left, f'积分不足：{what}要 {price} 积分（你有 {left}）。')
+    left = await FunPoint.total_of(user_id, bot_id)
+    return (True, left, '')
 async def rank_view(bot_id: str, user_id: str='', group_id: str='', nickname: str='') -> RankDelivery:
     if group_id:
         rows_db = await FunPoint.top_group(bot_id, group_id, RANK_LIMIT)

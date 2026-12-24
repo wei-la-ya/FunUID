@@ -199,7 +199,7 @@ async def all_names() -> List[Message]:
         sections.append((f'{name}（{len(items)}）', ['菜名', ''], [520, 120], ['left', 'right'], [[None, [preview, '']]]
             ))
     image = await section_card('菜名一览', f'共 {len(dishes)} 道 · {len(grouped)} 类', sections)
-    content = '## 📖 菜名一览\n\n发 `吃什么 <菜名>` 可以直接查这道菜的做法（**出图**）。'
+    content = f'## 📖 菜名一览\n\n发 `{cmd_text("吃什么 <菜名>")}` 可以直接查这道菜的做法（**出图**）。'
     buttons = [[btn('随机一道', '吃什么'), btn('分类', '吃什么 分类')]]
     if image is None:
         return panel(content, buttons)
@@ -209,7 +209,7 @@ async def by_name(keyword: str) -> List[Message]:
     keyword = keyword.strip()
     matched = [item for item in data.get('dishes') or [] if keyword and keyword in str(item.get('name', ''))]
     if not matched:
-        return tip(f'没找到「{keyword}」这道菜，发 `吃什么 全部` 看看菜名。', [[btn('吃什么', '吃什么'), btn('回首页',
+        return tip(f'没找到「{keyword}」这道菜，发 `{cmd_text("吃什么 全部")}` 看看菜名。', [[btn('吃什么', '吃什么'), btn('回首页',
             '首页')]])
     entry = matched[0]
     detail = await _dish_detail(entry)

@@ -410,8 +410,8 @@ async def guess(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
     accepted = {_normalize(item) for item in _answers_of(level)}
     if not answer or (len(answer) < 2 and (not any((len(item) < 2 for item in accepted)))):
         running.solved = False
-        return [Delivery(None, tip('🏃 请输入：`抢答 你的答案`', [[btn('抢答', '抢答 ', action=2, enter=False), btn(
-            '查看答案', '查看答案')]]))]
+        return [Delivery(None, tip(f"🏃 请输入：`{cmd_text('抢答 你的答案')}`", [[btn('抢答', '抢答 ', action=2, enter=False),
+            btn('查看答案', '查看答案')]]))]
     correct = answer in accepted
     name = nickname or short_uid(user_id, '选手')
     if not correct:

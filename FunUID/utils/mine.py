@@ -45,11 +45,11 @@ _COOLDOWN = RoundCooldown('mine_cooldown')
 LAST_IDS: Dict[Tuple[str, str], List[MsgId]] = {}
 TASKS = TaskGroup('扫雷')
 def _size() -> int:
-    return max(2, min(16, cfg_int('mine_size') or 9))
+    return max(5, min(16, cfg_int('mine_size') or 9))
 def _mine_count(size: int) -> int:
     return max(1, min(cfg_int('mine_count') or 10, size * size - 9))
 def _timeout() -> float:
-    return float(cfg_int('mine_timeout') or 300)
+    return float(max(0, cfg_int('mine_timeout')))
 def coord_name(row: int, col: int, size: int) -> str:
     return f'{COLS[col]}{row + 1}'
 def parse_coord(text: str, size: int) -> Optional[Tuple[int, int]]:
@@ -78,7 +78,7 @@ def _place_mines(game: Game, first: int) -> None:
     total = size * size
     excluded = {first} | set(_neighbors(first, size))
     pool = [index for index in range(total) if index not in excluded]
-    count = min(_mine_count(size), len(pool))
+    count = max(1, min(_mine_count(size), len(pool))) if pool else 0
     game.mines = set(random.sample(pool, count)) if count > 0 else set()
     game.numbers = {index: sum((1 for nb in _neighbors(index, size) if nb in game.mines)) for index in range(total) if
         index not in game.mines}

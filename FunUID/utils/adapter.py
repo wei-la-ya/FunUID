@@ -36,10 +36,10 @@ def is_rich(bot_id: Optional[str]=None) -> bool:
         return False
     try:
         from ..funuid_config import cfg_list
-        configured = cfg_list('rich_bot_ids')
+        ids = cfg_list('rich_bot_ids')
     except Exception:
-        configured = []
-    return target in (configured or RICH_BOT_IDS)
+        ids = list(RICH_BOT_IDS)
+    return target in ids
 def is_qqbot_uid() -> bool:
     return current_ws_bot_id() == 'QQBotUID'
 def can_buttons(bot_id: Optional[str]=None) -> bool:

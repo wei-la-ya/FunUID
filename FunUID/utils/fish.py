@@ -711,7 +711,10 @@ async def unlock_water(user_id: str, bot_id: str, group_id: str, water_key: str,
         return tip('没有这个钓点。', [[btn('看钓点', '钓点'), btn('回首页', '首页')]])
     unlocked = await unlocked_waters(user_id, bot_id, group_id)
     if is_water_unlocked(water_key, unlocked):
-        return tip(f'{water.name} 已经解锁了。', [[btn('切过去', f'切{water.key}'), btn('看钓点', '钓点')]])
+        switch_cmds = {'pond': '切池塘', 'river': '切河湾', 'lake': '切月牙湖', 'sea': '切外海', 'spring': '切温泉',
+            'mist': '切雾泽', 'abyss': '切深渊'}
+        return tip(f'{water.name} 已经解锁了。', [[btn('切过去', switch_cmds.get(water.key, '切池塘')), btn('看钓点',
+            '钓点')]])
     price = max(0, water.unlock_merit)
     if currency == 'merit':
         spent = await FunMerit.spend_merit(user_id, bot_id, group_id, price)

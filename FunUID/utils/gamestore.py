@@ -18,6 +18,8 @@ def finish(tasks, cooldown, games, game) -> None:
     if games.get(game.key) is game:
         games.pop(game.key, None)
 async def expire(games, cooldown, game, timeout: float, text: str, again: str) -> None:
+    if timeout <= 0:
+        return
     await asyncio.sleep(timeout)
     if games.get(game.key) is not game or game.task is not asyncio.current_task():
         return

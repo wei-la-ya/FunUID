@@ -3,15 +3,15 @@ from typing import Dict, List, Tuple, Optional
 
 _SEEN: Dict[Tuple[str, str, str], float] = {}
 _CLEAN_SIZE = 5000
-_CACHE: Dict[str, int] = {}
+_CACHE: Dict[str, float] = {}
 _CACHE_RAW: Optional[str] = None
-def _parse(raw: str) -> Dict[str, int]:
-    table: Dict[str, int] = {}
+def _parse(raw: str) -> Dict[str, float]:
+    table: Dict[str, float] = {}
     for line in str(raw or '').splitlines():
         line = line.strip()
         if not line or line.startswith('#'):
             continue
-        for sep in ('=', ':', '：'):
+        for sep in ('=', '：', ':', '＝'):
             if sep in line:
                 name, _, value = line.partition(sep)
                 break
@@ -19,15 +19,16 @@ def _parse(raw: str) -> Dict[str, int]:
             continue
         name = name.strip()
         raw_value = value.strip()
-        if not raw_value:
+        if not raw_value or not all(ch in '0123456789.' for ch in raw_value):
             continue
-        if not (raw_value.isdigit() or (raw_value.replace('.', '', 1).isdigit() and raw_value.count('.') == 1)):
+        try:
+            seconds = float(raw_value)
+        except (ValueError, OverflowError):
             continue
-        seconds = int(float(raw_value))
-        if name:
-            table[name] = max(0, seconds)
+        if name and seconds == seconds and seconds >= 0 and seconds != float('inf'):
+            table[name] = seconds
     return table
-def table() -> Dict[str, int]:
+def table() -> Dict[str, float]:
     global _CACHE, _CACHE_RAW
     from ..funuid_config import cfg_str
     raw = cfg_str('command_cooldowns')
@@ -38,7 +39,7 @@ def table() -> Dict[str, int]:
 def master_exempt() -> bool:
     from .adapter import current_pm
     return current_pm() == 0
-def seconds_of(command: str) -> int:
+def seconds_of(command: str) -> float:
     if not command:
         return 0
     return table().get(str(command).strip(), 0)

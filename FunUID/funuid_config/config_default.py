@@ -118,7 +118,7 @@ CONFIG_DEFAULT: Dict[str, GSC] = {'no_global_button': GsBoolConfig(title='发送
     'CNB 公开资源库（仅题图分桶）。启动/同步时浅克隆或增量 pull 到 data/FunUID/xieyin_images（数据'
     '目录，不进插件包），不带 git 历史、无需解压。留空则关闭外置拉取', data=
     'https://cnb.cool/weila.icu/xieyingeng-image.git'), 'xieyin_auto_download': GsBoolConfig(title='启动时补齐缺失资源',
-    desc='开（默认）：启动后台检查本地缺哪些分桶图/题库，只下载缺失的；关：不自动下载，靠 #同步谐音梗图 手动拉', data=
+    desc='开（默认）：启动后台检查本地缺哪些分桶图/题库，只下载缺失的；关：不自动下载，靠「同步谐音梗图」命令手动拉', data=
     True), 'xieyin_check_update': GsBoolConfig(title='启动时检测远端更新', desc=
     '开（默认）：本地齐全时再用 git ls-remote 比对远端 HEAD（只传一个 sha、不下载图），CNB 图包/题'
     '库有更新就自动增量拉取；关：纯本地检查、不联网', data=True), 'pig_divider': GsDivider(title='今日小猪', desc=
@@ -182,14 +182,14 @@ CONFIG_DEFAULT: Dict[str, GSC] = {'no_global_button': GsBoolConfig(title='发送
     'g2048_enable': GsBoolConfig(title='启用 2048', desc='关闭后 2048 命令不响应', data=True),
     'g2048_cooldown': GsIntConfig(title='每局冷却（秒）', desc=
     '一局结束（无路可走/达成 2048）后要等多久才能开新局；0 = 不冷却', data=30, max_value=3600),
-    'g2048_timeout': GsIntConfig(title='闲置取消（秒）', desc='这么久没移动自动取消本局', data=300, max_value=1800),
+    'g2048_timeout': GsIntConfig(title='闲置取消（秒）', desc='这么久没移动自动取消本局；0 = 不自动超时取消', data=300, max_value=1800),
     'point_g2048': GsIntConfig(title='2048 积分基准', desc='按本局最高方块折算积分（最高方块/256 × 基准，最低 1）',
     data=6, max_value=100), 'mine_divider': GsDivider(title='扫雷', desc='出图棋盘 + 坐标翻开/标旗，每人一局'),
     'mine_enable': GsBoolConfig(title='启用扫雷', desc='关闭后扫雷命令不响应', data=True), 'mine_size': GsIntConfig(
-    title='棋盘边长', desc='N×N 格（默认 9）', data=9, max_value=16), 'mine_count': GsIntConfig(title='雷数', desc=
+    title='棋盘边长', desc='N×N 格（默认 9；范围 5~16，小于 5 按 5 算）', data=9, max_value=16), 'mine_count': GsIntConfig(title='雷数', desc=
     '默认 10；自动限制在 1 ~ 格数-9 之间', data=10, max_value=200), 'mine_cooldown': GsIntConfig(title='每局冷却（秒）',
     desc='一局结束（踩雷/通关/超时）后要等多久才能开新局；0 = 不冷却', data=30, max_value=3600),
-    'mine_timeout': GsIntConfig(title='闲置取消（秒）', desc='这么久没操作自动取消本局', data=300, max_value=1800),
+    'mine_timeout': GsIntConfig(title='闲置取消（秒）', desc='这么久没操作自动取消本局；0 = 不自动超时取消', data=300, max_value=1800),
     'point_mine': GsIntConfig(title='扫雷通关积分', desc='通关给多少积分（越快额外越多，最低这个值）', data=8,
     max_value=100), 'point24_divider': GsDivider(title='24点', desc='群聊限时抢答：4 个数算 24'),
     'point24_enable': GsBoolConfig(title='启用 24点', desc='关闭后 24点命令不响应', data=True),

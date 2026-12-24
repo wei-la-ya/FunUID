@@ -109,7 +109,7 @@ def new_board() -> List[int]:
     spawn(board)
     return board
 def _timeout_seconds() -> float:
-    return max(0.0, float(cfg_int('g2048_timeout') or 300))
+    return float(max(0, cfg_int('g2048_timeout')))
 def _cancel(game: Game) -> None:
     gs.cancel(TASKS, game)
 def _arm(game: Game) -> None:
