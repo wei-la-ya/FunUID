@@ -1,3 +1,4 @@
+import inspect
 import functools
 from typing import Set, Dict, List, Tuple, Union, Callable, Optional, Protocol, Awaitable, runtime_checkable
 
@@ -139,37 +140,68 @@ async def _warn_scope(bot: object, text: str) -> None:
         await bot.send(tip(text))
     except Exception as exc:
         logger.warning(f'[FunUID] 会话范围提示发送失败: {exc}')
+_EXTRA_KWARGS_CACHE: Dict[str, Optional[frozenset]] = {}
+def _extra_kwargs(method_name: str, covers: Optional[List[str]], aliases: Optional[List[str]], aside: Optional[
+    bool]) -> Dict[str, object]:
+    extra: Dict[str, object] = {}
+    for key, value in (('covers', covers), ('aliases', aliases), ('aside', aside)):
+        if value is not None:
+            extra[key] = value
+    if not extra:
+        return {}
+    if method_name not in _EXTRA_KWARGS_CACHE:
+        allowed: Optional[frozenset] = None
+        try:
+            target = getattr(SV, method_name, None)
+            if target is None:
+                allowed = frozenset()
+            else:
+                params = inspect.signature(target).parameters
+                if not any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+                    allowed = frozenset(params.keys())
+        except (AttributeError, TypeError, ValueError):
+            allowed = frozenset()
+        _EXTRA_KWARGS_CACHE[method_name] = allowed
+    allowed = _EXTRA_KWARGS_CACHE[method_name]
+    if allowed is not None:
+        extra = {k: v for k, v in extra.items() if k in allowed}
+    return extra
 class FunSV(SV):
+    def _base_kwargs(self, method_name: str, block: bool, to_me: bool, prefix: bool, to_ai: str, covers: Optional[
+        List[str]], aliases: Optional[List[str]], aside: Optional[bool]) -> Dict[str, object]:
+        kwargs: Dict[str, object] = {'block': block, 'to_me': to_me, 'prefix': prefix, 'to_ai': to_ai}
+        kwargs.update(_extra_kwargs(method_name, covers, aliases, aside))
+        return kwargs
     def on_fullmatch(self, keyword: Union[str, Tuple[str, ...]], block: bool=False, to_me: bool=False, prefix: bool=
         True, to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=
         None) -> Callable:
-        return self._guard(super().on_fullmatch(keyword, block=block, to_me=to_me, prefix=prefix, to_ai=to_ai, covers=
-            covers, aliases=aliases, aside=aside))
+        return self._guard(super().on_fullmatch(keyword, **self._base_kwargs('on_fullmatch', block, to_me, prefix,
+            to_ai, covers, aliases, aside)))
     def on_command(self, keyword: Union[str, Tuple[str, ...]], block: bool=False, to_me: bool=False, prefix: bool=True,
         to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=None
         ) -> Callable:
-        return self._guard(super().on_command(keyword, block=block, to_me=to_me, prefix=prefix, to_ai=to_ai, covers=
-            covers, aliases=aliases, aside=aside))
+        return self._guard(super().on_command(keyword, **self._base_kwargs('on_command', block, to_me, prefix, to_ai,
+            covers, aliases, aside)))
     def on_regex(self, keyword: Union[str, Tuple[str, ...]], block: bool=False, to_me: bool=False, prefix: bool=True,
         to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=None
         ) -> Callable:
-        return self._guard(super().on_regex(keyword, block=block, to_me=to_me, prefix=prefix, to_ai=to_ai, covers=
-            covers, aliases=aliases, aside=aside), is_regex=True)
+        return self._guard(super().on_regex(keyword, **self._base_kwargs('on_regex', block, to_me, prefix, to_ai,
+            covers, aliases, aside)), is_regex=True)
     def on_prefix(self, keyword: Union[str, Tuple[str, ...]], block: bool=False, to_me: bool=False, prefix: bool=True,
         to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=None
         ) -> Callable:
-        return self._guard(super().on_prefix(keyword, block=block, to_me=to_me, prefix=prefix, to_ai=to_ai, covers=
-            covers, aliases=aliases, aside=aside))
+        return self._guard(super().on_prefix(keyword, **self._base_kwargs('on_prefix', block, to_me, prefix, to_ai,
+            covers, aliases, aside)))
     def on_suffix(self, keyword: Union[str, Tuple[str, ...]], block: bool=False, to_me: bool=False, prefix: bool=True,
         to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=None
         ) -> Callable:
-        return self._guard(super().on_suffix(keyword, block=block, to_me=to_me, prefix=prefix, to_ai=to_ai, covers=
-            covers, aliases=aliases, aside=aside))
+        return self._guard(super().on_suffix(keyword, **self._base_kwargs('on_suffix', block, to_me, prefix, to_ai,
+            covers, aliases, aside)))
     def on_keyword(self, keyword: Union[str, Tuple[str, ...]], block: bool=False, to_me: bool=False, prefix: bool=True,
         to_ai: str='', covers: Optional[List[str]]=None, aliases: Optional[List[str]]=None, aside: Optional[bool]=None
         ) -> Callable:
-        return self._guard(super().on_keyword(keyword, block=block, to_me=to_me, prefix=prefix, to_ai=to_ai, covers=
-            covers, aliases=aliases, aside=aside))
+        return self._guard(super().on_keyword(keyword, **self._base_kwargs('on_keyword', block, to_me, prefix, to_ai,
+            covers, aliases, aside)))
     @staticmethod
     def _guard(deco: Callable, is_regex: bool=False) -> Callable:
         def outer(func: Callable) -> Callable:

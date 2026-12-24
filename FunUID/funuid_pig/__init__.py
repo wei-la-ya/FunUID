@@ -1,10 +1,8 @@
-import base64
-
 from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
-from gsuid_core.models import Event, Message
+from gsuid_core.models import Event
 
-from ..utils.msg import btn, tip, panel, text_msg
+from ..utils.msg import btn, tip, panel, with_image
 from ..utils.pig import (
     PigDelivery,
     pigsty,
@@ -26,17 +24,7 @@ sv_pig: SV = FunSV('FunUID 今日小猪', pm=6, priority=5)
 sv_pig_admin: SV = FunSV('FunUID 小猪管理', pm=0, priority=5)
 SYNCING_HINT = '小猪资源首次同步中，稍等十几秒再发一次。'
 async def _send(bot: Bot, delivery: PigDelivery) -> None:
-    messages: list[Message] = []
-    for msg in delivery.messages:
-        if msg.type == 'markdown' and isinstance(msg.data, dict):
-            messages.append(text_msg(str(msg.data.get('content', ''))))
-        else:
-            messages.append(msg)
-    if delivery.image is not None:
-        encoded = base64.b64encode(delivery.image).decode()
-        messages.insert(0, Message(type='image', data=f'base64://{encoded}'))
-    if messages:
-        await bot.send(messages)
+    await bot.send(with_image(delivery.image, delivery.messages))
 async def _ready(bot: Bot) -> bool:
     if not cfg_bool('pig_enable'):
         await bot.send(tip('小猪功能未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]]))

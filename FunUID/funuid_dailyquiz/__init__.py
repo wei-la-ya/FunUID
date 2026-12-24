@@ -15,8 +15,10 @@ async def dailyquiz_start(bot: Bot, ev: Event) -> None:
 async def dailyquiz_formula_start(bot: Bot, ev: Event) -> None:
     img, msgs = await start_formula(str(ev.bot_id), str(ev.user_id))
     await bot.send(with_image(img, msgs))
-@sv_quiz.on_regex('^答([A-Da-d])$', block=True)
+@sv_quiz.on_regex('^答([A-Da-d])(?:\\s+(\\d+))?$', block=True)
 async def dailyquiz_answer(bot: Bot, ev: Event) -> None:
-    letter = (ev.regex_group[0] if ev.regex_group else ev.text).upper()
-    img, msgs = await answer(str(ev.bot_id), str(ev.user_id), letter)
+    groups = ev.regex_group or ()
+    letter = str(groups[0] if groups else ev.text).upper()
+    rid = int(groups[1]) if len(groups) > 1 and groups[1] else None
+    img, msgs = await answer(str(ev.bot_id), str(ev.user_id), letter, rid)
     await bot.send(with_image(img, msgs))

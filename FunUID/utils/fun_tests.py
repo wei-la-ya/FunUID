@@ -302,7 +302,7 @@ def _question_panel(session: TestSession, quiz: FunTest, note: str = '') -> List
     letters = 'ABCDEFGH'
     for index in range(0, len(question.options), 2):
         rows.append([
-            btn(f'选{letters[pos]}', f'趣味测试答 {letters[pos]}')
+            btn(f'选{letters[pos]}', f'趣味测试答 {letters[pos]} {session.index}')
             for pos in range(index, min(index + 2, len(question.options)))
         ])
     rows.append([btn('退出测试', '退出趣味测试'), btn('小游戏菜单', '小游戏菜单')])
@@ -401,10 +401,12 @@ async def answer(bot_id: str, user_id: str, raw_answer: str) -> List[Message]:
     if quiz is None:
         SESSIONS.pop(key, None)
         return test_menu()
-    parts = raw_answer.strip().upper().split()
-    if len(parts) != 1:
+    parts = raw_answer.strip().split()
+    if len(parts) not in (1, 2):
         return _question_panel(session, quiz)
-    letter = parts[0]
+    if len(parts) == 2 and (not parts[1].isascii() or not parts[1].isdigit() or int(parts[1]) != session.index):
+        return _question_panel(session, quiz, '这张卡片已经翻页啦，请回答下面这道最新题目。')
+    letter = parts[0].upper()
     option_index = ord(letter) - ord('A') if len(letter) == 1 and 'A' <= letter <= 'H' else -1
     question = _question(quiz, session.current_id)
     if question is None or option_index < 0 or option_index >= len(question.options):

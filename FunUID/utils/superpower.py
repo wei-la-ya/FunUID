@@ -136,7 +136,8 @@ async def ensure_day(bot_id: str, day: str) -> FunSuperpower:
         return await FunSuperpower.put_day(bot_id, day, question['will'], question['but'])
 async def refresh_day(bot_id: str, day: str) -> FunSuperpower:
     question = await random_super_power()
-    return await FunSuperpower.reset_day(bot_id, day, question['will'], question['but'])
+    async with _day_lock(bot_id, day):
+        return await FunSuperpower.reset_day(bot_id, day, question['will'], question['but'])
 async def today_record(bot_id: str) -> FunSuperpower:
     return await ensure_day(bot_id, day_key(0))
 async def tomorrow_record(bot_id: str) -> FunSuperpower:
@@ -222,8 +223,12 @@ async def review_comment_by_id(row_id: int, status: str) -> Optional[FunSuperpow
     return await FunSuperpowerComment.review_by_id(row_id, day_key(0), status)
 async def pass_all_review() -> int:
     return await FunSuperpowerComment.pass_all_review(day_key(0))
-async def add_like(bot_id: str, seq: int, user_id: str, kind: str) -> Tuple[bool, Optional[int]]:
-    ok, row = await FunSuperpowerComment.toggle_like(bot_id, day_key(0), seq, user_id, kind)
+async def add_like(bot_id: str, seq: int, user_id: str, kind: str, row_id: Optional[int]=None, created_at: int=0) -> Tuple[
+    bool, Optional[int]]:
+    if row_id is not None:
+        ok, row = await FunSuperpowerComment.toggle_like_by_id(bot_id, row_id, day_key(0), seq, user_id, kind, created_at)
+    else:
+        ok, row = await FunSuperpowerComment.toggle_like(bot_id, day_key(0), seq, user_id, kind)
     if row is None:
         return (ok, None)
     return (ok, like_count(row) if kind == 'like' else dislike_count(row))

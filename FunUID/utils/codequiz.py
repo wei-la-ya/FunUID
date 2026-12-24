@@ -53,6 +53,7 @@ class Question:
     stem_image: Optional[bytes] = None
     formula: bool = False
     level: str = ''
+    rid: int = 0
 EXEC_LANGS: Tuple[str, ...] = ()
 LANGS = ('js', 'python', 'rust', 'go', 'java', 'php', 'c', 'cpp', 'csharp', 'sql', 'latex', 'chinese', 'math',
     'advmath', 'english', 'history', 'biology', 'chemistry', 'physics')
@@ -300,6 +301,7 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
     if len(ROUNDS) > _ROUNDS_MAX:
         for key in [k for k, v in ROUNDS.items() if time.monotonic() - v.started_at > _timeout_seconds()]:
             ROUNDS.pop(key, None)
+    q.rid = random.SystemRandom().randrange(10**8, 10**9)
     ROUNDS[bot_id, user_id] = q
     try:
         img = await asyncio.to_thread(render_question, q, _timeout_seconds())
@@ -308,8 +310,8 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
         logger.warning(f'[FunUID] 每日一题题卡渲染失败: {exc}')
         return (None, at_msgs + tip(f'{at}题卡渲染失败，稍后再试。', [[btn('再来一题', '再来一题')]]))
     msgs = panel(f"发 `{cmd_text('答A')}` / `{cmd_text('答B')}` / `{cmd_text('答C')}` / `{cmd_text('答D')}"
-        f"` 选择答案（限时 {_timeout_seconds()} 秒）。", [[btn('A', '答A'), btn('B', '答B'), btn('C', '答C'), btn('D',
-        '答D')], [btn('再来一题', '再来一题')]])
+        f"` 选择答案（限时 {_timeout_seconds()} 秒）。", [[btn('A', f'答A {q.rid}'), btn('B', f'答B {q.rid}'), btn(
+        'C', f'答C {q.rid}'), btn('D', f'答D {q.rid}')], [btn('再来一题', '再来一题')]])
     head = [] if is_private_context() else at_head(user_id, is_rich(bot_id))
     await track('每日一题', bot_id)
     return (img, head + msgs)
@@ -328,6 +330,7 @@ async def start_formula(bot_id: str, user_id: str) -> Tuple[Optional[bytes], Lis
     if len(ROUNDS) > _ROUNDS_MAX:
         for key in [k for k, v in ROUNDS.items() if time.monotonic() - v.started_at > _timeout_seconds()]:
             ROUNDS.pop(key, None)
+    q.rid = random.SystemRandom().randrange(10**8, 10**9)
     ROUNDS[bot_id, user_id] = q
     hint = (f"发 `{cmd_text('答A')}` / `{cmd_text('答B')}` / `{cmd_text('答C')}` / `{cmd_text('答D')}`"
         f" 选择答案（限时 {_timeout_seconds()} 秒）。")
@@ -335,12 +338,12 @@ async def start_formula(bot_id: str, user_id: str) -> Tuple[Optional[bytes], Lis
     title = f'**{label}**' if at else f'## {label}'
     options_text = '\n\n'.join(_formula_lines(q))
     content = '\n'.join([title, '', q.stem, '', options_text, '', hint])
-    rows = [[btn('A', '答A'), btn('B', '答B'), btn('C', '答C'), btn('D', '答D')],
+    rows = [[btn('A', f'答A {q.rid}'), btn('B', f'答B {q.rid}'), btn('C', f'答C {q.rid}'), btn('D', f'答D {q.rid}')],
         [btn('换一道', '每日一题公式'), btn('普通题', '每日一题')]]
     msgs = panel(f'{at}{content}', rows)
     await track('每日一题公式', bot_id)
     return (None, at_msgs + msgs)
-async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes], List]:
+async def answer(bot_id: str, user_id: str, letter: str, rid: Optional[int]=None) -> Tuple[Optional[bytes], List]:
     from .msg import btn, tip, panel, at_head, cmd_text, at_panel_head
     from .adapter import is_rich, is_private_context
     from .codequiz_card import render_result
@@ -348,6 +351,9 @@ async def answer(bot_id: str, user_id: str, letter: str) -> Tuple[Optional[bytes
     q = ROUNDS.get((bot_id, user_id))
     if q is None:
         msg = f"{at}未找到你的答题记录，发 `{cmd_text('每日一题')}` 或 `{cmd_text('每日一题公式')}` 开一题。"
+        return (None, at_msgs + tip(msg, [[btn('每日一题', '每日一题'), btn('每日一题公式', '每日一题公式')]]))
+    if rid is not None and q.rid != rid:
+        msg = f'{at}这张题卡已经翻篇啦，请回答最新的一题。'
         return (None, at_msgs + tip(msg, [[btn('每日一题', '每日一题'), btn('每日一题公式', '每日一题公式')]]))
     if time.monotonic() - q.started_at > _timeout_seconds():
         ROUNDS.pop((bot_id, user_id), None)

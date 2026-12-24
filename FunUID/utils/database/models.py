@@ -1,6 +1,6 @@
 import time
 import asyncio
-from typing import Dict, List, Self, Tuple, ClassVar, Optional
+from typing import Any, Dict, List, Self, Tuple, ClassVar, TypeVar, Optional, Callable
 
 from sqlmodel import Field, col
 from sqlalchemy import asc, case, desc, func, text, select, update, delete
@@ -19,6 +19,30 @@ except ImportError:
     with_read_session = with_session
 
 BIG_MS = 10 ** 9
+_M = TypeVar('_M')
+def _first_stmt(stmt: Any) -> Any:
+    return stmt.order_by(asc(text('id'))).limit(1)
+async def _first_row(session: AsyncSession, stmt: Any) -> Any:
+    return (await session.execute(_first_stmt(stmt))).scalars().first()
+async def _try_insert(session: AsyncSession, row: _M) -> bool:
+    try:
+        async with session.begin_nested():
+            session.add(row)
+            await session.flush()
+    except IntegrityError:
+        return False
+    return True
+async def _get_or_create_row(session: AsyncSession, stmt: Any, factory: Callable[[], _M]) -> Tuple[_M, bool]:
+    row = (await session.execute(_first_stmt(stmt))).scalars().first()
+    if row is not None:
+        return row, False
+    candidate = factory()
+    if await _try_insert(session, candidate):
+        return candidate, True
+    row = (await session.execute(_first_stmt(stmt))).scalars().first()
+    if row is None:
+        raise RuntimeError('插入冲突后未找到已有行')
+    return row, False
 class FunMeritWallet(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     nickname: str = Field(default='', title='昵称快照')
@@ -53,12 +77,11 @@ class FunPlayStat(BaseModel, table=True):
         result = await session.execute(update(cls).where(*cond).values(count=cls.count + amount, updated_at=now))
         if _rowcount(result):
             return
-        session.add(cls(user_id='', bot_id=bot_id, feature=feature, count=amount, updated_at=now))
-        try:
-            await session.flush()
-        except IntegrityError:
-            await session.rollback()
-            await session.execute(update(cls).where(*cond).values(count=cls.count + amount, updated_at=now))
+        row, created = await _get_or_create_row(session, select(cls).where(*cond),
+            lambda: cls(user_id='', bot_id=bot_id, feature=feature, count=amount, updated_at=now))
+        if not created:
+            row.count = max(0, row.count + amount)
+            row.updated_at = now
 
     @classmethod
     @with_read_session
@@ -87,9 +110,11 @@ class FunMerit(BaseModel, table=True):
         agg = select(func.coalesce(func.sum(cls.merit), 0), func.coalesce(func.sum(cls.knocks), 0), func.coalesce(func
             .sum(cls.incense), 0), func.max(cls.nickname)).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
         merit, knocks, incense, nickname = (await session.execute(agg)).one()
-        row = FunMeritWallet(user_id=user_id, bot_id=bot_id, merit=int(merit or 0), earned=int(merit or 0), knocks=int(
-            knocks or 0), incense=int(incense or 0), nickname=str(nickname or ''))
-        session.add(row)
+        wallet_stmt = select(FunMeritWallet).where(FunMeritWallet.user_id == user_id).where(FunMeritWallet.bot_id
+            == bot_id)
+        row, _ = await _get_or_create_row(session, wallet_stmt, lambda: FunMeritWallet(user_id=user_id, bot_id=bot_id,
+            merit=int(merit or 0), earned=int(merit or 0), knocks=int(knocks or 0), incense=int(incense or 0),
+            nickname=str(nickname or '')))
         return row
     @classmethod
     @with_session
@@ -97,25 +122,17 @@ class FunMerit(BaseModel, table=True):
         ) -> None:
         if not group_id:
             return
-        exists = (await session.execute(select(cls.user_id).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id).limit(1))).first()
-        if exists is not None:
-            return
-        session.add(cls(user_id=user_id, bot_id=bot_id, group_id=group_id, nickname=nickname))
-        try:
-            await session.flush()
-        except IntegrityError:
-            await session.rollback()
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+        await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id, group_id=group_id,
+            nickname=nickname))
     @classmethod
     async def _bump_group(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, amount: int,
         knock_delta: int=0, incense_delta: int=0, nickname: str='') -> Optional['FunMerit']:
         if not group_id:
             return None
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
-        row = (await session.execute(stmt)).scalar_one_or_none()
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id)
-            session.add(row)
+        row, _ = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id,
+            group_id=group_id))
         row.merit = max(0, row.merit + amount)
         row.knocks = max(0, row.knocks + knock_delta)
         row.incense = max(0, row.incense + incense_delta)
@@ -130,6 +147,11 @@ class FunMerit(BaseModel, table=True):
     @classmethod
     @with_session
     async def add_merit(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, amount: int,
+        today_key: str, knock_delta: int=0, incense_delta: int=0, nickname: str='') -> 'FunMeritWallet':
+        return await cls._add_merit(session, user_id, bot_id, group_id, amount, today_key, knock_delta, incense_delta,
+            nickname)
+    @classmethod
+    async def _add_merit(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, amount: int,
         today_key: str, knock_delta: int=0, incense_delta: int=0, nickname: str='') -> 'FunMeritWallet':
         row = await cls._wallet(session, user_id, bot_id, create=True)
         if row is None:
@@ -221,7 +243,7 @@ class FunMerit(BaseModel, table=True):
             return 0
         row.incense_date = today_key
         if item:
-            await FunItem.add(user_id, bot_id, group_id, item, count)
+            await FunItem._add(session, user_id, bot_id, group_id, item, count)
         return count
     @classmethod
     @with_read_session
@@ -259,9 +281,9 @@ class FunMerit(BaseModel, table=True):
         member_ids = select(cls.user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
         exists_stmt = select(cls.user_id).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls
             .group_id == group_id)
-        if (await session.execute(exists_stmt)).scalar_one_or_none() is None:
+        if (await session.execute(exists_stmt.limit(1))).first() is None:
             return 0
-        my_merit = await cls.total_of(user_id, bot_id)
+        my_merit = await cls._total_of(session, user_id, bot_id)
         if my_merit <= 0:
             return 0
         base = select(func.count()).select_from(FunMeritWallet).where(FunMeritWallet.bot_id == bot_id).where(col(
@@ -280,11 +302,14 @@ class FunMerit(BaseModel, table=True):
             .group_id == group_id)
         return int((await session.execute(stmt)).scalar() or 0)
     @classmethod
-    @with_read_session
-    async def total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+    async def _total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
         stmt = select(FunMeritWallet.merit).where(FunMeritWallet.user_id == user_id).where(FunMeritWallet
             .bot_id == bot_id)
-        return int((await session.execute(stmt)).scalar() or 0)
+        return int((await session.execute(stmt.limit(1))).scalar() or 0)
+    @classmethod
+    @with_read_session
+    async def total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        return await cls._total_of(session, user_id, bot_id)
     @classmethod
     @with_read_session
     async def progress_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
@@ -297,7 +322,7 @@ class FunMerit(BaseModel, table=True):
     @classmethod
     @with_read_session
     async def rank_global_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
-        my_total = await cls.total_of(user_id, bot_id)
+        my_total = await cls._total_of(session, user_id, bot_id)
         if my_total <= 0:
             return 0
         base = select(func.count()).select_from(FunMeritWallet).where(FunMeritWallet.bot_id == bot_id)
@@ -333,12 +358,9 @@ class FunFishRecord(BaseModel, table=True):
     async def add_catch(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, fish_id: str
         ) -> 'FunFishRecord':
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.fish_id == fish_id)
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, group_id='', fish_id=fish_id, count=1)
-            session.add(row)
-        else:
+        row, created = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id,
+            group_id='', fish_id=fish_id, count=1))
+        if not created:
             row.count += 1
         return row
     @classmethod
@@ -354,7 +376,7 @@ class FunFishRecord(BaseModel, table=True):
         if amount <= 0:
             return (0, False)
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.fish_id == fish_id)
-        row = (await session.execute(stmt)).scalar_one_or_none()
+        row = await _first_row(session, stmt)
         if row is None:
             return (0, False)
         stock = row.count - row.sold
@@ -374,29 +396,32 @@ class FunFishStat(BaseModel, table=True):
     bait: int = Field(default=0, title='鱼饵数量')
     bait_date: str = Field(default='', title='鱼饵发放日期')
     @classmethod
-    @with_session
-    async def get_or_create(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> 'FunFishStat':
+    async def _get_or_create(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> 'FunFishStat':
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, group_id='')
-            session.add(row)
+        row, _ = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id, group_id=''))
         return row
     @classmethod
     @with_session
-    async def ensure_daily_bait(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, today_key: str,
+    async def get_or_create(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> 'FunFishStat':
+        return await cls._get_or_create(session, user_id, bot_id, group_id)
+    @classmethod
+    async def _ensure_daily_bait(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, today_key: str,
         daily: int) -> 'FunFishStat':
-        row = await cls.get_or_create(user_id, bot_id, group_id)
+        row = await cls._get_or_create(session, user_id, bot_id, group_id)
         if row.bait_date != today_key:
             row.bait_date = today_key
             row.bait = max(row.bait, max(0, daily))
         return row
     @classmethod
     @with_session
+    async def ensure_daily_bait(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, today_key: str,
+        daily: int) -> 'FunFishStat':
+        return await cls._ensure_daily_bait(session, user_id, bot_id, group_id, today_key, daily)
+    @classmethod
+    @with_session
     async def consume_bait(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, today_key: str,
         daily: int) -> tuple['FunFishStat', bool]:
-        row = await cls.ensure_daily_bait(user_id, bot_id, group_id, today_key, daily)
+        row = await cls._ensure_daily_bait(session, user_id, bot_id, group_id, today_key, daily)
         if row.bait <= 0:
             return (row, False)
         row.bait -= 1
@@ -405,14 +430,14 @@ class FunFishStat(BaseModel, table=True):
     @with_session
     async def add_bait(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, count: int, today_key: str,
         daily: int) -> 'FunFishStat':
-        row = await cls.ensure_daily_bait(user_id, bot_id, group_id, today_key, daily)
+        row = await cls._ensure_daily_bait(session, user_id, bot_id, group_id, today_key, daily)
         row.bait = max(0, row.bait + count)
         return row
     @classmethod
     @with_session
     async def consume_cast(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, today_key: str
         ) -> 'FunFishStat':
-        row = await cls.get_or_create(user_id, bot_id, group_id)
+        row = await cls._get_or_create(session, user_id, bot_id, group_id)
         if row.today_date != today_key:
             row.today_date = today_key
             row.today_casts = 0
@@ -423,54 +448,54 @@ class FunFishStat(BaseModel, table=True):
     @with_session
     async def set_water(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, water: str
         ) -> 'FunFishStat':
-        row = await cls.get_or_create(user_id, bot_id, group_id)
+        row = await cls._get_or_create(session, user_id, bot_id, group_id)
         row.water = water
+        return row
+    @classmethod
+    async def _add_tickets(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, count: int
+        ) -> 'FunFishStat':
+        row = await cls._get_or_create(session, user_id, bot_id, group_id)
+        row.tickets = max(0, row.tickets + count)
         return row
     @classmethod
     @with_session
     async def add_tickets(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, count: int
         ) -> 'FunFishStat':
-        row = await cls.get_or_create(user_id, bot_id, group_id)
-        row.tickets = max(0, row.tickets + count)
-        return row
+        return await cls._add_tickets(session, user_id, bot_id, group_id, count)
 class FunItem(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
     item: str = Field(default='', title='物品 id')
     count: int = Field(default=0, title='数量')
     @classmethod
-    @with_session
-    async def add(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, item: str, delta: int) -> int:
+    async def _add(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, item: str, delta: int) -> int:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.item == item)
-        row = (await session.execute(stmt)).scalar_one_or_none()
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, group_id='', item=item, count=0)
-            session.add(row)
+        row, _ = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id, group_id='',
+            item=item, count=0))
         row.count = max(0, row.count + delta)
         return row.count
     @classmethod
     @with_session
+    async def add(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, item: str, delta: int) -> int:
+        return await cls._add(session, user_id, bot_id, group_id, item, delta)
+    @classmethod
+    @with_session
     async def claim_once(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, item: str) -> bool:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.item == item)
-        row = (await session.execute(stmt)).scalars().first()
-        if row is not None:
-            if row.count > 0:
-                return False
-            row.count = 1
+        row, created = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id,
+            group_id='', item=item, count=1))
+        if created:
             return True
-        session.add(cls(user_id=user_id, bot_id=bot_id, group_id='', item=item, count=1))
-        try:
-            await session.flush()
-        except IntegrityError:
-            await session.rollback()
+        if row.count > 0:
             return False
+        row.count = 1
         return True
     @classmethod
     @with_session
     async def spend(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, item: str, amount: int
         ) -> tuple[int, bool]:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.item == item)
-        row = (await session.execute(stmt)).scalar_one_or_none()
+        row = await _first_row(session, stmt)
         if row is None or row.count < amount:
             return (row.count if row is not None else 0, False)
         row.count -= amount
@@ -479,7 +504,7 @@ class FunItem(BaseModel, table=True):
     @with_read_session
     async def get_count(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, item: str) -> int:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.item == item)
-        row = (await session.execute(stmt)).scalar_one_or_none()
+        row = await _first_row(session, stmt)
         return row.count if row is not None else 0
     @classmethod
     @with_read_session
@@ -496,20 +521,19 @@ class FunKeybox(BaseModel, table=True):
     keys: int = Field(default=0, title='持有钥匙')
     opens: int = Field(default=0, title='累计开箱')
     @classmethod
+    async def _get_or_create(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> 'FunKeybox':
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        row, _ = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id, group_id=''))
+        return row
+    @classmethod
     @with_session
     async def get_or_create(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> 'FunKeybox':
-        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, group_id='')
-            session.add(row)
-        return row
+        return await cls._get_or_create(session, user_id, bot_id, group_id)
     @classmethod
     @with_session
     async def add_fragment(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, today_key: str,
         need: int, key_item: str='') -> tuple['FunKeybox', bool, bool]:
-        row = await cls.get_or_create(user_id, bot_id, group_id)
+        row = await cls._get_or_create(session, user_id, bot_id, group_id)
         if row.last_drop == today_key:
             return (row, False, False)
         if row.pieces_date != today_key:
@@ -519,13 +543,13 @@ class FunKeybox(BaseModel, table=True):
         if row.pieces >= max(1, need):
             row.pieces = 0
             if key_item:
-                await FunItem.add(user_id, bot_id, group_id, key_item, 1)
+                await FunItem._add(session, user_id, bot_id, group_id, key_item, 1)
             return (row, True, True)
         return (row, True, False)
     @classmethod
     @with_session
     async def use_key(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> tuple['FunKeybox', bool]:
-        row = await cls.get_or_create(user_id, bot_id, group_id)
+        row = await cls._get_or_create(session, user_id, bot_id, group_id)
         if row.keys <= 0:
             return (row, False)
         row.keys -= 1
@@ -534,14 +558,14 @@ class FunKeybox(BaseModel, table=True):
     @classmethod
     @with_session
     async def add_open(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> 'FunKeybox':
-        row = await cls.get_or_create(user_id, bot_id, group_id)
+        row = await cls._get_or_create(session, user_id, bot_id, group_id)
         row.opens += 1
         return row
     @classmethod
     @with_session
     async def add_pieces(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, count: int, need: int=3
         ) -> tuple['FunKeybox', int]:
-        row = await cls.get_or_create(user_id, bot_id, group_id)
+        row = await cls._get_or_create(session, user_id, bot_id, group_id)
         row.pieces += max(0, count)
         per_key = max(1, need)
         merged = 0
@@ -552,7 +576,7 @@ class FunKeybox(BaseModel, table=True):
     @classmethod
     @with_session
     async def add_keys(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, count: int) -> 'FunKeybox':
-        row = await cls.get_or_create(user_id, bot_id, group_id)
+        row = await cls._get_or_create(session, user_id, bot_id, group_id)
         row.keys = max(0, row.keys + count)
         return row
     @classmethod
@@ -560,13 +584,14 @@ class FunKeybox(BaseModel, table=True):
     async def open_rewards(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, merit_amount: int,
         today_key: str, ticket_count: int, nickname: str='', need: int=3, pieces: int=0, keys: int=0, points: int=0
         ) -> tuple['FunKeybox', Optional['FunMeritWallet'], Optional['FunFishStat'], bool]:
-        box = await cls.get_or_create(user_id, bot_id, group_id)
+        box = await cls._get_or_create(session, user_id, bot_id, group_id)
         if box.keys <= 0:
             return (box, None, None, False)
         box.keys -= 1
         box.opens += 1
-        merit = await FunMerit.add_merit(user_id, bot_id, group_id, merit_amount, today_key, nickname=nickname)
-        stat = await FunFishStat.add_tickets(user_id, bot_id, group_id, ticket_count)
+        merit = await FunMerit._add_merit(session, user_id, bot_id, group_id, merit_amount, today_key,
+            nickname=nickname)
+        stat = await FunFishStat._add_tickets(session, user_id, bot_id, group_id, ticket_count)
         if pieces > 0:
             box.pieces += pieces
         if keys > 0:
@@ -576,7 +601,7 @@ class FunKeybox(BaseModel, table=True):
             box.pieces -= per_key
             box.keys += 1
         if points > 0:
-            await FunPoint.add_points(user_id, bot_id, group_id, points, nickname)
+            await FunPoint._add_points(session, user_id, bot_id, group_id, points, nickname)
         return (box, merit, stat, True)
 class FunSuperpower(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
@@ -587,17 +612,14 @@ class FunSuperpower(BaseModel, table=True):
     @with_read_session
     async def get_day(cls, session: AsyncSession, bot_id: str, day: str) -> Optional['FunSuperpower']:
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
-        result = await session.execute(stmt)
-        return result.scalar_one_or_none()
+        return await _first_row(session, stmt)
     @classmethod
     @with_session
     async def put_day(cls, session: AsyncSession, bot_id: str, day: str, will: str, but: str) -> 'FunSuperpower':
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
-        row = (await session.execute(stmt)).scalar_one_or_none()
-        if row is None:
-            row = cls(bot_id=bot_id, user_id='global', day=day, will=will, but=but)
-            session.add(row)
-        else:
+        row, created = await _get_or_create_row(session, stmt, lambda: cls(bot_id=bot_id, user_id='global', day=day,
+            will=will, but=but))
+        if not created:
             row.will = will
             row.but = but
         return row
@@ -605,11 +627,9 @@ class FunSuperpower(BaseModel, table=True):
     @with_session
     async def reset_day(cls, session: AsyncSession, bot_id: str, day: str, will: str, but: str) -> 'FunSuperpower':
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day)
-        row = (await session.execute(stmt)).scalar_one_or_none()
-        if row is None:
-            row = cls(bot_id=bot_id, user_id='global', day=day, will=will, but=but)
-            session.add(row)
-        else:
+        row, created = await _get_or_create_row(session, stmt, lambda: cls(bot_id=bot_id, user_id='global', day=day,
+            will=will, but=but))
+        if not created:
             row.will = will
             row.but = but
         await session.execute(delete(FunSuperpowerVote).where(FunSuperpowerVote.bot_id == bot_id).where(
@@ -626,19 +646,15 @@ class FunSuperpowerVote(BaseModel, table=True):
     @with_read_session
     async def get_choice(cls, session: AsyncSession, bot_id: str, day: str, user_id: str) -> Optional[str]:
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day).where(cls.user_id == user_id)
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
+        row = await _first_row(session, stmt)
         return row.choice if row is not None else None
     @classmethod
     @with_session
     async def set_choice(cls, session: AsyncSession, bot_id: str, day: str, user_id: str, choice: str) -> None:
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day).where(cls.user_id == user_id)
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
-        if row is None:
-            row = cls(bot_id=bot_id, user_id=user_id, day=day, choice=choice)
-            session.add(row)
-        else:
+        row, created = await _get_or_create_row(session, stmt, lambda: cls(bot_id=bot_id, user_id=user_id, day=day,
+            choice=choice))
+        if not created:
             row.choice = choice
     @classmethod
     @with_read_session
@@ -653,6 +669,18 @@ class FunSuperpowerVote(BaseModel, table=True):
         rows = (await session.execute(stmt)).all()
         counts = {str(r[0]): int(r[1] or 0) for r in rows}
         return (counts.get('press', 0), counts.get('notPress', 0))
+def _apply_vote(row: 'FunSuperpowerComment', user_id: str, kind: str) -> bool:
+    like_users = [item for item in row.likes.split(',') if item]
+    dislike_users = [item for item in row.dislikes.split(',') if item]
+    target, other = (like_users, dislike_users) if kind == 'like' else (dislike_users, like_users)
+    if user_id in target:
+        return False
+    if user_id in other:
+        other.remove(user_id)
+    target.append(user_id)
+    row.likes = ','.join(like_users)
+    row.dislikes = ','.join(dislike_users)
+    return True
 class FunSuperpowerComment(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     day: str = Field(default='', title='日期')
@@ -688,18 +716,19 @@ class FunSuperpowerComment(BaseModel, table=True):
     @with_session
     async def add_comment(cls, session: AsyncSession, bot_id: str, day: str, user_id: str, avatar: str, message: str,
         status: str, now_ts: int) -> 'FunSuperpowerComment':
-        max_seq = (await session.execute(select(func.coalesce(func.max(cls.seq), 0)).where(cls.bot_id == bot_id).where(
-            cls.day == day))).scalar()
-        next_seq = int(max_seq or 0) + 1
-        row = cls(bot_id=bot_id, user_id=user_id, day=day, seq=next_seq, avatar=avatar, message=message, status=status,
-            created_at=now_ts)
-        session.add(row)
-        return row
+        for _ in range(3):
+            max_seq = (await session.execute(select(func.coalesce(func.max(cls.seq), 0)).where(cls.bot_id == bot_id
+                ).where(cls.day == day))).scalar()
+            next_seq = int(max_seq or 0) + 1
+            row = cls(bot_id=bot_id, user_id=user_id, day=day, seq=next_seq, avatar=avatar, message=message,
+                status=status, created_at=now_ts)
+            if await _try_insert(session, row):
+                return row
+        raise RuntimeError('评论编号分配冲突，请重试')
     @classmethod
     async def _by_seq(cls, session: AsyncSession, bot_id: str, day: str, seq: int) -> Optional['FunSuperpowerComment']:
         stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day).where(cls.seq == seq)
-        result = await session.execute(stmt)
-        return result.scalar_one_or_none()
+        return await _first_row(session, stmt)
     @classmethod
     @with_read_session
     async def get_by_seq(cls, session: AsyncSession, bot_id: str, day: str, seq: int) -> Optional['FunSuperpowerComment'
@@ -732,20 +761,26 @@ class FunSuperpowerComment(BaseModel, table=True):
     @with_session
     async def toggle_like(cls, session: AsyncSession, bot_id: str, day: str, seq: int, user_id: str, kind: str
         ) -> tuple[bool, Optional['FunSuperpowerComment']]:
-        row = await cls._by_seq(session, bot_id, day, seq)
+        stmt = select(cls).where(cls.bot_id == bot_id).where(cls.day == day).where(cls.seq == seq).where(cls.status ==
+            'approved')
+        row = await _first_row(session, stmt)
         if row is None:
             return (False, None)
-        raw = row.likes if kind == 'like' else row.dislikes
-        users = [item for item in raw.split(',') if item]
-        if user_id in users:
-            return (False, row)
-        users.append(user_id)
-        joined = ','.join(users)
-        if kind == 'like':
-            row.likes = joined
-        else:
-            row.dislikes = joined
-        return (True, row)
+        return (_apply_vote(row, user_id, kind), row)
+    @classmethod
+    @with_session
+    async def toggle_like_by_id(cls, session: AsyncSession, bot_id: str, row_id: int, day: str, seq: int, user_id: str,
+        kind: str, created_at: int=0) -> tuple[bool, Optional['FunSuperpowerComment']]:
+        stmt = select(cls).where(cls.id == row_id).where(cls.bot_id == bot_id).where(cls.day == day).where(cls.status ==
+            'approved')
+        if seq > 0:
+            stmt = stmt.where(cls.seq == seq)
+        if created_at > 0:
+            stmt = stmt.where(cls.created_at == created_at)
+        row = (await session.execute(stmt.limit(1))).scalars().first()
+        if row is None:
+            return (False, None)
+        return (_apply_vote(row, user_id, kind), row)
     @classmethod
     @with_read_session
     async def list_review_queue(cls, session: AsyncSession, day: str) -> List['FunSuperpowerComment']:
@@ -792,14 +827,10 @@ class FunXieyinScore(BaseModel, table=True):
     async def _get_or_create(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str=''
         ) -> 'FunXieyinScore':
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
-        if row is not None:
-            if nickname:
-                row.nickname = nickname
-            return row
-        row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id, nickname=nickname)
-        session.add(row)
+        row, _ = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id,
+            group_id=group_id, nickname=nickname))
+        if nickname and row.nickname != nickname:
+            row.nickname = nickname
         return row
     @classmethod
     @with_session
@@ -824,8 +855,7 @@ class FunXieyinScore(BaseModel, table=True):
     async def get_score(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> Optional[
         'FunXieyinScore']:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
-        result = await session.execute(stmt)
-        return result.scalar_one_or_none()
+        return await _first_row(session, stmt)
     @classmethod
     @with_read_session
     async def stats_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> Tuple[int, int, int, int]:
@@ -871,7 +901,7 @@ class FunXieyinScore(BaseModel, table=True):
         if not group_id:
             return 0
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
-        row = (await session.execute(stmt)).scalar_one_or_none()
+        row = await _first_row(session, stmt)
         if row is None or row.score <= 0:
             return 0
         base = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
@@ -905,18 +935,10 @@ class FunPigDaily(BaseModel, table=True):
         row = result.scalars().first()
         if row is not None:
             return (row, False)
-        row = cls(user_id=user_id, bot_id=bot_id, date=date, pig_id=pig_id, group_id=group_id, is_new=is_new,
-            copies_after=copies_after, growth=growth, makeup=makeup)
-        session.add(row)
-        try:
-            await session.flush()
-        except IntegrityError:
-            await session.rollback()
-            existing = (await session.execute(stmt)).scalars().first()
-            if existing is not None:
-                return (existing, False)
-            raise
-        return (row, True)
+        row, created = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id,
+            date=date, pig_id=pig_id, group_id=group_id, is_new=is_new, copies_after=copies_after, growth=growth,
+            makeup=makeup))
+        return (row, created)
     @classmethod
     @with_session
     async def update_daily(cls, session: AsyncSession, user_id: str, bot_id: str, date: str, is_new: bool,
@@ -953,8 +975,7 @@ class FunPigCollection(BaseModel, table=True):
     async def get_one(cls, session: AsyncSession, user_id: str, bot_id: str, pig_id: str) -> Optional['FunPigCollection'
         ]:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.pig_id == pig_id)
-        result = await session.execute(stmt)
-        return result.scalar_one_or_none()
+        return await _first_row(session, stmt)
     @classmethod
     @with_read_session
     async def list_all(cls, session: AsyncSession, user_id: str, bot_id: str) -> List['FunPigCollection']:
@@ -967,12 +988,9 @@ class FunPigCollection(BaseModel, table=True):
     async def add_copy(cls, session: AsyncSession, user_id: str, bot_id: str, pig_id: str, date: str
         ) -> 'FunPigCollection':
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.pig_id == pig_id)
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, pig_id=pig_id, copies=1, growth_bonus=0, first_date=date)
-            session.add(row)
-        else:
+        row, created = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id,
+            pig_id=pig_id, copies=1, growth_bonus=0, first_date=date))
+        if not created:
             row.copies += 1
         return row
     @classmethod
@@ -980,8 +998,7 @@ class FunPigCollection(BaseModel, table=True):
     async def add_growth(cls, session: AsyncSession, user_id: str, bot_id: str, pig_id: str) -> Optional[
         'FunPigCollection']:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.pig_id == pig_id)
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
+        row = await _first_row(session, stmt)
         if row is None:
             return None
         row.growth_bonus += 1
@@ -1012,9 +1029,8 @@ class FunPigRoast(BaseModel, table=True):
             cls.date == date).where(cls.kind == 'urgent').limit(1))).first()
         if exists is not None:
             return False
-        session.add(cls(user_id=user_id, bot_id=bot_id, group_id=group_id, target_id=target_id, target_name=target_name,
-            date=date, result='success', kind='urgent', created_at=created_at))
-        return True
+        return await _try_insert(session, cls(user_id=user_id, bot_id=bot_id, group_id=group_id, target_id=target_id,
+            target_name=target_name, date=date, result='success', kind='urgent', created_at=created_at))
     @classmethod
     @with_session
     async def add_roast_feed(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, target_id: str,
@@ -1074,19 +1090,15 @@ class FunPigCharge(BaseModel, table=True):
     @with_read_session
     async def get_charge(cls, session: AsyncSession, user_id: str, bot_id: str) -> Optional['FunPigCharge']:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-        result = await session.execute(stmt)
-        return result.scalar_one_or_none()
+        return await _first_row(session, stmt)
     @classmethod
     @with_session
     async def save_charge(cls, session: AsyncSession, user_id: str, bot_id: str, charges: int, updated_at: int
         ) -> 'FunPigCharge':
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, charges=charges, updated_at=updated_at)
-            session.add(row)
-        else:
+        row, created = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id,
+            charges=charges, updated_at=updated_at))
+        if not created:
             row.charges = charges
             row.updated_at = updated_at
         return row
@@ -1095,11 +1107,9 @@ class FunPigCharge(BaseModel, table=True):
     async def consume_charge(cls, session: AsyncSession, user_id: str, bot_id: str, now: int, cap: int, recover: int
         ) -> Tuple['FunPigCharge', bool]:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-        row = (await session.execute(stmt)).scalars().first()
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, charges=cap, updated_at=now)
-            session.add(row)
-        else:
+        row, created = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id,
+            charges=cap, updated_at=now))
+        if not created:
             gained = max(0, (now - row.updated_at) // max(1, recover))
             if gained > 0:
                 row.charges = min(cap, row.charges + int(gained))
@@ -1192,19 +1202,16 @@ class _SumBoard:
     async def _get_or_create(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str,
         nickname: str = '') -> Self:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
-        row = (await session.execute(stmt)).scalar_one_or_none()
-        if row is not None:
-            if nickname:
-                row.nickname = nickname
-            return row
-        row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id, nickname=nickname)
-        session.add(row)
+        row, _ = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id,
+            group_id=group_id, nickname=nickname))
+        if nickname and row.nickname != nickname:
+            row.nickname = nickname
         return row
     @classmethod
     @with_read_session
     async def get_score(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> Optional[Self]:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
-        return (await session.execute(stmt)).scalar_one_or_none()
+        return await _first_row(session, stmt)
     @classmethod
     @with_read_session
     async def top(cls, session: AsyncSession, bot_id: str, limit: int = 10) -> List[Tuple[str, str, int]]:
@@ -1243,7 +1250,7 @@ class _SumBoard:
         if not group_id:
             return 0
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
-        row = (await session.execute(stmt)).scalar_one_or_none()
+        row = await _first_row(session, stmt)
         if row is None or row.score <= 0:
             return 0
         base = select(func.count()).select_from(cls).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
@@ -1358,9 +1365,11 @@ class FunPoint(BaseModel, table=True):
             .sum(cls.spent), 0), func.coalesce(func.max(cls.last_at), 0), func.max(cls.nickname)).where(cls
             .user_id == user_id).where(cls.bot_id == bot_id)
         score, earned, spent, last_at, nickname = (await session.execute(agg)).one()
-        row = FunPointWallet(user_id=user_id, bot_id=bot_id, score=int(score or 0), earned=int(earned or 0), spent=int(
-            spent or 0), last_at=int(last_at or 0), nickname=str(nickname or ''))
-        session.add(row)
+        wallet_stmt = select(FunPointWallet).where(FunPointWallet.user_id == user_id).where(FunPointWallet.bot_id
+            == bot_id)
+        row, _ = await _get_or_create_row(session, wallet_stmt, lambda: FunPointWallet(user_id=user_id, bot_id=bot_id,
+            score=int(score or 0), earned=int(earned or 0), spent=int(spent or 0), last_at=int(last_at or 0),
+            nickname=str(nickname or '')))
         return row
     @classmethod
     @with_session
@@ -1368,25 +1377,17 @@ class FunPoint(BaseModel, table=True):
         ) -> None:
         if not group_id:
             return
-        exists = (await session.execute(select(cls.user_id).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-            .where(cls.group_id == group_id).limit(1))).first()
-        if exists is not None:
-            return
-        session.add(cls(user_id=user_id, bot_id=bot_id, group_id=group_id, nickname=nickname))
-        try:
-            await session.flush()
-        except IntegrityError:
-            await session.rollback()
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
+        await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id, group_id=group_id,
+            nickname=nickname))
     @classmethod
     async def _bump_group(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, amount: int,
         nickname: str='') -> Optional['FunPoint']:
         if not group_id:
             return None
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
-        row = (await session.execute(stmt)).scalar_one_or_none()
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id)
-            session.add(row)
+        row, _ = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id,
+            group_id=group_id))
         if amount >= 0:
             row.score += amount
             row.earned += amount
@@ -1401,6 +1402,10 @@ class FunPoint(BaseModel, table=True):
     @classmethod
     @with_session
     async def add_points(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, amount: int,
+        nickname: str='') -> 'FunPointWallet':
+        return await cls._add_points(session, user_id, bot_id, group_id, amount, nickname)
+    @classmethod
+    async def _add_points(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, amount: int,
         nickname: str='') -> 'FunPointWallet':
         row = await cls._wallet(session, user_id, bot_id, create=True)
         if row is None:
@@ -1446,7 +1451,7 @@ class FunPoint(BaseModel, table=True):
         row.last_at = int(time.time())
         if group_id:
             grow = (await session.execute(select(FunPoint).where(FunPoint.user_id == user_id).where(FunPoint
-                .bot_id == bot_id).where(FunPoint.group_id == group_id))).scalar_one_or_none()
+                .bot_id == bot_id).where(FunPoint.group_id == group_id).limit(1))).scalars().first()
             if grow is not None:
                 grow.score += amount
                 grow.spent = max(0, grow.spent - amount)
@@ -1481,9 +1486,9 @@ class FunPoint(BaseModel, table=True):
         member_ids = select(cls.user_id).where(cls.bot_id == bot_id).where(cls.group_id == group_id)
         exists_stmt = select(cls.user_id).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls
             .group_id == group_id)
-        if (await session.execute(exists_stmt)).scalar_one_or_none() is None:
+        if (await session.execute(exists_stmt.limit(1))).first() is None:
             return 0
-        my_score = await cls.total_of(user_id, bot_id)
+        my_score = await cls._total_of(session, user_id, bot_id)
         if my_score <= 0:
             return 0
         base = select(func.count()).select_from(FunPointWallet).where(FunPointWallet.bot_id == bot_id).where(col(
@@ -1502,15 +1507,18 @@ class FunPoint(BaseModel, table=True):
             .group_id == group_id)
         return int((await session.execute(stmt)).scalar() or 0)
     @classmethod
-    @with_read_session
-    async def total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+    async def _total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
         stmt = select(FunPointWallet.score).where(FunPointWallet.user_id == user_id).where(FunPointWallet
             .bot_id == bot_id)
-        return int((await session.execute(stmt)).scalar() or 0)
+        return int((await session.execute(stmt.limit(1))).scalar() or 0)
+    @classmethod
+    @with_read_session
+    async def total_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
+        return await cls._total_of(session, user_id, bot_id)
     @classmethod
     @with_read_session
     async def rank_global_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> int:
-        my_total = await cls.total_of(user_id, bot_id)
+        my_total = await cls._total_of(session, user_id, bot_id)
         if my_total <= 0:
             return 0
         base = select(func.count()).select_from(FunPointWallet).where(FunPointWallet.bot_id == bot_id)
@@ -1550,11 +1558,8 @@ class FunShoreScore(BaseModel, table=True):
     async def settle(cls, session: AsyncSession, user_id: str, bot_id: str, nickname: str, win: bool, elapsed_ms: int,
         reward: int, penalty: int, now: int) -> 'FunShoreScore':
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, nickname=nickname)
-            session.add(row)
+        row, _ = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id,
+            nickname=nickname))
         if nickname:
             row.nickname = nickname
         if win:
@@ -1586,14 +1591,12 @@ class FunShoreScore(BaseModel, table=True):
     @with_read_session
     async def get_score(cls, session: AsyncSession, user_id: str, bot_id: str) -> Optional['FunShoreScore']:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-        result = await session.execute(stmt)
-        return result.scalar_one_or_none()
+        return await _first_row(session, stmt)
     @classmethod
     @with_session
     async def clear_cooldown(cls, session: AsyncSession, user_id: str, bot_id: str) -> None:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
+        row = await _first_row(session, stmt)
         if row is not None:
             row.last_at = 0
     @classmethod
@@ -1601,12 +1604,9 @@ class FunShoreScore(BaseModel, table=True):
     async def mark_start(cls, session: AsyncSession, user_id: str, bot_id: str, nickname: str, now: int
         ) -> 'FunShoreScore':
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-        result = await session.execute(stmt)
-        row = result.scalar_one_or_none()
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, nickname=nickname)
-            session.add(row)
-        elif nickname:
+        row, created = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id,
+            nickname=nickname))
+        if not created and nickname:
             row.nickname = nickname
         row.last_at = now
         return row
@@ -1632,11 +1632,9 @@ class FunUserProfile(BaseModel, table=True):
         if not avatar_url and (not nickname):
             return None
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-        row = (await session.execute(stmt)).scalar_one_or_none()
-        if row is None:
-            row = cls(user_id=user_id, bot_id=bot_id, group_id='', nickname=nickname, avatar_url=avatar_url, updated_at=
-                int(time.time()))
-            session.add(row)
+        row, created = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id, group_id='',
+            nickname=nickname, avatar_url=avatar_url, updated_at=int(time.time())))
+        if created:
             return row
         changed = False
         if avatar_url and row.avatar_url != avatar_url:
@@ -1673,7 +1671,7 @@ class FunUserProfile(BaseModel, table=True):
     @with_read_session
     async def get_profile(cls, session: AsyncSession, user_id: str, bot_id: str) -> Optional['FunUserProfile']:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-        return (await session.execute(stmt)).scalar_one_or_none()
+        return await _first_row(session, stmt)
 
 class FunSignIn(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
@@ -1695,22 +1693,18 @@ class FunSignIn(BaseModel, table=True):
             return (row, True, row.streak)
         if row is not None:
             return (row, False, row.streak)
-        row = cls(user_id=user_id, bot_id=bot_id, last_date=today, streak=1, best_streak=1, total_days=1)
-        session.add(row)
-        try:
-            await session.flush()
-        except IntegrityError:
-            await session.rollback()
-            existing = (await session.execute(select(cls).where(*where))).scalars().first()
-            if existing is not None:
-                return (existing, False, existing.streak)
-            raise
-        return (row, True, 1)
+        candidate = cls(user_id=user_id, bot_id=bot_id, last_date=today, streak=1, best_streak=1, total_days=1)
+        if await _try_insert(session, candidate):
+            return (candidate, True, 1)
+        existing = (await session.execute(select(cls).where(*where).limit(1))).scalars().first()
+        if existing is not None:
+            return (existing, False, existing.streak)
+        raise RuntimeError('签到插入冲突后未找到已有行')
     @classmethod
     @with_read_session
     async def get_row(cls, session: AsyncSession, user_id: str, bot_id: str) -> Optional['FunSignIn']:
         stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
-        return (await session.execute(stmt)).scalar_one_or_none()
+        return await _first_row(session, stmt)
     @classmethod
     @with_read_session
     async def count_today(cls, session: AsyncSession, bot_id: str, today: str) -> int:
@@ -1887,7 +1881,13 @@ _PER_USER_INDEXES = ['CREATE UNIQUE INDEX IF NOT EXISTS uq_funfishstat_owner ON 
     'CREATE INDEX IF NOT EXISTS idx_funpigroast_user_day ON funpigroast (user_id, bot_id, date)',
     'CREATE INDEX IF NOT EXISTS idx_funsuperpowervote_day ON funsuperpowervote (bot_id, day)',
     'CREATE INDEX IF NOT EXISTS idx_funsuperpowercomment_day ON funsuperpowercomment (bot_id, day)',
-    'CREATE UNIQUE INDEX IF NOT EXISTS uq_funplaystat_feature ON funplaystat (bot_id, feature)']
+    'CREATE UNIQUE INDEX IF NOT EXISTS uq_funplaystat_feature ON funplaystat (bot_id, feature)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS uq_funshorescore_owner ON funshorescore (user_id, bot_id)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS uq_funxieyinscore_owner ON funxieyinscore (user_id, bot_id, group_id)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS uq_fun24score_owner ON fun24score (user_id, bot_id, group_id)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS uq_funidiomscore_owner ON funidiomscore (user_id, bot_id, group_id)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS uq_funsuperpower_day ON funsuperpower (bot_id, day)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS uq_funsuperpowercomment_seq ON funsuperpowercomment (bot_id, day, seq)']
 _PRE_INDEX_DEDUP = ['DELETE FROM funsignin WHERE id NOT IN (SELECT MAX(id) FROM funsignin GROUP BY user_id, bot_id)',
     'DELETE FROM funsuperpowervote WHERE id NOT IN (SELECT MAX(id) FROM funsuperpowervote GROUP BY '
     'user_id, bot_id, day)']
@@ -1900,9 +1900,10 @@ def _benign_ddl_error(exc: Exception) -> bool:
     msg = str(exc).lower()
     return any(mark in msg for mark in ('already exists', 'duplicate column', 'duplicate key name', 'duplicate key',
         '1060', '1061', '42701', '42p07'))
-async def _exec_statements(statements: List[str], label: str, count_indexes: Tuple[int, ...]=()) -> int:
+async def _exec_statements(statements: List[str], label: str, count_indexes: Tuple[int, ...]=()) -> Tuple[int, int]:
     from gsuid_core.utils.database import base_models as _base_models
     total = 0
+    failed = 0
     for idx, raw_stmt in enumerate(statements):
         statement = _dialect_sql(raw_stmt)
         async with _base_models.async_maker() as session:
@@ -1916,10 +1917,13 @@ async def _exec_statements(statements: List[str], label: str, count_indexes: Tup
                 if _benign_ddl_error(exc):
                     logger.debug(f'[FunUID] {label} 跳过已存在项: {str(exc)[:120]}')
                 else:
+                    failed += 1
                     logger.warning(f'[FunUID] {label} SQL 失败: {str(exc)[:200]}')
-    return total
+    return (total, failed)
 async def _ensure_per_user_indexes() -> None:
-    await _exec_statements(list(_PRE_INDEX_DEDUP) + list(_PER_USER_INDEXES), '按人索引')
+    _, failed = await _exec_statements(list(_PRE_INDEX_DEDUP) + list(_PER_USER_INDEXES), '按人索引')
+    if failed:
+        raise RuntimeError(f'{failed} 条按人索引/去重 SQL 未生效')
 async def _seed_wallets() -> None:
     statements = ['\n        DELETE FROM funmeritwallet WHERE id NOT IN (\n            SELECT id FROM (\n        '
         '        SELECT id, ROW_NUMBER() OVER (\n                    PARTITION BY user_id, bot_id ORDER'
@@ -1937,7 +1941,9 @@ async def _seed_wallets() -> None:
         _insert_ignore('funpointwallet', 'user_id, bot_id, nickname, score, earned, spent, last_at',
         'SELECT user_id, bot_id, MAX(nickname), SUM(score), SUM(earned), SUM(spent), COALESCE(MAX(last_at), 0) FROM funpoint GROUP BY user_id, bot_id'),
         'UPDATE funmeritwallet SET earned = merit WHERE earned IS NULL OR earned < merit']
-    seeded = await _exec_statements(statements, '钱包补齐', count_indexes=(4, 5))
+    seeded, failed = await _exec_statements(statements, '钱包补齐', count_indexes=(4, 5))
+    if failed:
+        raise RuntimeError(f'{failed} 条钱包补齐 SQL 未生效')
     if seeded:
         logger.info(f'[FunUID] 钱包补齐 {seeded} 条（历史账本 → 按人余额）')
 _FAKE_GROUP_TABLES = ('FunMerit', 'FunPoint')

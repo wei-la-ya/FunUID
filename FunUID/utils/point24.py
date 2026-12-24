@@ -31,7 +31,6 @@ _FALLBACK_NUMS = (3, 3, 8, 8)
 MAX_EXPR_LEN = 200
 MAX_NODES = 100
 TOLERANCE = 1e-06
-_VALUE_LOOKUP_MAX = 500
 Item = Tuple[Fraction, str, int]
 _PREC_ATOM = 3
 _PREC = {'+': 1, '-': 1, '*': 2, '/': 2}
@@ -297,13 +296,8 @@ async def answer(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, g
         f'> {point_line(point_gain, point_total)}', f'> 累计答对 **{row.score}** 题'])
     return at_msgs + panel(f'{at}{content}', [[btn('再来一题', '24点'), btn('24点排行', '24点排行')], [btn('娱乐菜单',
         '娱乐菜单')]])
-async def _global_score(user_id: str, bot_id: str, my_rank: int) -> int:
-    if my_rank <= 0:
-        return 0
-    rows = await Fun24Score.top(bot_id, min(my_rank, _VALUE_LOOKUP_MAX))
-    return next((score for uid, _name, score in rows if uid == user_id), 0)
 async def rank_view(bot_id: str, user_id: str='', group_id: str='') -> RankDelivery:
     return await sum_rank_view(Fun24Score, bot_id, user_id, group_id, ('🏆 本群24点排行', '🏆 24点全服排行'),
         '按答对题数', '题', '选手', f"还没有24点战绩，发 `{cmd_text('24点')}` 来一局吧~", [[btn('24点', '24点'), btn(
-        '全服排行', '24点排行')], [btn('本群排行', '本群24点排行'), btn('回首页', '首页')]], global_value=_global_score,
+        '全服排行', '24点排行')], [btn('本群排行', '本群24点排行'), btn('回首页', '首页')]], global_value=None,
         card=rank_card)

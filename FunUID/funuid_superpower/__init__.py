@@ -187,7 +187,8 @@ async def superpower_view(bot: Bot, ev: Event) -> None:
     show = 3 if len(approved) > 4 else 4
     rows: List[List[Button]] = []
     for row in approved[:show]:
-        rows.append([btn(f'👍 赞 #{row.seq}', f'点赞评论 {row.seq}'), btn(f'👎 踩 #{row.seq}', f'点踩评论 {row.seq}')])
+        rows.append([btn(f'👍 赞 #{row.seq}', f'点赞评论 {row.seq} {row.id} {row.created_at}'), btn(
+            f'👎 踩 #{row.seq}', f'点踩评论 {row.seq} {row.id} {row.created_at}')])
     if len(approved) > 4:
         rows.append([btn(f'…还有 {len(approved) - show} 条（点我填编号）', '点赞评论 ', action=2, enter=False)])
     rows.append([btn('今日超能力', '今日超能力'), btn('📝 评论', '评论 ', action=2, enter=False)])
@@ -196,14 +197,18 @@ async def superpower_view(bot: Bot, ev: Event) -> None:
 async def superpower_react(bot: Bot, ev: Event) -> None:
     if not cfg_bool('superpower_enable'):
         return
-    raw = ev.text.strip()
-    if not (raw.isascii() and raw.isdigit() and len(raw) <= 9):
+    parts = ev.text.strip().split()
+    if not (1 <= len(parts) <= 3 and all(p.isascii() and p.isdigit() for p in parts) and len(parts[0]) <= 9 and (
+        len(parts) < 2 or len(parts[1]) <= 12) and (len(parts) < 3 or len(parts[2]) <= 12)):
         await bot.send(tip('要{}哪一条呢?'.format('点赞' if ev.command == '点赞评论' else '点踩'), [[btn('今日超能力',
             '今日超能力'), btn('查看评论', '查看评论')], [btn('回首页', '首页')]]))
         return
     kind = 'like' if ev.command == '点赞评论' else 'dislike'
     op = '点赞' if kind == 'like' else '点踩'
-    ok, total = await sp.add_like(str(ev.bot_id), int(raw), str(ev.user_id), kind)
+    row_id = int(parts[1]) if len(parts) >= 2 else None
+    created_at = int(parts[2]) if len(parts) == 3 else 0
+    ok, total = await sp.add_like(str(ev.bot_id), int(parts[0]), str(ev.user_id), kind, row_id=row_id, created_at=
+        created_at)
     if total is None:
         await bot.send(tip(sp.NOT_FOUND, [[btn('今日超能力', '今日超能力'), btn('查看评论', '查看评论')], [btn('回首页',
             '首页')]]))
