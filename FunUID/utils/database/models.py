@@ -739,6 +739,35 @@ class FunSuperpowerComment(BaseModel, table=True):
         else:
             row.dislikes = joined
         return (True, row)
+    @classmethod
+    @with_read_session
+    async def list_review_queue(cls, session: AsyncSession, day: str) -> List['FunSuperpowerComment']:
+        stmt = select(cls).where(cls.day == day).where(cls.status == 'pending').order_by(asc(col(cls.id)))
+        result = await session.execute(stmt)
+        return list(result.scalars().all())
+    @classmethod
+    @with_session
+    async def review_by_id(cls, session: AsyncSession, row_id: int, day: str, status: str) -> Optional[
+        'FunSuperpowerComment']:
+        row = (await session.execute(select(cls).where(cls.id == row_id).where(cls.day == day))).scalar_one_or_none()
+        if row is None:
+            return None
+        if row.status != 'pending' and row.status != status:
+            return row
+        await session.execute(update(cls).where(cls.id == row_id).where(cls.day == day).values(status=status))
+        await session.flush()
+        return (await session.execute(select(cls).where(cls.id == row_id).where(cls.day == day))).scalar_one_or_none()
+    @classmethod
+    @with_session
+    async def pass_all_review(cls, session: AsyncSession, day: str) -> int:
+        pending = (await session.execute(select(func.count()).select_from(cls).where(cls.day == day).where(cls
+            .status == 'pending'))).scalar()
+        count = int(pending or 0)
+        if not count:
+            return 0
+        await session.execute(update(cls).where(cls.day == day).where(cls.status == 'pending').values(status='approved'))
+        await session.flush()
+        return count
 def like_count(row: FunSuperpowerComment) -> int:
     return len([item for item in row.likes.split(',') if item])
 def dislike_count(row: FunSuperpowerComment) -> int:

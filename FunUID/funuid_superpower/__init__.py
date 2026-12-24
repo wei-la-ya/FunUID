@@ -1,4 +1,4 @@
-from typing import List, Tuple, Optional
+from typing import List, Optional
 
 from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
@@ -70,14 +70,14 @@ async def superpower_comment(bot: Bot, ev: Event) -> None:
         await bot.send(tip(result['reply'], [[btn('今日超能力', '今日超能力'), btn('查看评论', '查看评论')], [btn(
             '回首页', '首页')]]))
         return
-    seq = await sp.add_review(bot_id, user_id, message, sender_avatar(ev))
-    if seq is None:
+    row_id = await sp.add_review(bot_id, user_id, message, sender_avatar(ev))
+    if row_id is None:
         logger.warning('[FunUID] 超能力评论落库失败')
         await bot.send(tip(sp.COMMIT_FAILED, [[btn('今日超能力', '今日超能力'), btn('查看评论', '查看评论')], [btn(
             '回首页', '首页')]]))
         return
-    logger.info(f'[FunUID] 超能力评论已落库 #{seq} user={user_id} 内容={message[:30]}')
-    if not await _notify_master(seq, message, bot, ev, bot_id=bot_id):
+    logger.info(f'[FunUID] 超能力评论已落库 #{row_id} user={user_id} 内容={message[:30]}')
+    if not await _notify_master(row_id, message, bot, ev):
         await bot.send(tip(sp.NO_MASTER, [[btn('今日超能力', '今日超能力'), btn('查看评论', '查看评论')], [btn('回首页',
             '首页')]]))
         return
@@ -104,14 +104,12 @@ async def superpower_refresh_today(bot: Bot, ev: Event) -> None:
     await sp.refresh_day(bot_id, sp.day_key(0))
     refreshed = await sp.today_text(bot_id)
     await bot.send(_panel(f'## ✅ 今日超能力已刷新\n\n{refreshed}'))
-async def _notify_master(seq: int, message: str, bot: Optional[Bot]=None, ev: Optional[Event]=None, bot_id: str=''
-    ) -> bool:
+async def _notify_master(row_id: int, message: str, bot: Optional[Bot]=None, ev: Optional[Event]=None) -> bool:
     if not cfg_bool('superpower_pm_enable'):
         logger.info('[FunUID] 超能力待审通知已关闭（superpower_pm_enable=false）')
         return True
-    comment_bot = bot_id or (str(ev.bot_id or '') if ev is not None else '')
     template = cfg_str('superpower_pm_template')
-    content = template.replace('{id}', str(seq)).replace('{msg}', sp.safe_comment(message))
+    content = template.replace('{id}', str(row_id)).replace('{msg}', sp.safe_comment(message))
     for command in ('通过审核', '拒绝审核'):
         content = content.replace(f'#{command}', cmd_text(command))
     masters = core_config.get_config('masters')
@@ -119,15 +117,13 @@ async def _notify_master(seq: int, message: str, bot: Optional[Bot]=None, ev: Op
         logger.warning('[FunUID] 未配置主人，超能力评论已入待审但无人可审')
         return cfg_bool('superpower_allow_no_master')
     targets = await gs_subscribe.get_subscribe(REVIEW_TARGET_TASK)
-    direct_targets = [t for t in reversed(list(targets or [])) if str(t.user_type) == 'direct']
-    target = next((t for t in direct_targets if str(t.bot_id or '') == comment_bot), None) or (direct_targets[0] if
-        direct_targets else None)
+    target = next((t for t in reversed(list(targets or [])) if str(t.user_type) == 'direct'), None)
     if target is not None:
         owner = _owner_for(str(target.user_type), masters, str(target.user_id))
-        logger.info(f'[FunUID] 超能力待审 #{seq} 推送到注册地点 {target.group_id or target.user_id}（'
+        logger.info(f'[FunUID] 超能力待审 #{row_id} 推送到注册地点 {target.group_id or target.user_id}（'
             f'{target.user_type}）')
         with adapter_context(str(target.bot_id or ''), str(target.user_type) == 'direct'):
-            review_msg = panel(content, _review_rows([seq], owner, bot_id=comment_bot))
+            review_msg = panel(content, _review_rows([row_id], owner))
         await target.send(review_msg)
         return True
     subs = await gs_subscribe.get_subscribe('主人用户')
@@ -135,42 +131,35 @@ async def _notify_master(seq: int, message: str, bot: Optional[Bot]=None, ev: Op
         logger.warning('[FunUID] 找不到「主人用户」订阅，私聊推送不可用；回落到当前会话（按钮限主人点击）')
         if bot is not None and cfg_bool('superpower_review_in_group'):
             owner = _owner_for(str(ev.user_type), masters) if ev is not None else ''
-            await bot.send(panel(content, _review_rows([seq], owner, bot_id=comment_bot)))
+            await bot.send(panel(content, _review_rows([row_id], owner)))
             return True
         return False
-    logger.info(f'[FunUID] 超能力待审 #{seq} 推送给主人（订阅 {len(subs)} 条）')
+    logger.info(f'[FunUID] 超能力待审 #{row_id} 推送给主人（订阅 {len(subs)} 条）')
     form_bot = str(subs[0].bot_id or '')
     with adapter_context(form_bot, True):
-        master_msg = panel(content, _review_rows([seq], bot_id=comment_bot))
+        master_msg = panel(content, _review_rows([row_id]))
     await send_msg_to_master(master_msg)
     return True
 def _owner_for(user_type: str, masters: List[str], fallback_user_id: str='') -> str:
     if str(user_type) == 'direct':
         return ''
     return masters[0] if masters else fallback_user_id
-def _review_rows(segs: List[int], owner: str='', bot_id: str='') -> List[List[Button]]:
+def _review_rows(row_ids: List[int], owner: str='') -> List[List[Button]]:
     rows: List[List[Button]] = []
-    shown = segs if len(segs) <= 4 else segs[:3]
-    for seq in shown:
-        ref = f'{bot_id}:{seq}' if bot_id else str(seq)
-        rows.append([btn(f'✅ 通过 #{seq}', f'通过评论 {ref}', owner=owner), btn(f'❌ 拒绝 #{seq}', f'拒绝评论 {ref}',
+    shown = row_ids if len(row_ids) <= 4 else row_ids[:3]
+    for rid in shown:
+        rows.append([btn(f'✅ 通过 #{rid}', f'通过评论 {rid}', owner=owner), btn(f'❌ 拒绝 #{rid}', f'拒绝评论 {rid}',
             owner=owner)])
-    pending_cmd = f'待审核评论 {bot_id}' if bot_id else '待审核评论'
-    pass_cmd = f'一键通过评论 {bot_id}' if bot_id else '一键通过评论'
-    rest = len(segs) - len(shown)
+    rest = len(row_ids) - len(shown)
     if rest > 0:
-        rows.append([btn(f'…还有 {rest} 条', pending_cmd)])
-    rows.append([btn('📋 全部待审', pending_cmd), btn('✅ 一键通过', pass_cmd)])
+        rows.append([btn(f'…还有 {rest} 条', '待审核评论')])
+    rows.append([btn('📋 全部待审', '待审核评论'), btn('✅ 一键通过', '一键通过评论')])
     return rows[:5]
-def _parse_review_ref(raw: str, default_bot: str) -> Tuple[str, Optional[int]]:
-    target_bot, num = default_bot, raw
-    if ':' in raw:
-        b_part, _, s_part = raw.rpartition(':')
-        if b_part:
-            target_bot, num = b_part, s_part
-    if not (num.isascii() and num.isdigit() and len(num) <= 9):
-        return target_bot, None
-    return target_bot, int(num)
+def _parse_row_id(raw: str) -> Optional[int]:
+    text = raw.strip()
+    if not (text.isascii() and text.isdigit() and len(text) <= 12):
+        return None
+    return int(text)
 @sv_superpower.on_fullmatch('查看评论')
 async def superpower_view(bot: Bot, ev: Event) -> None:
     if not cfg_bool('superpower_enable'):
@@ -213,14 +202,14 @@ async def superpower_react(bot: Bot, ev: Event) -> None:
     await bot.send(panel(f'{op}成功~', [[btn('查看评论', '查看评论'), btn('今日超能力', '今日超能力')]]))
 @sv_superpower_review.on_command(('通过评论', '拒绝评论'), block=True)
 async def superpower_review(bot: Bot, ev: Event) -> None:
-    target_bot, seq_num = _parse_review_ref(ev.text.strip(), str(ev.bot_id))
-    if seq_num is None:
+    row_id = _parse_row_id(ev.text)
+    if row_id is None:
         await bot.send(tip(f'{sp.NEED_ID}，例：{ev.command} 3', [[btn('今日超能力', '今日超能力'), btn('查看评论',
             '查看评论')], [btn('回首页', '首页')]]))
         return
     status = 'approved' if ev.command == '通过评论' else 'rejected'
-    row = await sp.review_comment(target_bot, seq_num, status)
-    logger.info(f"[FunUID] 审核 {target_bot}:#{seq_num} → {status} 结果={('None' if row is None else row.status)}")
+    row = await sp.review_comment_by_id(row_id, status)
+    logger.info(f"[FunUID] 审核 #{row_id} → {status} 结果={('None' if row is None else row.status)}")
     if row is None:
         await bot.send(tip(sp.NOT_FOUND, [[btn('今日超能力', '今日超能力'), btn('查看评论', '查看评论')], [btn('回首页',
             '首页')]]))
@@ -229,32 +218,29 @@ async def superpower_review(bot: Bot, ev: Event) -> None:
         await bot.send(tip(f'该评论已审核，结果：{row.status}', [[btn('今日超能力', '今日超能力'), btn('查看评论',
             '查看评论')], [btn('回首页', '首页')]]))
         return
-    await bot.send(tip(f"已{('通过' if status == 'approved' else '拒绝')} #{seq_num}", [[btn('今日超能力', '今日超能力'),
+    await bot.send(tip(f"已{('通过' if status == 'approved' else '拒绝')} #{row_id}", [[btn('今日超能力', '今日超能力'),
         btn('查看评论', '查看评论')], [btn('回首页', '首页')]]))
-@sv_superpower_review.on_command('一键通过评论')
+@sv_superpower_review.on_fullmatch('一键通过评论')
 async def superpower_pass_all(bot: Bot, ev: Event) -> None:
-    target_bot = str(ev.text or '').strip() or str(ev.bot_id)
-    count = await sp.pass_all(target_bot)
+    count = await sp.pass_all_review()
     await bot.send(tip(f'已通过 {count} 条评论~', [[btn('今日超能力', '今日超能力'), btn('查看评论', '查看评论')], [btn(
         '回首页', '首页')]]))
-@sv_superpower_review.on_command('待审核评论')
+@sv_superpower_review.on_fullmatch('待审核评论')
 async def superpower_pending(bot: Bot, ev: Event) -> None:
-    target_bot = str(ev.text or '').strip() or str(ev.bot_id)
-    rows = await sp.list_pending(target_bot)
+    rows = await sp.list_pending_review()
     if not rows:
         await bot.send(panel('没有待审核评论哦~', [[btn('今日超能力', '今日超能力')]]))
         return
-    await bot.send(panel(f'待审核评论：\n{sp.pending_text(rows)}', _review_rows([row.seq for row in rows], bot_id=target_bot
-        )))
+    await bot.send(panel(f'待审核评论：\n{sp.pending_text(rows)}', _review_rows([int(row.id) for row in rows if row.id])))
 @sv_superpower_review.on_command(('通过审核', '拒绝审核'), block=True)
 async def superpower_review_pm(bot: Bot, ev: Event) -> None:
-    target_bot, seq_num = _parse_review_ref(ev.text.strip(), str(ev.bot_id))
-    if seq_num is None:
-        await bot.send(tip(f"请带上评论 id，例：{cmd_text('通过审核 3')}", [[btn('今日超能力', '今日超能力'), btn(
+    row_id = _parse_row_id(ev.text)
+    if row_id is None:
+        await bot.send(tip(f"请带上评论编号，例：{cmd_text('通过审核 3')}", [[btn('今日超能力', '今日超能力'), btn(
             '查看评论', '查看评论')], [btn('回首页', '首页')]]))
         return
     status = 'approved' if ev.command == '通过审核' else 'rejected'
-    row = await sp.review_comment(target_bot, seq_num, status)
+    row = await sp.review_comment_by_id(row_id, status)
     if row is None:
         await bot.send(tip(sp.NOT_FOUND, [[btn('今日超能力', '今日超能力'), btn('查看评论', '查看评论')], [btn('回首页',
             '首页')]]))
@@ -263,13 +249,12 @@ async def superpower_review_pm(bot: Bot, ev: Event) -> None:
         await bot.send(tip(f'该评论已审核，结果：{row.status}', [[btn('今日超能力', '今日超能力'), btn('查看评论',
             '查看评论')], [btn('回首页', '首页')]]))
         return
-    await bot.send(tip(f"已{('通过' if status == 'approved' else '拒绝')} #{seq_num}", [[btn('今日超能力', '今日超能力'),
+    await bot.send(tip(f"已{('通过' if status == 'approved' else '拒绝')} #{row_id}", [[btn('今日超能力', '今日超能力'),
         btn('查看评论', '查看评论')], [btn('回首页', '首页')]]))
-@sv_superpower_review.on_command('查看待审核')
+@sv_superpower_review.on_fullmatch('查看待审核')
 async def superpower_pending_pm(bot: Bot, ev: Event) -> None:
-    target_bot = str(ev.text or '').strip() or str(ev.bot_id)
-    rows: List[FunSuperpowerComment] = await sp.list_pending(target_bot)
+    rows: List[FunSuperpowerComment] = await sp.list_pending_review()
     if not rows:
         await bot.send(panel('没有待审核评论~', [[btn('今日超能力', '今日超能力')]]))
         return
-    await bot.send(panel(f'待审核：\n{sp.pending_text(rows)}', _review_rows([row.seq for row in rows], bot_id=target_bot)))
+    await bot.send(panel(f'待审核：\n{sp.pending_text(rows)}', _review_rows([int(row.id) for row in rows if row.id])))

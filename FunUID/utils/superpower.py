@@ -213,15 +213,15 @@ async def add_review(bot_id: str, user_id: str, message: str, avatar: str='', st
         .time()))
     if row is not None:
         await track('今日超能力', bot_id)
-    return row.seq if row is not None else None
+    return int(row.id) if row is not None and row.id is not None else None
 async def list_approved(bot_id: str) -> List[FunSuperpowerComment]:
     return await FunSuperpowerComment.list_by_status(bot_id, day_key(0), 'approved')
-async def list_pending(bot_id: str) -> List[FunSuperpowerComment]:
-    return await FunSuperpowerComment.list_by_status(bot_id, day_key(0), 'pending')
-async def review_comment(bot_id: str, seq: int, status: str) -> Optional[FunSuperpowerComment]:
-    return await FunSuperpowerComment.review_comment(bot_id, day_key(0), seq, status)
-async def pass_all(bot_id: str) -> int:
-    return await FunSuperpowerComment.pass_all(bot_id, day_key(0))
+async def list_pending_review() -> List[FunSuperpowerComment]:
+    return await FunSuperpowerComment.list_review_queue(day_key(0))
+async def review_comment_by_id(row_id: int, status: str) -> Optional[FunSuperpowerComment]:
+    return await FunSuperpowerComment.review_by_id(row_id, day_key(0), status)
+async def pass_all_review() -> int:
+    return await FunSuperpowerComment.pass_all_review(day_key(0))
 async def add_like(bot_id: str, seq: int, user_id: str, kind: str) -> Tuple[bool, Optional[int]]:
     ok, row = await FunSuperpowerComment.toggle_like(bot_id, day_key(0), seq, user_id, kind)
     if row is None:
@@ -237,7 +237,7 @@ def safe_comment(text: str) -> str:
         out.append(line)
     return '\n'.join(out)
 def pending_text(rows: List[FunSuperpowerComment]) -> str:
-    return '\n'.join((f'#{row.seq}  {safe_comment(row.message)}' for row in rows))
+    return '\n'.join((f'#{row.id}  {safe_comment(row.message)}' for row in rows))
 def fallback_text(rows: List[FunSuperpowerComment]) -> str:
     return '\n'.join((f'#{row.seq}: {safe_comment(row.message)}' for row in rows))
 REVIEW_W = 940
