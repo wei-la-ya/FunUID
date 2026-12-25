@@ -214,6 +214,9 @@ CONFIG_DEFAULT: Dict[str, GSC] = {'no_global_button': GsBoolConfig(title='发送
     max_value=100),
     'wuwa_guess_divider': GsDivider(title='猜鸣潮', desc='按属性线索猜共鸣者；群聊共用进度，私聊单独开局'),
     'wuwa_guess_enable': GsBoolConfig(title='启用猜鸣潮', desc='关闭后猜鸣潮相关命令不响应', data=True),
+    'wuwa_guess_use_xw_alias': GsBoolConfig(title='从 XWUID 读取角色别名', desc=
+    '开启（默认）：本机有 XWUID 时自动并入它的角色别名表（含自定义别名与多语言名）；没有 XWUID 时用内置别名',
+    data=True),
     'wuwa_guess_attempts': GsIntConfig(title='每局机会（次）', desc='只扣有效且不重复的猜测次数；默认 8 次',
         data=8, max_value=20),
     'wuwa_guess_timeout': GsIntConfig(title='闲置超时（秒）',
