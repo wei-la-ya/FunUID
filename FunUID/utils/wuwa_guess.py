@@ -10,7 +10,6 @@ from dataclasses import field, dataclass
 from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
-from gsuid_core.data_store import get_res_path
 
 from . import gamestore as gs
 from .msg import btn, tip, panel, inline, cmd_text, at_panel_head, text_image_panel
@@ -30,18 +29,12 @@ ROVER_BARE = {'漂泊者', 'rover', '主角', '男主', '女主', '男漂泊者'
 _BJ_TZ = timezone(timedelta(hours=8))
 
 _INVISIBLE = frozenset(chr(code) for code in (0x200B, 0x200C, 0x200D, 0xFEFF))
-_XW_DATA_DIR: Path = get_res_path() / 'XutheringWavesUID'
-_XW_BASE_ALIAS_REL = ('resource', 'map', 'alias', 'char_alias.json')
-_XW_CUSTOM_ALIAS_REL = ('alias', 'char_alias.json')
-_XW_I18N_REL = ('resource', 'map', 'i18n', 'char_i18n.json')
 
 _CHARS: List['Character'] = []
 _BY_NAME: Dict[str, 'Character'] = {}
 _ALIAS_FULL: Dict[str, Set[str]] = {}
 _ALIAS_COMPACT: Dict[str, Set[str]] = {}
 _NAME_ALIASES: Dict[str, Tuple[str, ...]] = {}
-_EXT_ALIASES: Dict[str, List[str]] = {}
-_XW_SIG: Optional[Tuple] = None
 _ROVERS: List['Character'] = []
 _LOADED = False
 _LOAD_LOCK = asyncio.Lock()
@@ -98,14 +91,16 @@ def _norm_compact(text: str) -> str:
     return ''.join(ch for ch in _norm_full(text) if ch.isalnum())
 
 
-def _rebuild_alias_index() -> None:
-    global _ALIAS_FULL, _ALIAS_COMPACT, _NAME_ALIASES
+def _build_index(entries: Sequence[Character]) -> None:
+    global _CHARS, _BY_NAME, _ALIAS_FULL, _ALIAS_COMPACT, _NAME_ALIASES, _ROVERS
+    _CHARS = list(entries)
+    _BY_NAME = {c.name: c for c in _CHARS}
     _ALIAS_FULL = {}
     _ALIAS_COMPACT = {}
     _NAME_ALIASES = {}
     for c in _CHARS:
         merged: List[str] = []
-        for alias in (c.name, c.en, *c.aliases, *_EXT_ALIASES.get(c.name, ())):
+        for alias in (c.name, c.en, *c.aliases):
             if not alias or alias in merged:
                 continue
             merged.append(alias)
@@ -116,109 +111,7 @@ def _rebuild_alias_index() -> None:
             if kc:
                 _ALIAS_COMPACT.setdefault(kc, set()).add(c.name)
         _NAME_ALIASES[c.name] = tuple(merged)
-
-
-def _build_index(entries: Sequence[Character]) -> None:
-    global _CHARS, _BY_NAME, _ROVERS, _EXT_ALIASES, _XW_SIG
-    _CHARS = list(entries)
-    _BY_NAME = {c.name: c for c in _CHARS}
-    _EXT_ALIASES = {}
-    _XW_SIG = None
-    _rebuild_alias_index()
     _ROVERS = [c for c in _CHARS if c.name.startswith('漂泊者·')]
-
-
-def _xw_alias_paths() -> Tuple[Path, Path, Path]:
-    base_rel = Path(*_XW_BASE_ALIAS_REL)
-    custom_rel = Path(*_XW_CUSTOM_ALIAS_REL)
-    i18n_rel = Path(*_XW_I18N_REL)
-    return (_XW_DATA_DIR / base_rel, _XW_DATA_DIR / custom_rel, _XW_DATA_DIR / i18n_rel)
-
-
-def _read_json_dict(path: Path) -> Dict:
-    if not path.is_file():
-        return {}
-    try:
-        data = json.loads(path.read_text(encoding='utf-8'))
-    except (OSError, ValueError) as exc:
-        logger.warning(f'[FunUID] 读取 XWUID 别名文件失败 {path}: {exc}')
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def _map_xw_canonical(name: str) -> Optional[str]:
-    clean = str(name or '').strip()
-    if not clean:
-        return None
-    if clean in _BY_NAME:
-        return clean
-    names: Set[str] = set()
-    names |= _ALIAS_FULL.get(_norm_full(clean), set())
-    names |= _ALIAS_COMPACT.get(_norm_compact(clean), set())
-    return next(iter(names)) if len(names) == 1 else None
-
-
-def refresh_xw_aliases_sync() -> bool:
-    global _EXT_ALIASES, _XW_SIG
-    if not _BY_NAME:
-        return False
-    paths = _xw_alias_paths()
-    enabled = cfg_bool('wuwa_guess_use_xw_alias')
-    sig_parts = []
-    for path in paths:
-        try:
-            st = path.stat()
-            sig_parts.append((str(path), st.st_mtime_ns, st.st_size))
-        except OSError:
-            sig_parts.append((str(path), 0, 0))
-    sig = (enabled, tuple(sig_parts))
-    if sig == _XW_SIG:
-        return False
-
-    ext: Dict[str, List[str]] = {}
-    merged: Set[str] = set()
-    if enabled:
-        base_map = _read_json_dict(paths[0])
-        custom_map = _read_json_dict(paths[1])
-        combined: Dict[str, List[str]] = {}
-        for table in (base_map, custom_map):
-            for key, values in table.items():
-                if not isinstance(key, str) or not isinstance(values, list):
-                    continue
-                lst = combined.setdefault(key, [])
-                for item in values:
-                    clean = item.strip() if isinstance(item, str) else ''
-                    if clean and clean not in lst:
-                        lst.append(clean)
-
-        i18n_map = _read_json_dict(paths[2])
-        for key in set(combined) | set(i18n_map):
-            canon = _map_xw_canonical(key)
-            if not canon:
-                continue
-            target = ext.setdefault(canon, [])
-            for alias in combined.get(key, ()):
-                if alias not in target:
-                    target.append(alias)
-            trans = i18n_map.get(key)
-            if isinstance(trans, dict):
-                for value in trans.values():
-                    val = value.strip() if isinstance(value, str) else ''
-                    if val and val not in target:
-                        target.append(val)
-            if target:
-                merged.add(canon)
-
-    _EXT_ALIASES = ext
-    _XW_SIG = sig
-    _rebuild_alias_index()
-    if merged:
-        logger.info(f'[FunUID] 猜鸣潮已并入 XWUID 角色别名：{len(merged)} 位角色')
-    return bool(merged)
-
-
-async def _refresh_xw_aliases() -> None:
-    await asyncio.to_thread(refresh_xw_aliases_sync)
 
 
 def _read_data() -> List[Character]:
@@ -250,7 +143,6 @@ async def characters() -> List[Character]:
         entries = await asyncio.to_thread(_read_data)
         _build_index(entries)
         _LOADED = True
-        await _refresh_xw_aliases()
         logger.info(f'[FunUID] 猜鸣潮题库已加载：{len(_CHARS)} 位共鸣者')
     return _CHARS
 
@@ -521,7 +413,6 @@ async def start(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str, ni
     if left > 0:
         return gs.cooldown_tip('猜鸣潮', left, user_id, group_chat)
     chars = await characters()
-    await _refresh_xw_aliases()
     if not chars:
         at, at_msgs = at_panel_head(user_id, group_chat)
         return at_msgs + tip(f'{at}共鸣者题库为空，暂时开不了局。', [[btn('娱乐菜单', '娱乐菜单')]])
@@ -557,7 +448,6 @@ async def guess(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
         return _no_round(user_id, group_chat)
     if bot is not None:
         running.bot = bot
-    await _refresh_xw_aliases()
     at, at_msgs = at_panel_head(user_id, group_chat)
     raw = str(text or '').strip()
     res = resolve_name(raw)
