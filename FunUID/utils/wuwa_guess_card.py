@@ -1,4 +1,3 @@
-import math
 import asyncio
 from io import BytesIO
 from typing import List, Tuple, Sequence
@@ -8,29 +7,45 @@ from PIL import Image, ImageDraw
 
 from gsuid_core.utils.fonts.fonts import core_font
 
-BG = (248, 249, 247)
-HEADER_BG = (54, 62, 66)
-HEADER_TEXT = (255, 255, 255)
-INK = (38, 43, 47)
-NAME_BG = (231, 234, 231)
-GREEN = (180, 220, 180)
-YELLOW = (244, 216, 133)
-RED = (238, 187, 181)
-WIN_GREEN = (53, 132, 83)
-STAR_YELLOW = (255, 193, 7)
+from .rank_card import INK, MUTED, CARD_BG, CARD_EDGE, ACCENT_BAR, _band, _paper_bg, _dashed_line
 
-STATUS_COLORS = {'ok': GREEN, 'part': YELLOW, 'no': RED, 'unknown': NAME_BG}
+CODE_BG = (246, 248, 252)
+CODE_EDGE = (226, 232, 242)
+OK_FILL = (232, 244, 236)
+OK_EDGE = (134, 200, 160)
+OK_INK = (22, 128, 61)
+BAD_FILL = (248, 235, 235)
+BAD_EDGE = (220, 150, 150)
+BAD_INK = (185, 28, 28)
+HINT_FILL = (253, 246, 227)
+HINT_EDGE = (230, 200, 120)
+HINT_INK = (146, 100, 10)
 
-PAD = 28
-HEADER_H = 42
-GAP = 6
-ROW_GAP = 10
-RADIUS = 8
-LINE_PITCH = 26
-BASE_ROW_H = 66
-COL_WIDTHS: Tuple[int, ...] = (136, 106, 106, 106, 106, 106, 192)
-HEADERS: Tuple[str, ...] = ('共鸣者', '星级', '属性', '武器', '性别', '定位', '战斗特性')
+BAND_TEXT = (253, 250, 243)
+BAND_INK = (32, 48, 58)
+WHITE = (255, 255, 255)
+
+STATUS_STYLE = {
+    'ok': (OK_FILL, OK_EDGE, OK_INK),
+    'part': (HINT_FILL, HINT_EDGE, HINT_INK),
+    'no': (BAD_FILL, BAD_EDGE, BAD_INK),
+    'unknown': (CODE_BG, CODE_EDGE, MUTED),
+}
+
+W = 1080
+PAD = 26
+RADIUS = 14
+HEADER_H = 74
+ROW_GAP = 12
+LINE_PITCH = 28
 NO_EXTRA_LABEL = '无额外标签'
+HEADERS: Tuple[str, ...] = ('共鸣者', '星级', '属性', '武器', '性别', '定位', '战斗特性')
+ROW_W = W - PAD * 2
+NAME_OFFSET = 18
+NAME_ZONE = 156
+ATTR_GAP = 8
+ATTR_WIDTHS: Tuple[int, ...] = (96, 104, 116, 88, 158, 236)
+ATTR_X0 = NAME_OFFSET + NAME_ZONE
 
 
 @dataclass(frozen=True)
@@ -42,7 +57,7 @@ class TableRow:
     gender: str
     pos: Tuple[str, ...]
     feat: Tuple[str, ...]
-    marks: Tuple[str, ...]  # 依次对应 星级/属性/武器/性别/定位/战斗特性 六项
+    marks: Tuple[str, ...]
     won: bool = False
 
 
@@ -60,91 +75,101 @@ def _center_text(draw: ImageDraw.ImageDraw, cx: float, cy: float, text: str, fon
     draw.text((cx - (bx1 - bx0) / 2 - bx0, cy - (by1 - by0) / 2 - by0), text, font=font, fill=fill, anchor='lt')
 
 
-def _draw_check(draw: ImageDraw.ImageDraw, x1: int, y0: int) -> None:
-    pts = [(x1 - 14, y0 + 5), (x1 - 11, y0 + 8), (x1 - 5, y0 + 2)]
-    draw.line(pts, fill=INK, width=2, joint='curve')
-
-
-def _corner_glyph(draw: ImageDraw.ImageDraw, ch: str, x1: int, y0: int) -> None:
-    font = _font(14, 600)
-    bx0, by0, bx1, by1 = draw.textbbox((0, 0), ch, font=font, anchor='lt')
-    draw.text((x1 - 15 - bx0, y0 + 2 - by0), ch, font=font, fill=INK, anchor='lt')
-
-
-def _draw_star(draw: ImageDraw.ImageDraw, cx: float, cy: float, outer: float=8.5, inner: float=3.7) -> None:
-    pts: List[Tuple[float, float]] = []
-    for i in range(10):
-        angle = -math.pi / 2 + i * math.pi / 5
-        radius = outer if i % 2 == 0 else inner
-        pts.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle)))
-    draw.polygon(pts, fill=STAR_YELLOW)
-
-
 def _cell_lines(lines: Sequence[str]) -> List[str]:
     return [str(line) for line in lines if str(line)] or [NO_EXTRA_LABEL]
 
 
 def row_height(row: TableRow) -> int:
     max_lines = max(len(_cell_lines(row.pos)), len(_cell_lines(row.feat)))
-    return max(BASE_ROW_H, LINE_PITCH * max_lines + 14)
+    return max(68, LINE_PITCH * max_lines + 28)
 
 
-def render_table(rows: Sequence[TableRow]) -> bytes:
-    width = PAD * 2 + sum(COL_WIDTHS) + GAP * (len(COL_WIDTHS) - 1)
+def _attr_positions() -> List[Tuple[int, int]]:
+    out: List[Tuple[int, int]] = []
+    x = PAD + ATTR_X0
+    for w in ATTR_WIDTHS:
+        out.append((x, w))
+        x += w + ATTR_GAP
+    return out
+
+
+def _check_circle(draw: ImageDraw.ImageDraw, cx: int, cy: int) -> None:
+    draw.ellipse((cx - 11, cy - 11, cx + 11, cy + 11), fill=OK_INK)
+    draw.line([(cx - 5, cy), (cx - 1, cy + 4), (cx + 5, cy - 4)], fill=WHITE, width=3)
+
+
+def render_table(rows: Sequence[TableRow], badge: str='', title: str='猜鸣潮') -> bytes:
     heights = [row_height(r) for r in rows]
-    rows_h = sum(heights) + ROW_GAP * max(0, len(rows) - 1)
-    height = PAD * 2 + HEADER_H + (GAP + rows_h if rows else 0)
-    canvas = Image.new('RGB', (width, height), BG)
+    rows_span = sum(h + ROW_GAP for h in heights)
+    head_label_y = PAD + HEADER_H + 14
+    first_row_y = head_label_y + 46
+    footer_y = (first_row_y + rows_span if rows else first_row_y) + 4
+    height = footer_y + 44 + PAD
+
+    canvas = _paper_bg((W, height))
     draw = ImageDraw.Draw(canvas)
-    head_font = _font(21, 630)
-    name_font = _font(21, 630)
-    body_font = _font(21, 400)
 
-    xs: List[int] = []
-    x = PAD
-    for w in COL_WIDTHS:
-        xs.append(x)
-        x += w + GAP
+    band = _band((W - 2 * PAD, HEADER_H))
+    mask = Image.new('L', band.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, band.size[0], band.size[1]), radius=RADIUS, fill=255)
+    canvas.paste(band, (PAD, PAD), mask)
+    draw = ImageDraw.Draw(canvas)
+    draw.text((PAD + 22, PAD + 24), title, font=core_font(22), fill=BAND_TEXT)
+    pill_text = badge or '线索猜谜'
+    bf = core_font(14)
+    bw = draw.textlength(pill_text, font=bf)
+    bx = W - PAD - 22 - bw - 24
+    draw.rounded_rectangle((bx, PAD + 22, bx + bw + 24, PAD + 52), radius=15, fill=BAND_TEXT)
+    draw.text((bx + 12, PAD + 28), pill_text, font=bf, fill=BAND_INK)
 
-    for idx, label in enumerate(HEADERS):
-        x0, w = xs[idx], COL_WIDTHS[idx]
-        draw.rounded_rectangle([x0, PAD, x0 + w, PAD + HEADER_H], radius=RADIUS, fill=HEADER_BG)
-        _center_text(draw, x0 + w / 2, PAD + HEADER_H / 2, label, head_font, HEADER_TEXT)
+    head_font = core_font(16)
+    label_cy = head_label_y + 15
+    draw.text((PAD + NAME_OFFSET, label_cy), HEADERS[0], font=head_font, fill=ACCENT_BAR, anchor='lm')
+    for (ax, aw), label in zip(_attr_positions(), HEADERS[1:]):
+        draw.text((ax + aw / 2, label_cy), label, font=head_font, fill=ACCENT_BAR, anchor='mm')
+    _dashed_line(draw, (PAD + 10, head_label_y + 36), (W - PAD - 10, head_label_y + 36))
 
-    y = PAD + HEADER_H + GAP
-    for r, h in zip(rows, heights):
-        if r.won:
-            draw.rounded_rectangle([xs[0] - 4, y - 4, xs[-1] + COL_WIDTHS[-1] + 4, y + h + 4],
-                radius=RADIUS + 3, outline=WIN_GREEN, width=3)
-        draw.rounded_rectangle([xs[0], y, xs[0] + COL_WIDTHS[0], y + h], radius=RADIUS, fill=NAME_BG)
-        _center_text(draw, xs[0] + COL_WIDTHS[0] / 2, y + h / 2, r.name, name_font, INK)
-        if r.won:
-            _draw_star(draw, xs[0] + 13, y + 14)
+    name_font = _font(20, 560)
+    body_font = core_font(20)
+    positions = _attr_positions()
+    y = first_row_y
+    for row, rh in zip(rows, heights):
+        if row.won:
+            draw.rounded_rectangle((PAD, y, W - PAD, y + rh), radius=RADIUS, fill=OK_FILL, outline=OK_EDGE, width=2)
+        else:
+            draw.rounded_rectangle((PAD, y, W - PAD, y + rh), radius=RADIUS, fill=CARD_BG, outline=CARD_EDGE)
+        mid = y + rh / 2
+        name_fill = OK_INK if row.won else INK
+        draw.text((PAD + NAME_OFFSET, mid), row.name, font=name_font, fill=name_fill, anchor='lm')
+        if row.won:
+            draw_x = PAD + ATTR_X0 - 22
+            _check_circle(draw, draw_x, int(mid))
 
-        pos_lines = list(r.pos) if r.pos else []
-        feat_lines = list(r.feat) if r.feat else []
-        values: Tuple[List[str], ...] = ([r.star], [r.element], [r.weapon], [r.gender], pos_lines, feat_lines)
-        for col, (lines_raw, status) in enumerate(zip(values, r.marks), start=1):
-            x0, w = xs[col], COL_WIDTHS[col]
-            lines = _cell_lines(lines_raw)
-            draw.rounded_rectangle([x0, y, x0 + w, y + h], radius=RADIUS, fill=STATUS_COLORS.get(status, NAME_BG))
-            cy = y + h / 2
+        values: Tuple[List[str], ...] = (
+            [row.star], [row.element], [row.weapon], [row.gender],
+            list(row.pos), list(row.feat),
+        )
+        for (ax, aw), raw_lines, status in zip(positions, values, row.marks):
+            lines = _cell_lines(raw_lines)
+            fill, edge, bar = STATUS_STYLE.get(status, STATUS_STYLE['unknown'])
+            cy0, cy1 = y + 8, y + rh - 8
+            draw.rounded_rectangle((ax, cy0, ax + aw, cy1), radius=10, fill=fill, outline=edge)
+            draw.rounded_rectangle((ax + 5, cy0 + 7, ax + 8, cy1 - 7), radius=2, fill=bar)
+            text_cx = ax + aw / 2 + 3
             for li, line in enumerate(lines):
-                ly = cy + (li - (len(lines) - 1) / 2) * LINE_PITCH
-                _center_text(draw, x0 + w / 2, ly, line, body_font, INK)
-            x1 = x0 + w
-            if status == 'ok':
-                _draw_check(draw, x1, y)
-            elif status == 'part':
-                _corner_glyph(draw, '≈', x1, y)
-            elif status == 'no':
-                _corner_glyph(draw, '×', x1, y)
-        y += h + ROW_GAP
+                ly = (cy0 + cy1) / 2 + (li - (len(lines) - 1) / 2) * LINE_PITCH
+                _center_text(draw, text_cx, ly, line, body_font, INK)
+        y += rh + ROW_GAP
+
+    footer_text = 'FunUID · 猜鸣潮'
+    ff = core_font(14)
+    tw = draw.textlength(footer_text, font=ff)
+    draw.text(((W - tw) / 2, footer_y), footer_text, font=ff, fill=MUTED)
 
     buf = BytesIO()
-    canvas.save(buf, format='PNG', optimize=True)
+    canvas.convert('RGB').save(buf, format='PNG', optimize=True)
     return buf.getvalue()
 
 
-async def table_image(rows: Sequence[TableRow]) -> bytes:
-    return await asyncio.to_thread(render_table, rows)
+async def table_image(rows: Sequence[TableRow], badge: str='', title: str='猜鸣潮') -> bytes:
+    return await asyncio.to_thread(render_table, rows, badge, title)
