@@ -352,14 +352,15 @@ async def _expire(r: Round, seconds: float) -> None:
 
 
 def _play_rows() -> List[List]:
-    return [[btn('猜角色', '我猜鸣潮是 ', enter=False), btn('结束', '结束猜鸣潮'), btn('帮助', '猜鸣潮帮助')]]
+    return [[btn('🎲 猜角色', '我猜鸣潮是 ', enter=False), btn('🔚 结束', '结束猜鸣潮'),
+        btn('❓ 帮助', '猜鸣潮帮助')]]
 
 
 def _play_tip(body: str) -> List[Message]:
     return tip(body, [[
-        btn('猜角色', '我猜鸣潮是 ', enter=False),
-        btn('结束', '结束猜鸣潮'),
-        btn('帮助', '猜鸣潮帮助'),
+        btn('🎲 猜角色', '我猜鸣潮是 ', enter=False),
+        btn('🔚 结束', '结束猜鸣潮'),
+        btn('❓ 帮助', '猜鸣潮帮助'),
     ]])
 
 
