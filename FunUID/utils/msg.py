@@ -180,6 +180,44 @@ def with_image(image: Optional[bytes], messages: Sequence[Message]) -> List[Mess
             item = _nl_tail(item)
         out.append(item)
     return _finish(out)
+def with_image_bottom(image: Optional[bytes], messages: Sequence[Message]) -> List[Message]:
+    """文字在上、图片在下、按钮等附件跟在最后的消息链；艾特仍在最前。"""
+    pending = list(messages)
+    if image is None:
+        return _finish(pending)
+    heads: List[Message] = []
+    texts: List[str] = []
+    others: List[Message] = []
+    for msg in pending:
+        item = _as_text(msg)
+        if not texts and not others and _is_at_head(item):
+            if item.type == 'at':
+                heads.append(item)
+            else:
+                txt = str(item.data).replace(NO_BTN_MARK, '').strip()
+                if txt:
+                    texts.append(txt)
+        elif item.type == 'text' and isinstance(item.data, str):
+            clean = item.data.replace(NO_BTN_MARK, '').strip()
+            if clean:
+                texts.append(clean)
+        else:
+            others.append(item)
+    out: List[Message] = list(heads)
+    if texts:
+        out.append(Message(type='text', data='\n'.join(texts) + '\n'))
+    out.append(_image_msg(image))
+    out.extend(others)
+    return _finish(out)
+def text_image_panel(image: Optional[bytes], content: str, rows: Sequence[Sequence[Button]]=(), user_id: str='',
+    group_chat: bool=False) -> List[Message]:
+    """正文在上、图片在下、按钮在最后的图文面板，群聊艾特开头且不进私聊。"""
+    head = at_head(user_id, is_rich()) if group_chat and user_id else []
+    payload: List[Message] = [_md_seg(_with_no_btn(content))]
+    payload_rows = _payload_rows(nav(rows))
+    if payload_rows:
+        payload.append(Message(type='buttons', data=payload_rows))
+    return with_image_bottom(image, head + payload)
 def _nl_tail(msg: Message) -> Message:
     if msg.type == 'text' and isinstance(msg.data, str) and (not msg.data.endswith('\n')):
         return Message(type='text', data=msg.data + '\n')

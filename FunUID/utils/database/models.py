@@ -1345,6 +1345,44 @@ class FunIdiomScore(_SumBoard, BaseModel, table=True):
         row.longest = max(row.longest, chain_len)
         return row
 
+class FunWuwaGuessStat(BaseModel, table=True):
+    __table_args__ = {'extend_existing': True}
+    nickname: str = Field(default='', title='昵称快照')
+    final_wins: int = Field(default=0, title='最终胜场（本人猜中）')
+    join_wins: int = Field(default=0, title='参与胜场（有效参与且本局获胜）')
+    played: int = Field(default=0, title='参与局数（有过有效猜测）')
+    active_days: str = Field(default='', title='活跃日期（北京时间 YYYY-MM-DD 逗号分隔）')
+    @classmethod
+    @with_session
+    async def record_round(cls, session: AsyncSession, bot_id: str, participants: List[Tuple[str, str]],
+        winner_id: str = '', won: bool = False, day: str = '') -> None:
+        for uid, nickname in participants:
+            if not uid:
+                continue
+            stmt = select(cls).where(cls.user_id == uid).where(cls.bot_id == bot_id)
+            row, _ = await _get_or_create_row(session, stmt,
+                lambda u=uid, n=nickname: cls(user_id=u, bot_id=bot_id, nickname=n))
+            row.played = int(row.played or 0) + 1
+            if won:
+                row.join_wins = int(row.join_wins or 0) + 1
+                if uid == winner_id:
+                    row.final_wins = int(row.final_wins or 0) + 1
+            if nickname:
+                row.nickname = nickname
+            if day:
+                days = {item for item in str(row.active_days or '').split(',') if item}
+                days.add(day)
+                row.active_days = ','.join(sorted(days))
+    @classmethod
+    @with_read_session
+    async def get_summary(cls, session: AsyncSession, user_id: str, bot_id: str) -> Tuple[int, int, int, int]:
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        row = await _first_row(session, stmt)
+        if row is None:
+            return (0, 0, 0, 0)
+        days = len({item for item in str(row.active_days or '').split(',') if item})
+        return (int(row.final_wins or 0), int(row.join_wins or 0), int(row.played or 0), days)
+
 class FunPoint(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -1769,7 +1807,8 @@ _ADMIN_SPECS = [
     ('Fun2048RecordAdmin', 'Fun2048Record', 'FunUID 2048 成绩', 'fa fa-th'),
     ('FunMineRecordAdmin', 'FunMineRecord', 'FunUID 扫雷成绩', 'fa fa-bomb'),
     ('Fun24ScoreAdmin', 'Fun24Score', 'FunUID 24点战绩', 'fa fa-calculator'),
-    ('FunIdiomScoreAdmin', 'FunIdiomScore', 'FunUID 成语接龙战绩', 'fa fa-link')
+    ('FunIdiomScoreAdmin', 'FunIdiomScore', 'FunUID 成语接龙战绩', 'fa fa-link'),
+    ('FunWuwaGuessStatAdmin', 'FunWuwaGuessStat', 'FunUID 猜鸣潮战绩', 'fa fa-trophy')
 ]
 for _admin_name, _model_name, _label, _icon in _ADMIN_SPECS:
     globals()[_admin_name] = site.register_admin(type(_admin_name, (GsAdminModel,), {
@@ -1874,6 +1913,7 @@ _PER_USER_INDEXES = ['CREATE UNIQUE INDEX IF NOT EXISTS uq_funfishstat_owner ON 
     'CREATE UNIQUE INDEX IF NOT EXISTS uq_funpigcollection_owner ON funpigcollection (user_id, bot_' 'id, pig_id)',
     'CREATE UNIQUE INDEX IF NOT EXISTS uq_funpigcharge_owner ON funpigcharge (user_id, bot_id)',
     'CREATE UNIQUE INDEX IF NOT EXISTS uq_funsignin_owner ON funsignin (user_id, bot_id)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS uq_funwuwaguess_owner ON funwuwaguessstat (user_id, bot_id)',
     'CREATE UNIQUE INDEX IF NOT EXISTS uq_funuserprofile_owner ON funuserprofile (user_id, bot_id)',
     'CREATE UNIQUE INDEX IF NOT EXISTS uq_funsuperpowervote_user ON funsuperpowervote (user_id, bot' '_id, day)',
     'CREATE INDEX IF NOT EXISTS idx_funpigdaily_group_day ON funpigdaily (bot_id, group_id, date)',

@@ -17,6 +17,7 @@ MINIGAME_GROUPS: Sequence[Tuple[str, Sequence[Feature]]] = (
     ('⚡ 反应抢答', (('找守岸人', '找守岸人'), ('24点', '24点'), ('成语接龙', '成语接龙'))),
     ('❓ 知识问答', (('每日一题', '每日一题'), ('公式题', '每日一题公式'), ('手性碳', '手性碳'))),
     ('🧭 趣味测试', (('趣味测试', '趣味测试'),)),
+    ('🌊 鸣潮猜谜', (('猜鸣潮', '猜鸣潮'),)),
 )
 def _rows(features: Sequence[Feature], per_row: int=3) -> List[List]:
     rows: List[List] = []

@@ -1036,5 +1036,45 @@
         "need_admin": false
       }
     ]
+  },
+  "猜鸣潮": {
+    "desc": "按星级、属性、武器、性别、定位、战斗特性猜共鸣者；群聊共用进度、私聊单独开局，每局默认 8 次有效机会，猜中得积分",
+    "data": [
+      {
+        "eg": "#猜鸣潮",
+        "name": "开局 / 查看进度",
+        "need_admin": false,
+        "need_ck": false,
+        "need_sk": false
+      },
+      {
+        "eg": "#我猜鸣潮是 椿",
+        "name": "提交猜测（支持别名/英文名）",
+        "need_admin": false,
+        "need_ck": false,
+        "need_sk": false
+      },
+      {
+        "eg": "#结束猜鸣潮",
+        "name": "结束并揭晓答案",
+        "need_admin": false,
+        "need_ck": false,
+        "need_sk": false
+      },
+      {
+        "eg": "#猜鸣潮帮助",
+        "name": "玩法帮助",
+        "need_admin": false,
+        "need_ck": false,
+        "need_sk": false
+      },
+      {
+        "eg": "#猜鸣潮战绩",
+        "name": "查看我的战绩",
+        "need_admin": false,
+        "need_ck": false,
+        "need_sk": false
+      }
+    ]
   }
 }

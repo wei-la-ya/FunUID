@@ -211,9 +211,21 @@ CONFIG_DEFAULT: Dict[str, GSC] = {'no_global_button': GsBoolConfig(title='发送
     'point_hint_mine': GsIntConfig(title='扫雷提示积分', desc='扫雷 提示 一次扣多少积分；0 = 关闭', data=5,
     max_value=100),
     'point_undo_g2048': GsIntConfig(title='2048 撤销积分', desc='2048 撤销 一步扣多少积分；0 = 关闭', data=5,
-    max_value=100), 'misc_divider': GsDivider(title='其它', desc=''),
+    max_value=100),
+    'wuwa_guess_divider': GsDivider(title='猜鸣潮', desc='按属性线索猜共鸣者；群聊共用进度，私聊单独开局'),
+    'wuwa_guess_enable': GsBoolConfig(title='启用猜鸣潮', desc='关闭后猜鸣潮相关命令不响应', data=True),
+    'wuwa_guess_attempts': GsIntConfig(title='每局机会（次）', desc='只扣有效且不重复的猜测次数；默认 8 次',
+        data=8, max_value=20),
+    'wuwa_guess_timeout': GsIntConfig(title='闲置超时（秒）',
+        desc='这么久没有新的有效猜测就自动结束并公布答案；0 = 不自动超时', data=300, max_value=3600),
+    'wuwa_guess_cooldown': GsIntConfig(title='每局冷却（秒）',
+        desc='一局结束后再开新局的最小间隔；0 = 不冷却', data=0, max_value=3600),
+    'point_wuwa_guess': GsIntConfig(title='猜对积分', desc='猜中共鸣者给多少积分；0 = 不给积分',
+        data=10, max_value=100),
+    'misc_divider': GsDivider(title='其它', desc=''),
     'feature_scope': GsStrConfig(title='功能会话范围', desc=
     '每行「功能=群聊」或「功能=私聊」，限制单个功能只能在群聊/私聊用；没列出的功能两边都能用。功能'
     '名：钓鱼/木鱼/小猪/抢答/舒尔特/守岸人/超能力/菜谱/每日密码/商店/签到/主页/菜单/井字棋/五子棋/'
-    '猜拳/手性碳/每日一题/2048/扫雷/24点/成语接龙/小游戏菜单/Doro结局/趣味测试。例如 抢答=群聊', data=''), 'prefix_hint': GsStrConfig(title='徽记',
+    '猜拳/手性碳/每日一题/2048/扫雷/24点/成语接龙/小游戏菜单/Doro结局/趣味测试/'
+    '猜鸣潮。例如 抢答=群聊', data=''), 'prefix_hint': GsStrConfig(title='徽记',
     desc='卡片标题前缀装饰', data='🎏')}
