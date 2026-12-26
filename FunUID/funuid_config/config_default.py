@@ -98,7 +98,7 @@ CONFIG_DEFAULT: Dict[str, GSC] = {'no_global_button': GsBoolConfig(title='发送
     'superpower_default_status': GsStrConfig(title='评论默认状态', desc=
     'pending=需审核；approved=直接展示（原版 review.defaultStatus）', data='pending', options=['pending', 'approved']),
     'superpower_pm_enable': GsBoolConfig(title='评论待审时私聊主人', desc='原版推送主人开关', data=True),
-    'superpower_pm_template': GsStrConfig(title='待审私聊模板', desc='支持 {id} {msg}（原版 review.pmTemplate）', data=
+    'superpower_pm_template': GsStrConfig(title='待审私聊模板', desc='支持 {id}（当天编号，每天从 1 开始）{msg}', data=
     '[今日超能力][新评论待审核]\nID: {id}\n内容: {msg}\n审核: #通过审核 {id} / #拒绝审核 {id}'),
     'superpower_review_in_group': GsBoolConfig(title='没有主人订阅时在群里发待审', desc=
     '私聊推送依赖「主人用户」订阅；没有订阅时改为在当前会话发待审通知，按钮只允许主人点击。关掉则直'

@@ -249,7 +249,7 @@ async def superpower_pending(bot: Bot, ev: Event) -> None:
     if not rows:
         await bot.send(panel('没有待审核评论哦~', [[btn('今日超能力', '今日超能力')]]))
         return
-    await bot.send(panel(f'待审核评论：\n{sp.pending_text(rows)}', _review_rows([int(row.id) for row in rows if row.id])))
+    await bot.send(panel(f'待审核评论：\n{sp.pending_text(rows)}', _review_rows([int(row.seq) for row in rows if row.seq])))
 @sv_superpower_review.on_command(('通过审核', '拒绝审核'), block=True)
 async def superpower_review_pm(bot: Bot, ev: Event) -> None:
     row_id = _parse_row_id(ev.text)
@@ -275,4 +275,4 @@ async def superpower_pending_pm(bot: Bot, ev: Event) -> None:
     if not rows:
         await bot.send(panel('没有待审核评论~', [[btn('今日超能力', '今日超能力')]]))
         return
-    await bot.send(panel(f'待审核：\n{sp.pending_text(rows)}', _review_rows([int(row.id) for row in rows if row.id])))
+    await bot.send(panel(f'待审核：\n{sp.pending_text(rows)}', _review_rows([int(row.seq) for row in rows if row.seq])))

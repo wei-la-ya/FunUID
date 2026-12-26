@@ -717,8 +717,7 @@ class FunSuperpowerComment(BaseModel, table=True):
     async def add_comment(cls, session: AsyncSession, bot_id: str, day: str, user_id: str, avatar: str, message: str,
         status: str, now_ts: int) -> 'FunSuperpowerComment':
         for _ in range(3):
-            max_seq = (await session.execute(select(func.coalesce(func.max(cls.seq), 0)).where(cls.bot_id == bot_id
-                ).where(cls.day == day))).scalar()
+            max_seq = (await session.execute(select(func.coalesce(func.max(cls.seq), 0)).where(cls.day == day))).scalar()
             next_seq = int(max_seq or 0) + 1
             row = cls(bot_id=bot_id, user_id=user_id, day=day, seq=next_seq, avatar=avatar, message=message,
                 status=status, created_at=now_ts)
@@ -784,21 +783,24 @@ class FunSuperpowerComment(BaseModel, table=True):
     @classmethod
     @with_read_session
     async def list_review_queue(cls, session: AsyncSession, day: str) -> List['FunSuperpowerComment']:
-        stmt = select(cls).where(cls.day == day).where(cls.status == 'pending').order_by(asc(col(cls.id)))
+        stmt = select(cls).where(cls.day == day).where(cls.status == 'pending').order_by(asc(col(cls.seq)))
         result = await session.execute(stmt)
         return list(result.scalars().all())
     @classmethod
     @with_session
     async def review_by_id(cls, session: AsyncSession, row_id: int, day: str, status: str) -> Optional[
         'FunSuperpowerComment']:
-        row = (await session.execute(select(cls).where(cls.id == row_id).where(cls.day == day))).scalar_one_or_none()
+        if row_id <= 0:
+            return None
+        stmt = select(cls).where(cls.day == day).where(cls.seq == row_id).order_by(asc(col(cls.id))).limit(1)
+        row = (await session.execute(stmt)).scalars().first()
         if row is None:
             return None
         if row.status != 'pending' and row.status != status:
             return row
-        await session.execute(update(cls).where(cls.id == row_id).where(cls.day == day).values(status=status))
+        await session.execute(update(cls).where(cls.id == row.id).values(status=status))
         await session.flush()
-        return (await session.execute(select(cls).where(cls.id == row_id).where(cls.day == day))).scalar_one_or_none()
+        return (await session.execute(select(cls).where(cls.id == row.id).limit(1))).scalars().first()
     @classmethod
     @with_session
     async def pass_all_review(cls, session: AsyncSession, day: str) -> int:

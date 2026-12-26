@@ -210,11 +210,12 @@ async def add_review(bot_id: str, user_id: str, message: str, avatar: str='', st
     final_status = status if status else cfg_str('superpower_default_status')
     if final_status not in ('pending', 'approved', 'rejected'):
         final_status = 'pending'
-    row = await FunSuperpowerComment.add_comment(bot_id, day_key(0), user_id, avatar, message, final_status, int(time
-        .time()))
+    day = day_key(0)
+    async with _day_lock('', day):
+        row = await FunSuperpowerComment.add_comment(bot_id, day, user_id, avatar, message, final_status, int(time.time()))
     if row is not None:
         await track('今日超能力', bot_id)
-    return int(row.id) if row is not None and row.id is not None else None
+    return int(row.seq) if row is not None and row.seq is not None else None
 async def list_approved(bot_id: str) -> List[FunSuperpowerComment]:
     return await FunSuperpowerComment.list_by_status(bot_id, day_key(0), 'approved')
 async def list_pending_review() -> List[FunSuperpowerComment]:
@@ -242,7 +243,7 @@ def safe_comment(text: str) -> str:
         out.append(line)
     return '\n'.join(out)
 def pending_text(rows: List[FunSuperpowerComment]) -> str:
-    return '\n'.join((f'#{row.id}  {safe_comment(row.message)}' for row in rows))
+    return '\n'.join((f'#{row.seq}  {safe_comment(row.message)}' for row in rows))
 def fallback_text(rows: List[FunSuperpowerComment]) -> str:
     return '\n'.join((f'#{row.seq}: {safe_comment(row.message)}' for row in rows))
 REVIEW_W = 940
