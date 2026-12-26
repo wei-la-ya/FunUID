@@ -1,0 +1,2444 @@
+{
+  "version": 1,
+  "characters": [
+    {
+      "name": "神里绫华",
+      "en": "Kamisato Ayaka",
+      "region": "稻妻",
+      "element": "冰",
+      "weapon": "单手剑",
+      "year": 2021,
+      "month": 9,
+      "normal": "刀镡",
+      "book": "风雅",
+      "aliases": [
+        "Kamisato Ayaka",
+        "Ayaka",
+        "ayaka",
+        "神里",
+        "绫华",
+        "神里凌华",
+        "凌华",
+        "白鹭公主",
+        "神里大小姐",
+        "小乌龟",
+        "龟龟"
+      ]
+    },
+    {
+      "name": "琴",
+      "en": "Jean",
+      "region": "蒙德",
+      "element": "风",
+      "weapon": "单手剑",
+      "year": 2020,
+      "month": 3,
+      "normal": "面具",
+      "book": "抗争",
+      "aliases": [
+        "Jean",
+        "jean",
+        "团长",
+        "代理团长",
+        "琴团长",
+        "蒲公英骑士",
+        "琴·古恩希尔德",
+        "古恩希尔德"
+      ]
+    },
+    {
+      "name": "丽莎",
+      "en": "Lisa",
+      "region": "蒙德",
+      "element": "雷",
+      "weapon": "法器",
+      "year": 2020,
+      "month": 6,
+      "normal": "史莱姆",
+      "book": "诗文",
+      "aliases": [
+        "Lisa",
+        "lisa",
+        "图书管理员",
+        "图书馆管理员",
+        "蔷薇魔女",
+        "丽莎阿姨",
+        "丽莎·敏兹",
+        "敏兹"
+      ]
+    },
+    {
+      "name": "芭芭拉",
+      "en": "Barbara",
+      "region": "蒙德",
+      "element": "水",
+      "weapon": "法器",
+      "year": 2020,
+      "month": 7,
+      "normal": "绘卷",
+      "book": "自由",
+      "aliases": [
+        "Barbara",
+        "barbara",
+        "巴巴拉",
+        "拉粑粑",
+        "拉巴巴",
+        "内鬼",
+        "加湿器",
+        "肉身解咒",
+        "肉身解咒真君",
+        "闪耀偶像",
+        "偶像",
+        "芭芭拉·佩奇",
+        "佩奇"
+      ]
+    },
+    {
+      "name": "凯亚",
+      "en": "Kaeya",
+      "region": "蒙德",
+      "element": "冰",
+      "weapon": "单手剑",
+      "year": 2020,
+      "month": 11,
+      "normal": "鸦印",
+      "book": "诗文",
+      "aliases": [
+        "Kaeya",
+        "kaeya",
+        "盖亚",
+        "凯子哥",
+        "凯鸭",
+        "矿工",
+        "矿工头子",
+        "骑兵队长",
+        "凯子",
+        "凝冰渡海真君",
+        "凯亚·亚尔伯里奇",
+        "亚尔伯里奇"
+      ]
+    },
+    {
+      "name": "迪卢克",
+      "en": "Diluc",
+      "region": "蒙德",
+      "element": "火",
+      "weapon": "双手剑",
+      "year": 2020,
+      "month": 4,
+      "normal": "徽记",
+      "book": "抗争",
+      "aliases": [
+        "diluc",
+        "Diluc",
+        "卢姥爷",
+        "姥爷",
+        "卢老爷",
+        "卢锅巴",
+        "正义人",
+        "正e人",
+        "正E人",
+        "卢本伟",
+        "暗夜英雄",
+        "卢卢伯爵",
+        "落魄了",
+        "落魄了家人们",
+        "迪卢克·莱艮芬德",
+        "莱艮芬德"
+      ]
+    },
+    {
+      "name": "雷泽",
+      "en": "Razor",
+      "region": "蒙德",
+      "element": "雷",
+      "weapon": "双手剑",
+      "year": 2020,
+      "month": 9,
+      "normal": "面具",
+      "book": "抗争",
+      "aliases": [
+        "razor",
+        "Razor",
+        "狼少年",
+        "狼崽子",
+        "狼崽",
+        "卢皮卡",
+        "小狼",
+        "小狼狗",
+        "狼孩"
+      ]
+    },
+    {
+      "name": "安柏",
+      "en": "Amber",
+      "region": "蒙德",
+      "element": "火",
+      "weapon": "弓",
+      "year": 2020,
+      "month": 8,
+      "normal": "箭簇",
+      "book": "自由",
+      "aliases": [
+        "Amber",
+        "amber",
+        "安伯",
+        "兔兔伯爵",
+        "飞行冠军",
+        "侦查骑士",
+        "点火姬",
+        "点火机",
+        "打火机",
+        "打火姬"
+      ]
+    },
+    {
+      "name": "温迪",
+      "en": "Venti",
+      "region": "蒙德",
+      "element": "风",
+      "weapon": "弓",
+      "year": 2020,
+      "month": 6,
+      "normal": "史莱姆",
+      "book": "诗文",
+      "aliases": [
+        "Venti",
+        "venti",
+        "温蒂",
+        "风神",
+        "卖唱的",
+        "巴巴托斯",
+        "巴巴脱丝",
+        "芭芭托斯",
+        "芭芭脱丝",
+        "干点正事",
+        "不干正事",
+        "吟游诗人",
+        "诶嘿",
+        "唉嘿",
+        "摸鱼"
+      ]
+    },
+    {
+      "name": "香菱",
+      "en": "Xiangling",
+      "region": "璃月",
+      "element": "火",
+      "weapon": "长柄武器",
+      "year": 2020,
+      "month": 11,
+      "normal": "史莱姆",
+      "book": "勤劳",
+      "aliases": [
+        "Xiangling",
+        "xiangling",
+        "香玲",
+        "锅巴",
+        "厨师",
+        "万民堂厨师",
+        "香师傅",
+        "卯香菱"
+      ]
+    },
+    {
+      "name": "北斗",
+      "en": "Beidou",
+      "region": "璃月",
+      "element": "雷",
+      "weapon": "双手剑",
+      "year": 2020,
+      "month": 2,
+      "normal": "鸦印",
+      "book": "黄金",
+      "aliases": [
+        "Beidou",
+        "beidou",
+        "大姐头",
+        "大姐",
+        "无冕的龙王"
+      ]
+    },
+    {
+      "name": "行秋",
+      "en": "Xingqiu",
+      "region": "璃月",
+      "element": "水",
+      "weapon": "单手剑",
+      "year": 2020,
+      "month": 10,
+      "normal": "面具",
+      "book": "黄金",
+      "aliases": [
+        "Xingqiu",
+        "xingqiu",
+        "秋秋人",
+        "秋妹妹",
+        "书呆子",
+        "飞云商会二少爷"
+      ]
+    },
+    {
+      "name": "魈",
+      "en": "Xiao",
+      "region": "璃月",
+      "element": "风",
+      "weapon": "长柄武器",
+      "year": 2021,
+      "month": 4,
+      "normal": "史莱姆",
+      "book": "繁荣",
+      "aliases": [
+        "Xiao",
+        "xiao",
+        "打桩机",
+        "插秧",
+        "三眼五显仙人",
+        "三眼五显真人",
+        "降魔大圣",
+        "护法夜叉",
+        "快乐风男",
+        "无聊",
+        "靖妖傩舞",
+        "矮子仙人",
+        "三点五尺仙人",
+        "跳跳虎"
+      ]
+    },
+    {
+      "name": "凝光",
+      "en": "Ningguang",
+      "region": "璃月",
+      "element": "岩",
+      "weapon": "法器",
+      "year": 2020,
+      "month": 8,
+      "normal": "徽记",
+      "book": "繁荣",
+      "aliases": [
+        "Ningguang",
+        "ningguang",
+        "富婆",
+        "天权星",
+        "天权"
+      ]
+    },
+    {
+      "name": "可莉",
+      "en": "Klee",
+      "region": "蒙德",
+      "element": "火",
+      "weapon": "法器",
+      "year": 2020,
+      "month": 7,
+      "normal": "绘卷",
+      "book": "自由",
+      "aliases": [
+        "Klee",
+        "klee",
+        "嘟嘟可",
+        "火花骑士",
+        "蹦蹦炸弹",
+        "炸鱼",
+        "放火烧山",
+        "放火烧山真君",
+        "蒙德最强战力",
+        "逃跑的太阳",
+        "啦啦啦",
+        "哒哒哒",
+        "炸弹人",
+        "禁闭室",
+        "太阳",
+        "小太阳"
+      ]
+    },
+    {
+      "name": "钟离",
+      "en": "Zhongli",
+      "region": "璃月",
+      "element": "岩",
+      "weapon": "长柄武器",
+      "year": 2020,
+      "month": 12,
+      "normal": "史莱姆",
+      "book": "黄金",
+      "aliases": [
+        "Zhongli",
+        "zhongli",
+        "摩拉克斯",
+        "岩王爷",
+        "岩神",
+        "钟师傅",
+        "天动万象",
+        "岩王帝君",
+        "未来可期",
+        "帝君",
+        "拒收病婿"
+      ]
+    },
+    {
+      "name": "菲谢尔",
+      "en": "Fischl",
+      "region": "蒙德",
+      "element": "雷",
+      "weapon": "弓",
+      "year": 2020,
+      "month": 5,
+      "normal": "箭簇",
+      "book": "诗文",
+      "aliases": [
+        "Fischl",
+        "fischl",
+        "皇女",
+        "小艾米",
+        "小艾咪",
+        "奥兹",
+        "断罪皇女",
+        "中二病",
+        "中二少女",
+        "中二皇女",
+        "奥兹发射器",
+        "菲谢尔·冯·露弗施洛斯·那菲多特",
+        "露弗施洛斯",
+        "那菲多特"
+      ]
+    },
+    {
+      "name": "班尼特",
+      "en": "Bennett",
+      "region": "蒙德",
+      "element": "火",
+      "weapon": "单手剑",
+      "year": 2020,
+      "month": 2,
+      "normal": "鸦印",
+      "book": "抗争",
+      "aliases": [
+        "Bennett",
+        "bennett",
+        "点赞哥",
+        "点赞",
+        "倒霉少年",
+        "倒霉蛋",
+        "霹雳闪雷真君",
+        "班神",
+        "班爷",
+        "倒霉",
+        "六星真神"
+      ]
+    },
+    {
+      "name": "达达利亚",
+      "en": "Tartaglia",
+      "region": "至冬",
+      "element": "水",
+      "weapon": "弓",
+      "year": 2020,
+      "month": 7,
+      "normal": "徽记",
+      "book": "自由",
+      "aliases": [
+        "Tartaglia",
+        "tartaglia",
+        "Childe",
+        "childe",
+        "Ajax",
+        "ajax",
+        "达达鸭",
+        "达达利鸭",
+        "公子",
+        "工资",
+        "玩具销售员",
+        "玩具推销员",
+        "钱包",
+        "鸭鸭",
+        "愚人众末席",
+        "阿贾克斯"
+      ]
+    },
+    {
+      "name": "诺艾尔",
+      "en": "Noelle",
+      "region": "蒙德",
+      "element": "岩",
+      "weapon": "双手剑",
+      "year": 2020,
+      "month": 3,
+      "normal": "面具",
+      "book": "抗争",
+      "aliases": [
+        "Noelle",
+        "noelle",
+        "女仆",
+        "高达",
+        "岩王帝姬"
+      ]
+    },
+    {
+      "name": "七七",
+      "en": "Qiqi",
+      "region": "璃月",
+      "element": "冰",
+      "weapon": "单手剑",
+      "year": 2020,
+      "month": 3,
+      "normal": "绘卷",
+      "book": "繁荣",
+      "aliases": [
+        "Qiqi",
+        "qiqi",
+        "僵尸",
+        "肚饿真君",
+        "度厄真君",
+        "'77'"
+      ]
+    },
+    {
+      "name": "重云",
+      "en": "Chongyun",
+      "region": "璃月",
+      "element": "冰",
+      "weapon": "双手剑",
+      "year": 2020,
+      "month": 9,
+      "normal": "面具",
+      "book": "勤劳",
+      "aliases": [
+        "Chongyun",
+        "chongyun",
+        "纯阳之体",
+        "冰棍"
+      ]
+    },
+    {
+      "name": "甘雨",
+      "en": "Ganyu",
+      "region": "璃月",
+      "element": "冰",
+      "weapon": "弓",
+      "year": 2021,
+      "month": 12,
+      "normal": "花蜜",
+      "book": "勤劳",
+      "aliases": [
+        "Ganyu",
+        "ganyu",
+        "椰羊",
+        "椰奶",
+        "王小美"
+      ]
+    },
+    {
+      "name": "阿贝多",
+      "en": "Albedo",
+      "region": "蒙德",
+      "element": "岩",
+      "weapon": "单手剑",
+      "year": 2020,
+      "month": 9,
+      "normal": "绘卷",
+      "book": "诗文",
+      "aliases": [
+        "Albedo",
+        "albedo",
+        "可莉哥哥",
+        "升降机",
+        "升降台",
+        "电梯",
+        "白垩之子",
+        "贝爷",
+        "白垩",
+        "阿贝少",
+        "花呗多",
+        "阿贝夕",
+        "abd",
+        "阿师傅"
+      ]
+    },
+    {
+      "name": "迪奥娜",
+      "en": "Diona",
+      "region": "蒙德",
+      "element": "冰",
+      "weapon": "弓",
+      "year": 2020,
+      "month": 1,
+      "normal": "箭簇",
+      "book": "自由",
+      "aliases": [
+        "Diona",
+        "diona",
+        "迪欧娜",
+        "dio",
+        "dio娜",
+        "冰猫",
+        "猫猫",
+        "猫娘",
+        "喵喵",
+        "调酒师",
+        "迪奥娜·凯茨莱茵",
+        "凯茨莱茵"
+      ]
+    },
+    {
+      "name": "莫娜",
+      "en": "Mona",
+      "region": "蒙德",
+      "element": "水",
+      "weapon": "法器",
+      "year": 2020,
+      "month": 8,
+      "normal": "花蜜",
+      "book": "抗争",
+      "aliases": [
+        "Mona",
+        "mona",
+        "穷鬼",
+        "穷光蛋",
+        "莫纳",
+        "占星术士",
+        "占星师",
+        "讨龙真君",
+        "半部讨龙真君",
+        "阿斯托洛吉斯·莫娜·梅姬斯图斯",
+        "阿斯托洛吉斯",
+        "梅姬斯图斯",
+        "梅姬斯图斯姬"
+      ]
+    },
+    {
+      "name": "刻晴",
+      "en": "Keqing",
+      "region": "璃月",
+      "element": "雷",
+      "weapon": "单手剑",
+      "year": 2020,
+      "month": 11,
+      "normal": "花蜜",
+      "book": "繁荣",
+      "aliases": [
+        "Keqing",
+        "keqing",
+        "刻情",
+        "氪晴",
+        "刻师傅",
+        "刻师父",
+        "牛杂",
+        "牛杂师傅",
+        "斩尽牛杂",
+        "免疫",
+        "免疫免疫",
+        "屁斜剑法",
+        "玉衡星",
+        "玉衡",
+        "阿晴",
+        "啊晴",
+        "璃月雷神"
+      ]
+    },
+    {
+      "name": "砂糖",
+      "en": "Sucrose",
+      "region": "蒙德",
+      "element": "风",
+      "weapon": "法器",
+      "year": 2020,
+      "month": 11,
+      "normal": "花蜜",
+      "book": "自由",
+      "aliases": [
+        "Sucrose",
+        "sucrose",
+        "雷莹术士",
+        "雷萤术士",
+        "雷荧术士"
+      ]
+    },
+    {
+      "name": "辛焱",
+      "en": "Xinyan",
+      "region": "璃月",
+      "element": "火",
+      "weapon": "双手剑",
+      "year": 2020,
+      "month": 10,
+      "normal": "鸦印",
+      "book": "黄金",
+      "aliases": [
+        "Xinyan",
+        "xinyan",
+        "辛炎",
+        "黑妹",
+        "摇滚"
+      ]
+    },
+    {
+      "name": "罗莎莉亚",
+      "en": "Rosaria",
+      "region": "蒙德",
+      "element": "冰",
+      "weapon": "长柄武器",
+      "year": 2021,
+      "month": 1,
+      "normal": "徽记",
+      "book": "诗文",
+      "aliases": [
+        "Rosaria",
+        "rosaria",
+        "罗莎莉娅",
+        "白色史莱姆",
+        "白史莱姆",
+        "修女",
+        "罗莎利亚",
+        "罗莎利娅",
+        "罗沙莉亚",
+        "罗沙莉娅",
+        "罗沙利亚",
+        "罗沙利娅",
+        "萝莎莉亚",
+        "萝莎莉娅",
+        "萝莎利亚",
+        "萝莎利娅",
+        "萝沙莉亚",
+        "萝沙莉娅",
+        "萝沙利亚",
+        "萝沙利娅"
+      ]
+    },
+    {
+      "name": "胡桃",
+      "en": "Hu Tao",
+      "region": "璃月",
+      "element": "火",
+      "weapon": "长柄武器",
+      "year": 2021,
+      "month": 7,
+      "normal": "花蜜",
+      "book": "勤劳",
+      "aliases": [
+        "Hu Tao",
+        "hu tao",
+        "HuTao",
+        "hutao",
+        "Hutao",
+        "胡淘",
+        "往生堂堂主",
+        "火化",
+        "抬棺的",
+        "蝴蝶",
+        "核桃",
+        "堂主",
+        "胡堂主",
+        "雪霁梅香",
+        "桃子"
+      ]
+    },
+    {
+      "name": "枫原万叶",
+      "en": "Kaedehara Kazuha",
+      "region": "稻妻",
+      "element": "风",
+      "weapon": "单手剑",
+      "year": 2021,
+      "month": 10,
+      "normal": "鸦印",
+      "book": "勤劳",
+      "aliases": [
+        "Kaedehara Kazuha",
+        "Kazuha",
+        "kazuha",
+        "万叶",
+        "叶天帝",
+        "天帝",
+        "叶师傅"
+      ]
+    },
+    {
+      "name": "烟绯",
+      "en": "Yanfei",
+      "region": "璃月",
+      "element": "火",
+      "weapon": "法器",
+      "year": 2021,
+      "month": 7,
+      "normal": "鸦印",
+      "book": "黄金",
+      "aliases": [
+        "Yanfei",
+        "yanfei",
+        "烟老师",
+        "律师",
+        "罗翔"
+      ]
+    },
+    {
+      "name": "宵宫",
+      "en": "Yoimiya",
+      "region": "稻妻",
+      "element": "火",
+      "weapon": "弓",
+      "year": 2021,
+      "month": 6,
+      "normal": "绘卷",
+      "book": "浮世",
+      "aliases": [
+        "Yoimiya",
+        "yoimiya",
+        "霄宫",
+        "烟花",
+        "肖宫",
+        "肖工",
+        "绷带女孩",
+        "长野原宵宫"
+      ]
+    },
+    {
+      "name": "托马",
+      "en": "Thoma",
+      "region": "稻妻",
+      "element": "火",
+      "weapon": "长柄武器",
+      "year": 2021,
+      "month": 1,
+      "normal": "鸦印",
+      "book": "浮世",
+      "aliases": [
+        "Thoma",
+        "thoma",
+        "家政官",
+        "太郎丸",
+        "地头蛇",
+        "男仆",
+        "拖马"
+      ]
+    },
+    {
+      "name": "优菈",
+      "en": "Eula",
+      "region": "蒙德",
+      "element": "冰",
+      "weapon": "双手剑",
+      "year": 2021,
+      "month": 10,
+      "normal": "面具",
+      "book": "抗争",
+      "aliases": [
+        "Eula",
+        "eula",
+        "优拉",
+        "尤拉",
+        "尤菈",
+        "浪花骑士",
+        "记仇",
+        "优菈·劳伦斯",
+        "劳伦斯"
+      ]
+    },
+    {
+      "name": "雷电将军",
+      "en": "Raiden Shogun",
+      "region": "稻妻",
+      "element": "雷",
+      "weapon": "长柄武器",
+      "year": 2021,
+      "month": 6,
+      "normal": "刀镡",
+      "book": "天光",
+      "aliases": [
+        "Raiden Shogun",
+        "Raiden",
+        "raiden",
+        "雷神",
+        "将军",
+        "雷军",
+        "巴尔",
+        "阿影",
+        "巴尔泽布",
+        "煮饭婆",
+        "奶香一刀",
+        "无想一刀",
+        "散兵他妈",
+        "宅女"
+      ]
+    },
+    {
+      "name": "早柚",
+      "en": "Sayu",
+      "region": "稻妻",
+      "element": "风",
+      "weapon": "双手剑",
+      "year": 2021,
+      "month": 10,
+      "normal": "花蜜",
+      "book": "天光",
+      "aliases": [
+        "Sayu",
+        "sayu",
+        "小狸猫",
+        "狸猫",
+        "忍者"
+      ]
+    },
+    {
+      "name": "珊瑚宫心海",
+      "en": "Sangonomiya Kokomi",
+      "region": "稻妻",
+      "element": "水",
+      "weapon": "法器",
+      "year": 2021,
+      "month": 2,
+      "normal": "浮游核",
+      "book": "浮世",
+      "aliases": [
+        "Sangonomiya Kokomi",
+        "Kokomi",
+        "kokomi",
+        "心海",
+        "军师",
+        "珊瑚宫",
+        "书记",
+        "观赏鱼",
+        "水母",
+        "美人鱼"
+      ]
+    },
+    {
+      "name": "五郎",
+      "en": "Gorou",
+      "region": "稻妻",
+      "element": "岩",
+      "weapon": "弓",
+      "year": 2021,
+      "month": 5,
+      "normal": "浮游核",
+      "book": "天光",
+      "aliases": [
+        "Gorou",
+        "gorou",
+        "柴犬",
+        "土狗",
+        "希娜",
+        "希娜小姐"
+      ]
+    },
+    {
+      "name": "九条裟罗",
+      "en": "Kujou Sara",
+      "region": "稻妻",
+      "element": "雷",
+      "weapon": "弓",
+      "year": 2021,
+      "month": 7,
+      "normal": "面具",
+      "book": "风雅",
+      "aliases": [
+        "Kujou Sara",
+        "Sara",
+        "sara",
+        "九条",
+        "九条沙罗",
+        "裟罗",
+        "沙罗",
+        "天狗"
+      ]
+    },
+    {
+      "name": "荒泷一斗",
+      "en": "Arataki Itto",
+      "region": "稻妻",
+      "element": "岩",
+      "weapon": "双手剑",
+      "year": 2021,
+      "month": 6,
+      "normal": "史莱姆",
+      "book": "风雅",
+      "aliases": [
+        "Arataki Itto",
+        "Itto",
+        "itto",
+        "荒龙一斗",
+        "荒泷天下第一斗",
+        "一斗",
+        "一抖",
+        "荒泷",
+        "1斗",
+        "一牛",
+        "斗子哥",
+        "牛子哥",
+        "牛子",
+        "孩子王",
+        "斗虫",
+        "巧乐兹",
+        "放牛的"
+      ]
+    },
+    {
+      "name": "八重神子",
+      "en": "Yae Miko",
+      "region": "稻妻",
+      "element": "雷",
+      "weapon": "法器",
+      "year": 2022,
+      "month": 6,
+      "normal": "刀镡",
+      "book": "天光",
+      "aliases": [
+        "Yae Miko",
+        "Miko",
+        "miko",
+        "八重",
+        "神子",
+        "狐狸",
+        "想得美哦",
+        "巫女",
+        "屑狐狸",
+        "骚狐狸",
+        "八重宫司",
+        "婶子",
+        "小八",
+        "八重寄子",
+        "寄子"
+      ]
+    },
+    {
+      "name": "鹿野院平藏",
+      "en": "Shikanoin Heizou",
+      "region": "稻妻",
+      "element": "风",
+      "weapon": "法器",
+      "year": 2022,
+      "month": 7,
+      "normal": "鸦印",
+      "book": "浮世",
+      "aliases": [
+        "shikanoin heizou",
+        "Heizou",
+        "heizou",
+        "heizo",
+        "鹿野苑",
+        "鹿野院",
+        "平藏",
+        "鹿野苑平藏",
+        "小鹿",
+        "Shikanoin Heizou"
+      ]
+    },
+    {
+      "name": "夜兰",
+      "en": "Yelan",
+      "region": "璃月",
+      "element": "水",
+      "weapon": "弓",
+      "year": 2022,
+      "month": 4,
+      "normal": "徽记",
+      "book": "繁荣",
+      "aliases": [
+        "Yelan",
+        "yelan",
+        "夜阑",
+        "叶澜",
+        "腋兰",
+        "夜天后"
+      ]
+    },
+    {
+      "name": "绮良良",
+      "en": "Kirara",
+      "region": "稻妻",
+      "element": "草",
+      "weapon": "单手剑",
+      "year": 2023,
+      "month": 1,
+      "normal": "浮游核",
+      "book": "浮世",
+      "aliases": [
+        "琦良良",
+        "kirara",
+        "良良",
+        "凉凉",
+        "猫女",
+        "Kirara"
+      ]
+    },
+    {
+      "name": "埃洛伊",
+      "en": "Aloy",
+      "region": "未知",
+      "element": "冰",
+      "weapon": "弓",
+      "year": 2021,
+      "month": 4,
+      "normal": "浮游核",
+      "book": "自由",
+      "aliases": [
+        "Aloy",
+        "aloy"
+      ]
+    },
+    {
+      "name": "申鹤",
+      "en": "Shenhe",
+      "region": "璃月",
+      "element": "冰",
+      "weapon": "长柄武器",
+      "year": 2022,
+      "month": 3,
+      "normal": "花蜜",
+      "book": "繁荣",
+      "aliases": [
+        "Shenhe",
+        "shenhe",
+        "神鹤",
+        "小姨",
+        "小姨子",
+        "审鹤"
+      ]
+    },
+    {
+      "name": "云堇",
+      "en": "Yun Jin",
+      "region": "璃月",
+      "element": "岩",
+      "weapon": "长柄武器",
+      "year": 2022,
+      "month": 5,
+      "normal": "面具",
+      "book": "勤劳",
+      "aliases": [
+        "Yun Jin",
+        "yunjin",
+        "yun jin",
+        "云瑾",
+        "云先生",
+        "云锦",
+        "神女劈观",
+        "土女"
+      ]
+    },
+    {
+      "name": "久岐忍",
+      "en": "Kuki Shinobu",
+      "region": "稻妻",
+      "element": "雷",
+      "weapon": "单手剑",
+      "year": 2022,
+      "month": 7,
+      "normal": "浮游核",
+      "book": "风雅",
+      "aliases": [
+        "Kuki Shinobu",
+        "Kuki",
+        "kuki",
+        "Shinobu",
+        "shinobu",
+        "97忍",
+        "小忍",
+        "久歧忍",
+        "'97'",
+        "茄忍",
+        "茄子",
+        "紫茄子",
+        "阿忍",
+        "忍姐",
+        "九岐忍",
+        "九七人"
+      ]
+    },
+    {
+      "name": "神里绫人",
+      "en": "Kamisato Ayato",
+      "region": "稻妻",
+      "element": "水",
+      "weapon": "单手剑",
+      "year": 2022,
+      "month": 3,
+      "normal": "刀镡",
+      "book": "风雅",
+      "aliases": [
+        "Kamisato Ayato",
+        "Ayato",
+        "ayato",
+        "绫人",
+        "神里凌人",
+        "凌人",
+        "0人",
+        "神人",
+        "零人",
+        "大舅哥"
+      ]
+    },
+    {
+      "name": "柯莱",
+      "en": "Collei",
+      "region": "须弥",
+      "element": "草",
+      "weapon": "弓",
+      "year": 2022,
+      "month": 5,
+      "normal": "箭簇",
+      "book": "笃行",
+      "aliases": [
+        "Collei",
+        "collei",
+        "柯来",
+        "科莱",
+        "科来",
+        "小天使",
+        "须弥安柏",
+        "须弥飞行冠军",
+        "见习巡林员",
+        "巡林员"
+      ]
+    },
+    {
+      "name": "多莉",
+      "en": "Dori",
+      "region": "须弥",
+      "element": "雷",
+      "weapon": "双手剑",
+      "year": 2022,
+      "month": 12,
+      "normal": "红绸",
+      "book": "巧思",
+      "aliases": [
+        "Dori",
+        "dori",
+        "多利",
+        "多力",
+        "多丽",
+        "奸商"
+      ]
+    },
+    {
+      "name": "提纳里",
+      "en": "Tighnari",
+      "region": "须弥",
+      "element": "草",
+      "weapon": "弓",
+      "year": 2022,
+      "month": 12,
+      "normal": "孢子",
+      "book": "诤言",
+      "aliases": [
+        "Tighnari",
+        "tighnari",
+        "小提",
+        "提那里",
+        "缇娜里",
+        "提哪里",
+        "柯莱老师",
+        "柯莱师傅",
+        "巡林官"
+      ]
+    },
+    {
+      "name": "妮露",
+      "en": "Nilou",
+      "region": "须弥",
+      "element": "水",
+      "weapon": "单手剑",
+      "year": 2022,
+      "month": 12,
+      "normal": "孢子",
+      "book": "笃行",
+      "aliases": [
+        "Nilou",
+        "nilou",
+        "尼露",
+        "尼禄",
+        "红牛"
+      ]
+    },
+    {
+      "name": "赛诺",
+      "en": "Cyno",
+      "region": "须弥",
+      "element": "雷",
+      "weapon": "长柄武器",
+      "year": 2022,
+      "month": 6,
+      "normal": "绘卷",
+      "book": "诤言",
+      "aliases": [
+        "Cyno",
+        "cyno"
+      ]
+    },
+    {
+      "name": "坎蒂丝",
+      "en": "Candace",
+      "region": "须弥",
+      "element": "水",
+      "weapon": "长柄武器",
+      "year": 2022,
+      "month": 5,
+      "normal": "红绸",
+      "book": "诤言",
+      "aliases": [
+        "Candace",
+        "candace",
+        "坎迪斯"
+      ]
+    },
+    {
+      "name": "纳西妲",
+      "en": "Nahida",
+      "region": "须弥",
+      "element": "草",
+      "weapon": "法器",
+      "year": 2022,
+      "month": 10,
+      "normal": "孢子",
+      "book": "巧思",
+      "aliases": [
+        "Nahida",
+        "nahida",
+        "草王",
+        "草神",
+        "小吉祥草王",
+        "草萝莉",
+        "纳西坦",
+        "羽毛球",
+        "小草神",
+        "妲宝"
+      ]
+    },
+    {
+      "name": "莱依拉",
+      "en": "Layla",
+      "region": "须弥",
+      "element": "冰",
+      "weapon": "单手剑",
+      "year": 2022,
+      "month": 12,
+      "normal": "绘卷",
+      "book": "巧思",
+      "aliases": [
+        "layla",
+        "Layla",
+        "拉一拉",
+        "拉拉"
+      ]
+    },
+    {
+      "name": "流浪者",
+      "en": "Wanderer",
+      "region": "须弥",
+      "element": "风",
+      "weapon": "法器",
+      "year": 2022,
+      "month": 1,
+      "normal": "刀镡",
+      "book": "笃行",
+      "aliases": [
+        "散兵",
+        "斯卡拉姆齐",
+        "国崩",
+        "伞兵",
+        "正机之神",
+        "七叶寂照秘密主",
+        "散散",
+        "Wanderer"
+      ]
+    },
+    {
+      "name": "珐露珊",
+      "en": "Faruzan",
+      "region": "须弥",
+      "element": "风",
+      "weapon": "弓",
+      "year": 2022,
+      "month": 8,
+      "normal": "红绸",
+      "book": "诤言",
+      "aliases": [
+        "初音",
+        "机逐封秘",
+        "初音未来",
+        "百岁珊",
+        "苏珊",
+        "Faruzan"
+      ]
+    },
+    {
+      "name": "瑶瑶",
+      "en": "Yaoyao",
+      "region": "璃月",
+      "element": "草",
+      "weapon": "长柄武器",
+      "year": 2023,
+      "month": 3,
+      "normal": "史莱姆",
+      "book": "勤劳",
+      "aliases": [
+        "遥遥",
+        "幺幺",
+        "Yaoyao"
+      ]
+    },
+    {
+      "name": "艾尔海森",
+      "en": "Alhaitham",
+      "region": "须弥",
+      "element": "草",
+      "weapon": "单手剑",
+      "year": 2023,
+      "month": 2,
+      "normal": "红绸",
+      "book": "巧思",
+      "aliases": [
+        "草刻晴",
+        "海森",
+        "海子哥",
+        "埃尔海森",
+        "爱尔海森",
+        "苏哥",
+        "海参",
+        "海参哥",
+        "Alhaitham"
+      ]
+    },
+    {
+      "name": "迪希雅",
+      "en": "Dehya",
+      "region": "须弥",
+      "element": "火",
+      "weapon": "双手剑",
+      "year": 2023,
+      "month": 4,
+      "normal": "红绸",
+      "book": "笃行",
+      "aliases": [
+        "迪西娅",
+        "迪希亚",
+        "迪西亚",
+        "狮女",
+        "狮子",
+        "腕豪",
+        "女拳",
+        "Dehya"
+      ]
+    },
+    {
+      "name": "米卡",
+      "en": "Mika",
+      "region": "蒙德",
+      "element": "冰",
+      "weapon": "长柄武器",
+      "year": 2023,
+      "month": 8,
+      "normal": "徽记",
+      "book": "诗文",
+      "aliases": [
+        "咪卡",
+        "小米",
+        "正太",
+        "Mika"
+      ]
+    },
+    {
+      "name": "卡维",
+      "en": "Kaveh",
+      "region": "须弥",
+      "element": "草",
+      "weapon": "双手剑",
+      "year": 2023,
+      "month": 7,
+      "normal": "孢子",
+      "book": "巧思",
+      "aliases": [
+        "卡威",
+        "Kaveh"
+      ]
+    },
+    {
+      "name": "白术",
+      "en": "Baizhu",
+      "region": "璃月",
+      "element": "草",
+      "weapon": "法器",
+      "year": 2023,
+      "month": 4,
+      "normal": "孢子",
+      "book": "黄金",
+      "aliases": [
+        "蛇男",
+        "柏树",
+        "Baizhu"
+      ]
+    },
+    {
+      "name": "琳妮特",
+      "en": "Lynette",
+      "region": "枫丹",
+      "element": "风",
+      "weapon": "单手剑",
+      "year": 2023,
+      "month": 2,
+      "normal": "齿轮",
+      "book": "秩序",
+      "aliases": [
+        "林尼特",
+        "琳尼特",
+        "Lynette"
+      ]
+    },
+    {
+      "name": "林尼",
+      "en": "Lyney",
+      "region": "枫丹",
+      "element": "火",
+      "weapon": "弓",
+      "year": 2023,
+      "month": 2,
+      "normal": "徽记",
+      "book": "公平",
+      "aliases": [
+        "林妮",
+        "Lyney"
+      ]
+    },
+    {
+      "name": "菲米尼",
+      "en": "Freminet",
+      "region": "枫丹",
+      "element": "冰",
+      "weapon": "双手剑",
+      "year": 2023,
+      "month": 9,
+      "normal": "凝珠",
+      "book": "正义",
+      "aliases": [
+        "费米尼",
+        "菲米妮",
+        "费米妮",
+        "Freminet"
+      ]
+    },
+    {
+      "name": "莱欧斯利",
+      "en": "Wriothesley",
+      "region": "枫丹",
+      "element": "冰",
+      "weapon": "法器",
+      "year": 2023,
+      "month": 11,
+      "normal": "齿轮",
+      "book": "秩序",
+      "aliases": [
+        "莱欧",
+        "斯里",
+        "斯利",
+        "Wriothesley"
+      ]
+    },
+    {
+      "name": "那维莱特",
+      "en": "Neuvillette",
+      "region": "枫丹",
+      "element": "水",
+      "weapon": "法器",
+      "year": 2023,
+      "month": 12,
+      "normal": "凝珠",
+      "book": "公平",
+      "aliases": [
+        "那位莱特",
+        "纳维莱特",
+        "莱特",
+        "纳维",
+        "龙王",
+        "水龙王",
+        "Neuvillette"
+      ]
+    },
+    {
+      "name": "夏洛蒂",
+      "en": "Charlotte",
+      "region": "枫丹",
+      "element": "冰",
+      "weapon": "法器",
+      "year": 2023,
+      "month": 4,
+      "normal": "齿轮",
+      "book": "正义",
+      "aliases": [
+        "记者",
+        "Charlotte"
+      ]
+    },
+    {
+      "name": "芙宁娜",
+      "en": "Furina",
+      "region": "枫丹",
+      "element": "水",
+      "weapon": "单手剑",
+      "year": 2023,
+      "month": 10,
+      "normal": "花蜜",
+      "book": "正义",
+      "aliases": [
+        "雌小鬼",
+        "水神",
+        "正义之神",
+        "芙柠娜",
+        "芙芙",
+        "芙卡洛斯",
+        "Furina"
+      ]
+    },
+    {
+      "name": "夏沃蕾",
+      "en": "Chevreuse",
+      "region": "枫丹",
+      "element": "火",
+      "weapon": "长柄武器",
+      "year": 2024,
+      "month": 1,
+      "normal": "齿轮",
+      "book": "秩序",
+      "aliases": [
+        "夏沃雷",
+        "Chevreuse"
+      ]
+    },
+    {
+      "name": "娜维娅",
+      "en": "Navia",
+      "region": "枫丹",
+      "element": "岩",
+      "weapon": "双手剑",
+      "year": 2023,
+      "month": 8,
+      "normal": "凝珠",
+      "book": "公平",
+      "aliases": [
+        "纳维亚",
+        "黄豆姐",
+        "Navia"
+      ]
+    },
+    {
+      "name": "嘉明",
+      "en": "Gaming",
+      "region": "璃月",
+      "element": "火",
+      "weapon": "双手剑",
+      "year": 2024,
+      "month": 12,
+      "normal": "史莱姆",
+      "book": "繁荣",
+      "aliases": [
+        "佳明",
+        "家明",
+        "Gaming"
+      ]
+    },
+    {
+      "name": "闲云",
+      "en": "Xianyun",
+      "region": "璃月",
+      "element": "风",
+      "weapon": "法器",
+      "year": 2024,
+      "month": 4,
+      "normal": "绘卷",
+      "book": "黄金",
+      "aliases": [
+        "流云",
+        "那个女人",
+        "Xianyun"
+      ]
+    },
+    {
+      "name": "千织",
+      "en": "Chiori",
+      "region": "稻妻",
+      "element": "岩",
+      "weapon": "单手剑",
+      "year": 2024,
+      "month": 8,
+      "normal": "浮游核",
+      "book": "天光",
+      "aliases": [
+        "千只",
+        "牵制",
+        "Chiori"
+      ]
+    },
+    {
+      "name": "希格雯",
+      "en": "Sigewinne",
+      "region": "枫丹",
+      "element": "水",
+      "weapon": "弓",
+      "year": 2024,
+      "month": 3,
+      "normal": "凝珠",
+      "book": "公平",
+      "aliases": [
+        "洗个稳",
+        "希格文",
+        "希葛雯",
+        "腹黑萝莉",
+        "护士",
+        "Sigewinne"
+      ]
+    },
+    {
+      "name": "阿蕾奇诺",
+      "en": "Arlecchino",
+      "region": "至冬",
+      "element": "火",
+      "weapon": "长柄武器",
+      "year": 2024,
+      "month": 8,
+      "normal": "徽记",
+      "book": "秩序",
+      "aliases": [
+        "仆人",
+        "阿雷奇诺",
+        "啊蕾齐诺",
+        "啊蕾奇诺",
+        "啊雷奇诺",
+        "卡布奇诺",
+        "Arlecchino"
+      ]
+    },
+    {
+      "name": "赛索斯",
+      "en": "Sethos",
+      "region": "须弥",
+      "element": "雷",
+      "weapon": "弓",
+      "year": 2024,
+      "month": 5,
+      "normal": "红绸",
+      "book": "笃行",
+      "aliases": [
+        "塞索嗣",
+        "Sethos"
+      ]
+    },
+    {
+      "name": "克洛琳德",
+      "en": "Clorinde",
+      "region": "枫丹",
+      "element": "雷",
+      "weapon": "单手剑",
+      "year": 2024,
+      "month": 9,
+      "normal": "凝珠",
+      "book": "正义",
+      "aliases": [
+        "柯洛琳的",
+        "柯洛琳德",
+        "克罗琳德",
+        "克洛林德",
+        "柯洛琳得",
+        "Clorinde"
+      ]
+    },
+    {
+      "name": "艾梅莉埃",
+      "en": "Emilie",
+      "region": "枫丹",
+      "element": "草",
+      "weapon": "长柄武器",
+      "year": 2024,
+      "month": 9,
+      "normal": "齿轮",
+      "book": "秩序",
+      "aliases": [
+        "调香师",
+        "埃梅里爱",
+        "埃梅莉埃",
+        "艾梅里爱",
+        "爱美丽",
+        "Emilie"
+      ]
+    },
+    {
+      "name": "卡齐娜",
+      "en": "Kachina",
+      "region": "纳塔",
+      "element": "岩",
+      "weapon": "长柄武器",
+      "year": 2024,
+      "month": 4,
+      "normal": "哨子",
+      "book": "纷争",
+      "aliases": [
+        "卡齐纳",
+        "卡其娜",
+        "卡齐哪",
+        "Kachina"
+      ]
+    },
+    {
+      "name": "基尼奇",
+      "en": "Kinich",
+      "region": "纳塔",
+      "element": "草",
+      "weapon": "双手剑",
+      "year": 2024,
+      "month": 11,
+      "normal": "尖齿",
+      "book": "焚燔",
+      "aliases": [
+        "吉妮琪",
+        "吉尼奇",
+        "基尼其",
+        "Kinich"
+      ]
+    },
+    {
+      "name": "玛拉妮",
+      "en": "Mualani",
+      "region": "纳塔",
+      "element": "水",
+      "weapon": "法器",
+      "year": 2024,
+      "month": 8,
+      "normal": "哨子",
+      "book": "角逐",
+      "aliases": [
+        "马拉尼",
+        "马拉妮",
+        "玛拉你",
+        "Mualani"
+      ]
+    },
+    {
+      "name": "希诺宁",
+      "en": "Xilonen",
+      "region": "纳塔",
+      "element": "岩",
+      "weapon": "单手剑",
+      "year": 2024,
+      "month": 3,
+      "normal": "哨子",
+      "book": "焚燔",
+      "aliases": [
+        "西诺宁",
+        "豹女",
+        "希诺柠",
+        "Xilonen"
+      ]
+    },
+    {
+      "name": "恰斯卡",
+      "en": "Chasca",
+      "region": "纳塔",
+      "element": "风",
+      "weapon": "弓",
+      "year": 2024,
+      "month": 12,
+      "normal": "尖齿",
+      "book": "纷争",
+      "aliases": [
+        "恰似卡",
+        "卡斯卡",
+        "Chasca"
+      ]
+    },
+    {
+      "name": "欧洛伦",
+      "en": "Ororon",
+      "region": "纳塔",
+      "element": "雷",
+      "weapon": "弓",
+      "year": 2024,
+      "month": 10,
+      "normal": "尖齿",
+      "book": "焚燔",
+      "aliases": [
+        "欧洛仑",
+        "欧罗伦",
+        "Ororon"
+      ]
+    },
+    {
+      "name": "玛薇卡",
+      "en": "Mavuika",
+      "region": "纳塔",
+      "element": "火",
+      "weapon": "双手剑",
+      "year": 2024,
+      "month": 8,
+      "normal": "哨子",
+      "book": "角逐",
+      "aliases": [
+        "马尾卡",
+        "火神",
+        "吗薇卡",
+        "玛维卡",
+        "马维卡",
+        "马薇卡",
+        "Mavuika"
+      ]
+    },
+    {
+      "name": "茜特菈莉",
+      "en": "Citlali",
+      "region": "纳塔",
+      "element": "冰",
+      "weapon": "法器",
+      "year": 2024,
+      "month": 1,
+      "normal": "尖齿",
+      "book": "焚燔",
+      "aliases": [
+        "奶奶",
+        "黑曜石",
+        "西特拉利",
+        "希特拉利",
+        "西特拉莉",
+        "茜特拉莉",
+        "西特菈莉",
+        "Citlali"
+      ]
+    },
+    {
+      "name": "蓝砚",
+      "en": "Lan Yan",
+      "region": "璃月",
+      "element": "风",
+      "weapon": "法器",
+      "year": 2025,
+      "month": 1,
+      "normal": "花蜜",
+      "book": "勤劳",
+      "aliases": [
+        "蓝燕",
+        "兰砚",
+        "兰燕",
+        "蓝线",
+        "蓝颜",
+        "Lan Yan"
+      ]
+    },
+    {
+      "name": "梦见月瑞希",
+      "en": "Yumemizuki Mizuki",
+      "region": "稻妻",
+      "element": "风",
+      "weapon": "法器",
+      "year": 2025,
+      "month": 3,
+      "normal": "刀镡",
+      "book": "浮世",
+      "aliases": [
+        "瑞希",
+        "月瑞希",
+        "梦见",
+        "魅魔",
+        "Yumemizuki Mizuki"
+      ]
+    },
+    {
+      "name": "伊安珊",
+      "en": "Iansan",
+      "region": "纳塔",
+      "element": "雷",
+      "weapon": "长柄武器",
+      "year": 2025,
+      "month": 8,
+      "normal": "哨子",
+      "book": "角逐",
+      "aliases": [
+        "伊安山",
+        "鬼萝莉",
+        "骷髅萝莉",
+        "一鞍山",
+        "Iansan"
+      ]
+    },
+    {
+      "name": "瓦雷莎",
+      "en": "Varesa",
+      "region": "纳塔",
+      "element": "雷",
+      "weapon": "法器",
+      "year": 2025,
+      "month": 11,
+      "normal": "尖齿",
+      "book": "纷争",
+      "aliases": [
+        "牛牛",
+        "瓦蕾莎",
+        "瓦蕾沙",
+        "瓦雷沙",
+        "Varesa"
+      ]
+    },
+    {
+      "name": "爱可菲",
+      "en": "Escoffier",
+      "region": "枫丹",
+      "element": "冰",
+      "weapon": "长柄武器",
+      "year": 2025,
+      "month": 6,
+      "normal": "齿轮",
+      "book": "正义",
+      "aliases": [
+        "厨娘",
+        "艾克非",
+        "艾克飞",
+        "爱可非",
+        "爱克菲",
+        "Escoffier"
+      ]
+    },
+    {
+      "name": "伊法",
+      "en": "Ifa",
+      "region": "纳塔",
+      "element": "风",
+      "weapon": "法器",
+      "year": 2025,
+      "month": 3,
+      "normal": "尖齿",
+      "book": "纷争",
+      "aliases": [
+        "哥们",
+        "依法",
+        "哥门",
+        "ifa",
+        "一法",
+        "Ifa"
+      ]
+    },
+    {
+      "name": "丝柯克",
+      "en": "Skirk",
+      "region": "未知",
+      "element": "冰",
+      "weapon": "单手剑",
+      "year": 2025,
+      "month": 11,
+      "normal": "齿轮",
+      "book": "角逐",
+      "aliases": [
+        "skk",
+        "斯柯克",
+        "柯克",
+        "思科克",
+        "丝珂克",
+        "丝珂珂",
+        "Skirk"
+      ]
+    },
+    {
+      "name": "塔利雅",
+      "en": "Dahlia",
+      "region": "蒙德",
+      "element": "水",
+      "weapon": "单手剑",
+      "year": 2025,
+      "month": 5,
+      "normal": "箭簇",
+      "book": "诗文",
+      "aliases": [
+        "塔利亚",
+        "塔莉亚",
+        "塔莉娅",
+        "塔利娅",
+        "Dahlia"
+      ]
+    },
+    {
+      "name": "伊涅芙",
+      "en": "Ineffa",
+      "region": "挪德卡莱",
+      "element": "雷",
+      "weapon": "长柄武器",
+      "year": 2025,
+      "month": 4,
+      "normal": "哨子",
+      "book": "纷争",
+      "aliases": [
+        "Ineffa"
+      ]
+    },
+    {
+      "name": "菈乌玛",
+      "en": "Lauma",
+      "region": "挪德卡莱",
+      "element": "草",
+      "weapon": "法器",
+      "year": 2025,
+      "month": 3,
+      "normal": "执凭",
+      "book": "月光",
+      "aliases": [
+        "拉乌吗",
+        "菈乌吗",
+        "拉乌玛",
+        "鹿女",
+        "Lauma"
+      ]
+    },
+    {
+      "name": "菲林斯",
+      "en": "Flins",
+      "region": "挪德卡莱",
+      "element": "雷",
+      "weapon": "长柄武器",
+      "year": 2025,
+      "month": 10,
+      "normal": "机轴",
+      "book": "浪迹",
+      "aliases": [
+        "楚子航",
+        "执灯人",
+        "直蹬人",
+        "费林斯",
+        "Flins"
+      ]
+    },
+    {
+      "name": "爱诺",
+      "en": "Aino",
+      "region": "挪德卡莱",
+      "element": "水",
+      "weapon": "双手剑",
+      "year": 2025,
+      "month": 9,
+      "normal": "机轴",
+      "book": "乐园",
+      "aliases": [
+        "艾诺",
+        "爱糯",
+        "艾糯",
+        "Aino"
+      ]
+    },
+    {
+      "name": "奈芙尔",
+      "en": "Nefer",
+      "region": "挪德卡莱",
+      "element": "草",
+      "weapon": "法器",
+      "year": 2025,
+      "month": 5,
+      "normal": "执凭",
+      "book": "乐园",
+      "aliases": [
+        "奈芙儿",
+        "奈夫儿",
+        "奈夫尔",
+        "Nefer"
+      ]
+    },
+    {
+      "name": "杜林",
+      "en": "Durin",
+      "region": "蒙德",
+      "element": "火",
+      "weapon": "单手剑",
+      "year": 2025,
+      "month": 3,
+      "normal": "执凭",
+      "book": "诗文",
+      "aliases": [
+        "小火龙",
+        "杜琳",
+        "火龙王",
+        "Durin"
+      ]
+    },
+    {
+      "name": "雅珂达",
+      "en": "Jahoda",
+      "region": "挪德卡莱",
+      "element": "风",
+      "weapon": "弓",
+      "year": 2025,
+      "month": 1,
+      "normal": "机轴",
+      "book": "浪迹",
+      "aliases": [
+        "亚柯达",
+        "雅克达",
+        "雅客达",
+        "雅柯达",
+        "Jahoda"
+      ]
+    },
+    {
+      "name": "哥伦比娅",
+      "en": "Columbina",
+      "region": "挪德卡莱",
+      "element": "水",
+      "weapon": "法器",
+      "year": 2026,
+      "month": 1,
+      "normal": "史莱姆",
+      "book": "月光",
+      "aliases": [
+        "鸽伦比亚",
+        "少女",
+        "哥伦比亚",
+        "Columbina"
+      ]
+    },
+    {
+      "name": "兹白",
+      "en": "Zibai",
+      "region": "未知",
+      "element": "岩",
+      "weapon": "单手剑",
+      "year": 2026,
+      "month": 5,
+      "normal": "执凭",
+      "book": "黄金",
+      "aliases": [
+        "紫白",
+        "白马仙人",
+        "白马",
+        "Zibai"
+      ]
+    },
+    {
+      "name": "叶洛亚",
+      "en": "Illuga",
+      "region": "挪德卡莱",
+      "element": "岩",
+      "weapon": "长柄武器",
+      "year": 2026,
+      "month": 12,
+      "normal": "机轴",
+      "book": "乐园",
+      "aliases": [
+        "叶落呀",
+        "叶洛呀",
+        "叶落亚",
+        "Illuga"
+      ]
+    },
+    {
+      "name": "法尔伽",
+      "en": "Varka",
+      "region": "蒙德",
+      "element": "风",
+      "weapon": "双手剑",
+      "year": 2026,
+      "month": 2,
+      "normal": "机轴",
+      "book": "自由",
+      "aliases": [
+        "大团长",
+        "法尔加",
+        "法儿加",
+        "法儿伽",
+        "Varka"
+      ]
+    },
+    {
+      "name": "洛恩",
+      "en": "Lohen",
+      "region": "蒙德",
+      "element": "冰",
+      "weapon": "长柄武器",
+      "year": 2026,
+      "month": 4,
+      "normal": "箭簇",
+      "book": "抗争",
+      "aliases": [
+        "罗恩",
+        "骑士",
+        "Lohen"
+      ]
+    },
+    {
+      "name": "莉奈娅",
+      "en": "Linnea",
+      "region": "挪德卡莱",
+      "element": "岩",
+      "weapon": "弓",
+      "year": 2026,
+      "month": 5,
+      "normal": "执凭",
+      "book": "浪迹",
+      "aliases": [
+        "严莉莉",
+        "岩莉莉",
+        "岩丽丽",
+        "奈莉娅",
+        "里奈娅",
+        "Linnea"
+      ]
+    },
+    {
+      "name": "尼可",
+      "en": "Nicole",
+      "region": "未知",
+      "element": "火",
+      "weapon": "法器",
+      "year": 2026,
+      "month": 9,
+      "normal": "执凭",
+      "book": "乐园",
+      "aliases": [
+        "妮可",
+        "尼克",
+        "妮克",
+        "大天使",
+        "大仙灵",
+        "小仙灵",
+        "Nicole"
+      ]
+    },
+    {
+      "name": "布伦妮",
+      "en": "Prune",
+      "region": "蒙德",
+      "element": "风",
+      "weapon": "法器",
+      "year": 2026,
+      "month": 11,
+      "normal": "鸦印",
+      "book": "抗争",
+      "aliases": [
+        "布伦尼",
+        "紫色卷心菜",
+        "紫白菜",
+        "小魔女",
+        "紫包菜",
+        "Prune"
+      ]
+    },
+    {
+      "name": "桑多涅",
+      "en": "Sandrone",
+      "region": "至冬",
+      "element": "冰",
+      "weapon": "双手剑",
+      "year": 2026,
+      "month": 1,
+      "normal": "机轴",
+      "book": "浪迹",
+      "aliases": [
+        "木偶",
+        "布偶",
+        "布偶猫",
+        "Sandrone"
+      ]
+    },
+    {
+      "name": "米提亚",
+      "en": "Mitya",
+      "region": "至冬",
+      "element": "雷",
+      "weapon": "法器",
+      "year": 2026,
+      "month": 2,
+      "normal": "嵌合",
+      "book": "慈爱",
+      "aliases": [
+        "Mitya"
+      ]
+    },
+    {
+      "name": "瓦列里",
+      "en": "Valeriy",
+      "region": "至冬",
+      "element": "雷",
+      "weapon": "单手剑",
+      "year": 2026,
+      "month": 3,
+      "normal": "幻晶",
+      "book": "荣光",
+      "aliases": [
+        "Valeriy"
+      ]
+    },
+    {
+      "name": "沃雅妮莎",
+      "en": "Vodyanitsa",
+      "region": "至冬",
+      "element": "水",
+      "weapon": "法器",
+      "year": 2026,
+      "month": 3,
+      "normal": "嵌合",
+      "book": "坚忍",
+      "aliases": [
+        "Vodyanitsa"
+      ]
+    },
+    {
+      "name": "薇斯纳",
+      "en": "Vesna",
+      "region": "至冬",
+      "element": "风",
+      "weapon": "单手剑",
+      "year": 2026,
+      "month": 2,
+      "normal": "幻晶",
+      "book": "荣光",
+      "aliases": [
+        "Vesna"
+      ]
+    },
+    {
+      "name": "达妮卡",
+      "en": "Danica",
+      "region": "至冬",
+      "element": "雷",
+      "weapon": "双手剑",
+      "year": 2026,
+      "month": 4,
+      "normal": "幻晶",
+      "book": "荣光",
+      "aliases": [
+        "Danica"
+      ]
+    },
+    {
+      "name": "阿罗夏",
+      "en": "Alyosha",
+      "region": "至冬",
+      "element": "雷",
+      "weapon": "长柄武器",
+      "year": 2026,
+      "month": 2,
+      "normal": "嵌合",
+      "book": "坚忍",
+      "aliases": [
+        "Alyosha"
+      ]
+    },
+    {
+      "name": "安娜丝塔夏",
+      "en": "Anastasya",
+      "region": "至冬",
+      "element": "冰",
+      "weapon": "弓",
+      "year": 2026,
+      "month": 12,
+      "normal": "嵌合",
+      "book": "慈爱",
+      "aliases": [
+        "Anastasya"
+      ]
+    },
+    {
+      "name": "奥黛塔",
+      "en": "Odette",
+      "region": "至冬",
+      "element": "冰",
+      "weapon": "单手剑",
+      "year": 2026,
+      "month": 2,
+      "normal": "幻晶",
+      "book": "慈爱",
+      "aliases": [
+        "Odette"
+      ]
+    }
+  ]
+}

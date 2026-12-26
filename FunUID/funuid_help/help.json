@@ -1076,5 +1076,45 @@
         "need_sk": false
       }
     ]
+  },
+  "猜原神": {
+    "desc": "按地区、元素、武器、上线年份、生日月份、普通材料、天赋书七项线索猜原神角色；群聊共用进度、私聊单独开局，每局默认 10 次有效机会，猜中得积分",
+    "data": [
+      {
+        "eg": "#猜原神",
+        "name": "开局 / 查看进度",
+        "need_admin": false,
+        "need_ck": false,
+        "need_sk": false
+      },
+      {
+        "eg": "#我猜原神是 瑶瑶",
+        "name": "提交猜测（支持别名）",
+        "need_admin": false,
+        "need_ck": false,
+        "need_sk": false
+      },
+      {
+        "eg": "#结束猜原神",
+        "name": "结束并揭晓答案",
+        "need_admin": false,
+        "need_ck": false,
+        "need_sk": false
+      },
+      {
+        "eg": "#猜原神帮助",
+        "name": "玩法帮助",
+        "need_admin": false,
+        "need_ck": false,
+        "need_sk": false
+      },
+      {
+        "eg": "#猜原神战绩",
+        "name": "查看我的战绩",
+        "need_admin": false,
+        "need_ck": false,
+        "need_sk": false
+      }
+    ]
   }
 }
