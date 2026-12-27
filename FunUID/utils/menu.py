@@ -17,24 +17,44 @@ MINIGAME_GROUPS: Sequence[Tuple[str, Sequence[Feature]]] = (
     ('⚡ 反应抢答', (('找守岸人', '找守岸人'), ('24点', '24点'), ('成语接龙', '成语接龙'))),
     ('❓ 知识问答', (('每日一题', '每日一题'), ('公式题', '每日一题公式'), ('手性碳', '手性碳'))),
     ('🧭 趣味测试', (('趣味测试', '趣味测试'),)),
-    ('🧩 角色猜谜', (('猜鸣潮', '猜鸣潮'), ('猜原神', '猜原神'))),
 )
+_MENU_SHORTCUTS: Sequence[Tuple[str, str]] = (
+    ('小游戏', '小游戏菜单'),
+    ('猜角色菜单', '猜角色菜单'),
+    ('趣味测试', '趣味测试'),
+    ('手性碳', '手性碳'),
+    ('每日一题', '每日一题'),
+    ('签到', '签到'),
+    ('商店', '商店'),
+    ('我的积分', '我的积分'),
+    ('我的进度', '首页'),
+)
+_MENU_GRID_COLS = 3
 def _rows(features: Sequence[Feature], per_row: int=3) -> List[List]:
     rows: List[List] = []
     for index in range(0, len(features), per_row):
         chunk = features[index:index + per_row]
         rows.append([btn(label, command) for label, command in chunk])
     return rows
+def _shortcut_grid() -> str:
+    items = list(_MENU_SHORTCUTS)
+    rows: List[List[Tuple[str, str]]] = [
+        items[i:i + _MENU_GRID_COLS] for i in range(0, len(items), _MENU_GRID_COLS)
+    ]
+    widths: List[int] = []
+    for col in range(_MENU_GRID_COLS):
+        col_labels = [row[col][0] for row in rows if col < len(row)]
+        widths.append(max((len(label) for label in col_labels), default=0))
+    lines: List[str] = []
+    for row in rows:
+        cells: List[str] = []
+        for col, (label, command) in enumerate(row):
+            pad = '　' * max(0, widths[col] - len(label))
+            cells.append(f'{inline_md(label, command)}{pad}')
+        lines.append(' | '.join(cells))
+    return '\n\n'.join(lines)
 def menu_messages() -> List[Message]:
-    shortcuts = ' · '.join((
-        inline_md('🎮 小游戏', '小游戏菜单'),
-        inline_md('🧭 趣味测试', '趣味测试'),
-        inline_md('📅 签到', '签到'),
-        inline_md('🛒 商店', '商店'),
-        inline_md('⭐ 我的积分', '我的积分'),
-        inline_md('🏠 我的进度', '首页'),
-    ))
-    content = f'## 🎏 娱乐菜单\n{shortcuts}'
+    content = f'## 🎏 娱乐菜单\n\n{_shortcut_grid()}'
     rows = [
         [btn('🎣 钓鱼', '抛竿'), btn('🪷 电子木鱼', '木鱼'), btn('📅 每日签到', '签到')],
         [btn('🐷 今日小猪', '今日小猪'), btn('🔮 今日超能力', '今日超能力')],
@@ -51,3 +71,9 @@ def minigame_menu_messages() -> List[Message]:
     rows[-1].append(btn('娱乐菜单', '娱乐菜单'))
     content = '\n'.join(['## 🎮 小游戏菜单', '', descriptions, '', '点按钮直接开局。'])
     return panel(with_feedback(content), rows)
+def guess_menu_messages() -> List[Message]:
+    rows = [
+        [btn('🌊 猜鸣潮', '猜鸣潮'), btn('🍪 猜原神', '猜原神')],
+        [btn('🎮 小游戏菜单', '小游戏菜单'), btn('🏠 娱乐菜单', '娱乐菜单')],
+    ]
+    return panel(with_feedback('## 🎏 猜角色菜单'), rows)

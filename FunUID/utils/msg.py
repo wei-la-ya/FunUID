@@ -205,7 +205,8 @@ def with_image_bottom(image: Optional[bytes], messages: Sequence[Message]) -> Li
             others.append(item)
     out: List[Message] = list(heads)
     if texts:
-        out.append(Message(type='text', data='\n'.join(texts) + '\n'))
+        body = '\n'.join(texts)
+        out.append(Message(type='text', data=_with_no_btn(f'{body}\n')))
     out.append(_image_msg(image))
     out.extend(others)
     return _finish(out)

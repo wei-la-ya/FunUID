@@ -1116,5 +1116,17 @@
         "need_sk": false
       }
     ]
+  },
+  "猜角色菜单": {
+    "desc": "猜角色玩法入口菜单：集中收纳猜鸣潮与猜原神",
+    "data": [
+      {
+        "eg": "#猜角色菜单",
+        "name": "打开猜角色菜单",
+        "need_admin": false,
+        "need_ck": false,
+        "need_sk": false
+      }
+    ]
   }
 }
