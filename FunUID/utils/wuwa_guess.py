@@ -365,7 +365,7 @@ def _play_tip(body: str) -> List[Message]:
 
 
 def _again_rows() -> List[List]:
-    return [[btn('再来一局', '猜鸣潮'), btn('五子棋', '五子棋'), btn('猜鸣潮战绩', '猜鸣潮战绩')],
+    return [[btn('再来一局', '猜鸣潮'), btn('猜鸣潮战绩', '猜鸣潮战绩')],
         [btn('娱乐菜单', '娱乐菜单')]]
 
 
