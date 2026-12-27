@@ -10,7 +10,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, tip, panel, cmd_text, at_panel_head
+from ..utils.msg import btn, tip, panel, cmd_text
 from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.cooldown import RoundCooldown
@@ -123,21 +123,19 @@ def _next_text(prev: str, homo: bool) -> str:
     if homo:
         return f'接『{last_char}』字（同音 {last_syl} 也可）开头'
     return f'接『{last_char}』字开头'
-def _at_tip(content: str, rows, user_id: str, group_chat: bool) -> List[Message]:
-    at, at_msgs = at_panel_head(user_id, group_chat)
-    return at_msgs + tip(f'{at}{content}', rows)
-def _at_panel(content: str, rows, user_id: str, group_chat: bool) -> List[Message]:
-    at, at_msgs = at_panel_head(user_id, group_chat)
-    return at_msgs + panel(f'{at}{content}', rows)
+def _msg_tip(content: str, rows, _user_id: str='', _group_chat: bool=True) -> List[Message]:
+    return tip(content, rows)
+def _msg_panel(content: str, rows, _user_id: str='', _group_chat: bool=True) -> List[Message]:
+    return panel(content, rows)
 def _play_rows(with_end: bool=False) -> List[List]:
     rows = [[btn('接龙', '接龙 ', enter=False), btn('提示', '接龙提示')]]
     if with_end:
         rows.append([btn('结束接龙', '结束接龙')])
     return rows
 def _disabled(user_id: str, group_chat: bool) -> List[Message]:
-    return _at_tip('成语接龙功能未开启。', [[btn('娱乐菜单', '娱乐菜单')]], user_id, group_chat)
+    return _msg_tip('成语接龙功能未开启。', [[btn('娱乐菜单', '娱乐菜单')]], user_id, group_chat)
 def _no_round(user_id: str, group_chat: bool) -> List[Message]:
-    return _at_tip(f"当前没有进行中的接龙，发 `{cmd_text('成语接龙')}` 开局。", [[btn('成语接龙', '成语接龙'), btn(
+    return _msg_tip(f"当前没有进行中的接龙，发 `{cmd_text('成语接龙')}` 开局。", [[btn('成语接龙', '成语接龙'), btn(
         '成语接龙排行', '成语接龙排行')]], user_id, group_chat)
 def _cancel(running: Round) -> None:
     TASKS.cancel(running.task)
@@ -152,7 +150,7 @@ async def _expire(running: Round) -> None:
     running.task = None
     messages = _settle(running, f'⏰ {_timeout_seconds()} 秒没人接上，断链了。', running.starter_id)
     if running.bot is not None:
-        await running.bot.send(messages)
+        await running.bot.send(messages, at_sender=running.group_chat)
 def _settle(running: Round, reason: str, at_user_id: str) -> List[Message]:
     _cancel(running)
     COOLDOWN.mark(running.key)
@@ -161,7 +159,7 @@ def _settle(running: Round, reason: str, at_user_id: str) -> List[Message]:
     chain_len = len(running.chain)
     content = '\n'.join(['## 🔗 成语接龙 · 本轮结束', '', f'> {reason}', f'> 本轮最长链：**{chain_len}** 个成语',
         f'> 参与人数：**{len(running.participants)}** 人', f'> 最后一个成语：「{running.chain[-1]}」'])
-    return _at_panel(content, [[btn('再来一局', '成语接龙'), btn('成语接龙排行', '成语接龙排行')], [btn('娱乐菜单',
+    return _msg_panel(content, [[btn('再来一局', '成语接龙'), btn('成语接龙排行', '成语接龙排行')], [btn('娱乐菜单',
         '娱乐菜单')]], at_user_id, running.group_chat)
 async def start(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str, nickname: str='', group_chat: bool=True
     ) -> List[Message]:
@@ -170,22 +168,22 @@ async def start(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str, ni
     key = _key(bot_id, group_id, user_id)
     left = COOLDOWN.left(key)
     if left > 0:
-        return _at_tip(f'⏳ 开局太快了，{int(left) + 1} 秒后再来。', [[btn('成语接龙排行', '成语接龙排行'), btn(
+        return _msg_tip(f'⏳ 开局太快了，{int(left) + 1} 秒后再来。', [[btn('成语接龙排行', '成语接龙排行'), btn(
             '娱乐菜单', '娱乐菜单')]], user_id, group_chat)
     if ROUNDS.get(key) is not None:
         busy = ('⏳ 你还有上一局接龙没结束，先接完这局吧。' if not group_id else
             '⏳ 本群已有一局接龙在进行，先接完这局吧。')
-        return _at_tip(busy, _play_rows(with_end=True), user_id, group_chat)
+        return _msg_tip(busy, _play_rows(with_end=True), user_id, group_chat)
     if key in _PENDING:
-        return _at_tip('⏳ 正在开局，稍等一下再发。', _play_rows(), user_id, group_chat)
+        return _msg_tip('⏳ 正在开局，稍等一下再发。', _play_rows(), user_id, group_chat)
     _PENDING.add(key)
     try:
         words = await idioms()
         if not words:
-            return _at_tip('词库为空，暂时开不了局。', [[btn('娱乐菜单', '娱乐菜单')]], user_id, group_chat)
+            return _msg_tip('词库为空，暂时开不了局。', [[btn('娱乐菜单', '娱乐菜单')]], user_id, group_chat)
         word = _pick_start()
         if word is None:
-            return _at_tip('词库里找不到有后继的起始成语。', [[btn('娱乐菜单', '娱乐菜单')]], user_id, group_chat)
+            return _msg_tip('词库里找不到有后继的起始成语。', [[btn('娱乐菜单', '娱乐菜单')]], user_id, group_chat)
         running = Round(key=key, bot=bot, bot_id=bot_id, group_id=group_id, group_chat=group_chat, starter_id=user_id,
             chain=[word], used={word}, started_at=time.monotonic())
         homo = cfg_bool('idiom_homophone')
@@ -195,7 +193,7 @@ async def start(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str, ni
             f'接它的末字『{last_char}』开头的成语')
         content = '\n'.join(['## 🔗 成语接龙', '', f'起始成语：**{word}**', '',
             f"> {req}，发 `{cmd_text('接龙 成语')}`", f'> 断链限时：**{_timeout_seconds()} 秒**没人接上就结算'])
-        messages = _at_panel(content, _play_rows(with_end=True), user_id, group_chat)
+        messages = _msg_panel(content, _play_rows(with_end=True), user_id, group_chat)
         ROUNDS[key] = running
         _arm(running)
         await track('成语接龙', bot_id)
@@ -212,16 +210,16 @@ async def join(user_id: str, nickname: str, bot_id: str, group_id: str, text: st
         return _no_round(user_id, group_chat)
     word = _normalize(text)
     if not word:
-        return _at_tip(f"🏃 请输入：`{cmd_text('接龙 成语')}`", _play_rows(), user_id, group_chat)
+        return _msg_tip(f"🏃 请输入：`{cmd_text('接龙 成语')}`", _play_rows(), user_id, group_chat)
     words = await idioms()
     if word not in words:
-        return _at_tip(f'❌ 词库里没有这个成语「{word}」，换一个试试。', _play_rows(), user_id, group_chat)
+        return _msg_tip(f'❌ 词库里没有这个成语「{word}」，换一个试试。', _play_rows(), user_id, group_chat)
     if word in running.used:
-        return _at_tip('❌ 这个成语本轮用过了，换一个。', _play_rows(), user_id, group_chat)
+        return _msg_tip('❌ 这个成语本轮用过了，换一个。', _play_rows(), user_id, group_chat)
     prev = running.chain[-1]
     homo = cfg_bool('idiom_homophone')
     if not (word[0] == prev[-1] or (homo and words[word][0] == words[prev][1])):
-        return _at_tip(f'❌ 接不上！{_require(prev, homo)}。', _play_rows(), user_id, group_chat)
+        return _msg_tip(f'❌ 接不上！{_require(prev, homo)}。', _play_rows(), user_id, group_chat)
     running.chain.append(word)
     running.used.add(word)
     running.participants[user_id] = nickname or short_uid(user_id, '选手')
@@ -231,7 +229,7 @@ async def join(user_id: str, nickname: str, bot_id: str, group_id: str, text: st
     _arm(running)
     content = '\n'.join(['✅ 接上了！', '', f'**{word}**', '', f'> 当前链长：**{chain_len}** 个成语',
         f'> {point_line(gain, total)}', f'> 下一个：{_next_text(word, homo)}'])
-    return _at_panel(content, _play_rows(), user_id, group_chat)
+    return _msg_panel(content, _play_rows(), user_id, group_chat)
 async def hint(bot_id: str, group_id: str, user_id: str='', group_chat: bool=True) -> List[Message]:
     if not cfg_bool('idiom_enable'):
         return _disabled(user_id, group_chat)
@@ -244,11 +242,11 @@ async def hint(bot_id: str, group_id: str, user_id: str='', group_chat: bool=Tru
     candidates = _successors(prev, running.used)
     homo = cfg_bool('idiom_homophone')
     if not candidates:
-        return _at_tip(f"💡 暂时找不到可接的成语了，等断链结算或发 `{cmd_text('结束接龙')}`。", [[btn('结束接龙',
+        return _msg_tip(f"💡 暂时找不到可接的成语了，等断链结算或发 `{cmd_text('结束接龙')}`。", [[btn('结束接龙',
             '结束接龙'), btn('接龙', '接龙 ', enter=False)]], user_id, group_chat)
     example = random.choice(candidates)
     content = '\n'.join(['## 💡 接龙提示', '', f'> 当前{_require(prev, homo)}', f'> 示例：**{example}**'])
-    return _at_panel(content, _play_rows(), user_id, group_chat)
+    return _msg_panel(content, _play_rows(), user_id, group_chat)
 async def end(bot_id: str, group_id: str, user_id: str='', group_chat: bool=True) -> List[Message]:
     if not cfg_bool('idiom_enable'):
         return _disabled(user_id, group_chat)

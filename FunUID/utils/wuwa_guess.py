@@ -10,9 +10,10 @@ from dataclasses import field, dataclass
 from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
+from gsuid_core.segment import MessageSegment
 
 from . import gamestore as gs
-from .msg import btn, tip, panel, inline, cmd_text, at_panel_head, text_image_panel
+from .msg import btn, tip, panel, inline, cmd_text, text_image_panel
 from .points import point_line, award_points
 from .adapter import is_rich, can_buttons
 from .cooldown import RoundCooldown
@@ -345,8 +346,10 @@ async def _expire(r: Round, seconds: float) -> None:
     body = '\n'.join(['## 🌊 猜鸣潮', '', f'> {seconds} 秒未继续猜测，本局结束', f'> 答案是 **{r.target.name}**'])
     if r.bot is not None:
         try:
-            msgs = text_image_panel(image, body, _again_rows(), user_id=r.starter_id, group_chat=r.group_chat)
-            await r.bot.send(msgs)
+            msgs = text_image_panel(image, body, _again_rows())
+            # 群共享局 r.bot 可能已被其他猜测者刷新，艾特对象须显式指定开局人而非 r.bot.ev.user_id
+            payload = [MessageSegment.at(r.starter_id)] + msgs if r.group_chat and r.starter_id else msgs
+            await r.bot.send(payload)
         except Exception as exc:
             logger.warning(f'[FunUID] 猜鸣潮超时结算发送失败: {exc}')
 
@@ -382,14 +385,12 @@ def _start_body(sample_name: str, attempts: int) -> str:
 
 
 def _disabled(user_id: str, group_chat: bool) -> List[Message]:
-    at, at_msgs = at_panel_head(user_id, group_chat)
-    return at_msgs + tip(f'{at}猜鸣潮功能未开启。', [[btn('娱乐菜单', '娱乐菜单')]])
+    return tip('猜鸣潮功能未开启。', [[btn('娱乐菜单', '娱乐菜单')]])
 
 
 def _no_round(user_id: str, group_chat: bool) -> List[Message]:
-    at, at_msgs = at_panel_head(user_id, group_chat)
-    body = f'{at}当前没有进行中的猜鸣潮对局，发 `{cmd_text("猜鸣潮")}` 开一局吧~'
-    return at_msgs + tip(body, [[btn('开始游戏', '猜鸣潮'), btn('玩法帮助', '猜鸣潮帮助')]])
+    body = f'当前没有进行中的猜鸣潮对局，发 `{cmd_text("猜鸣潮")}` 开一局吧~'
+    return tip(body, [[btn('开始游戏', '猜鸣潮'), btn('玩法帮助', '猜鸣潮帮助')]])
 
 
 async def start(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str, nickname: str='', group_chat: bool=True
@@ -402,21 +403,19 @@ async def start(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str, ni
         if bot is not None:
             running.bot = bot
         if not running.guesses:
-            at, at_msgs = at_panel_head(user_id, group_chat)
             body = _start_body(running.sample.name, running.attempts)
-            return at_msgs + _play_tip(f'{at}{body}')
+            return _play_tip(body)
         remaining = max(0, running.attempts - len(running.guesses))
         image = await _round_image(running, badge=f'剩余 {remaining} 次')
         body = '\n'.join(['## 🌊 猜鸣潮', '', f'> 对局进行中，还剩 **{remaining}** 次机会'])
-        return text_image_panel(image, body, _play_rows(), user_id=user_id, group_chat=group_chat)
+        return text_image_panel(image, body, _play_rows())
 
     left = COOLDOWN.left(key)
     if left > 0:
-        return gs.cooldown_tip('猜鸣潮', left, user_id, group_chat)
+        return gs.cooldown_tip('猜鸣潮', left)
     chars = await characters()
     if not chars:
-        at, at_msgs = at_panel_head(user_id, group_chat)
-        return at_msgs + tip(f'{at}共鸣者题库为空，暂时开不了局。', [[btn('娱乐菜单', '娱乐菜单')]])
+        return tip('共鸣者题库为空，暂时开不了局。', [[btn('娱乐菜单', '娱乐菜单')]])
 
     running = Round(
         key=key,
@@ -431,9 +430,8 @@ async def start(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str, ni
     )
     running = gs.register(ROUNDS, _cancel, _arm, running, ROUNDS_MAX)
     await track('猜鸣潮', bot_id)
-    at, at_msgs = at_panel_head(user_id, group_chat)
     body = _start_body(running.sample.name, running.attempts)
-    return at_msgs + _play_tip(f'{at}{body}')
+    return _play_tip(body)
 
 
 async def guess(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, group_id: str, text: str,
@@ -446,28 +444,27 @@ async def guess(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
         return _no_round(user_id, group_chat)
     if bot is not None:
         running.bot = bot
-    at, at_msgs = at_panel_head(user_id, group_chat)
     raw = str(text or '').strip()
     res = resolve_name(raw)
 
     if res.kind == 'empty':
-        body = f'{at}想猜哪位共鸣者？点「猜角色」填名字，或发 {cmd_text("我猜鸣潮是 椿")}。'
-        return at_msgs + _play_tip(body)
+        body = f'想猜哪位共鸣者？点「猜角色」填名字，或发 {cmd_text("我猜鸣潮是 椿")}。'
+        return _play_tip(body)
     if res.kind == 'ambiguous':
         names = '、'.join(c.name for c in res.candidates[:8]) + (' 等' if len(res.candidates) > 8 else '')
         if res.rover_hint:
-            body = f'{at}漂泊者按属性分别算，要带上属性：{names}（如 漂泊者(气动) / 风主 / 暗主）。本次不扣次数~'
+            body = f'漂泊者按属性分别算，要带上属性：{names}（如 漂泊者(气动) / 风主 / 暗主）。本次不扣次数~'
         else:
-            body = f'{at}「{raw}」可能指好几位：{names}。写全正式名再猜吧，本次不扣次数~'
-        return at_msgs + _play_tip(body)
+            body = f'「{raw}」可能指好几位：{names}。写全正式名再猜吧，本次不扣次数~'
+        return _play_tip(body)
     if res.kind != 'ok' or res.entry is None:
-        body = f'{at}没找到叫「{raw}」的共鸣者，换个名字、别名或英文名试试（本次不扣次数）~'
-        return at_msgs + _play_tip(body)
+        body = f'没找到叫「{raw}」的共鸣者，换个名字、别名或英文名试试（本次不扣次数）~'
+        return _play_tip(body)
 
     entry = res.entry
     if entry.name in running.guesses:
-        body = f'{at}「{entry.name}」已经猜过了，换一个共鸣者试试（重复不扣次数）~'
-        return at_msgs + _play_tip(body)
+        body = f'「{entry.name}」已经猜过了，换一个共鸣者试试（重复不扣次数）~'
+        return _play_tip(body)
 
     running.guesses.append(entry.name)
     running.participants[user_id] = nickname or short_uid(user_id, '玩家')
@@ -484,7 +481,7 @@ async def guess(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
             '(^▽^) 🎉猜对啦！',
             '\n'.join([f'> 答案：**{entry.name}** · 第 **{used}** 次猜中', f'> {point_line(gain, total_score)}']),
         ])
-        return text_image_panel(image, body, _again_rows(), user_id=user_id, group_chat=group_chat)
+        return text_image_panel(image, body, _again_rows())
 
     remaining = total_attempts - used
     if remaining <= 0:
@@ -493,11 +490,11 @@ async def guess(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
         image = await _round_image(running, reveal=True, badge=f'答案 · {running.target.name}')
         body = '\n'.join(['## 🌊 猜鸣潮', '', '> 机会用完啦，看看答案吧',
             f'> 答案是 **{running.target.name}**，发 `{cmd_text("猜鸣潮")}` 再来一局'])
-        return text_image_panel(image, body, _again_rows(), user_id=user_id, group_chat=group_chat)
+        return text_image_panel(image, body, _again_rows())
 
     image = await _round_image(running, badge=f'剩余 {remaining} 次')
     body = f'( •̀ ω •́ )✧ 还剩{remaining}次机会，继续加油~'
-    return text_image_panel(image, body, _play_rows(), user_id=user_id, group_chat=group_chat)
+    return text_image_panel(image, body, _play_rows())
 
 
 async def end(bot_id: str, group_id: str, user_id: str, group_chat: bool=True) -> List[Message]:
@@ -512,7 +509,7 @@ async def end(bot_id: str, group_id: str, user_id: str, group_chat: bool=True) -
     image = await _round_image(running, reveal=True, badge=f'答案 · {running.target.name}')
     body = '\n'.join(['## 🌊 猜鸣潮', '', f'> 本局已结束，答案是 **{running.target.name}**',
         f'> 本局有效猜测 **{len(running.guesses)}/{running.attempts}** 次'])
-    return text_image_panel(image, body, _again_rows(), user_id=user_id, group_chat=group_chat)
+    return text_image_panel(image, body, _again_rows())
 
 
 async def help_view(user_id: str='', group_chat: bool=False) -> List[Message]:
@@ -528,8 +525,7 @@ async def help_view(user_id: str='', group_chat: bool=False) -> List[Message]:
         '> 线索颜色：绿色相同 · 黄色部分重合 · 红色不同（灰色未知）',
         '> 漂泊者按属性分别算，如 漂泊者(气动) 或 风主',
     ])
-    at, at_msgs = at_panel_head(user_id, group_chat)
-    return at_msgs + _play_tip(f'{at}{content}')
+    return _play_tip(content)
 
 
 async def stats_view(bot_id: str, user_id: str, group_chat: bool=False) -> List[Message]:
@@ -548,6 +544,5 @@ async def stats_view(bot_id: str, user_id: str, group_chat: bool=False) -> List[
     ]
     if played == 0:
         lines.extend(['', f'> 还没有战绩，发 `{cmd_text("猜鸣潮")}` 来一局吧'])
-    at, at_msgs = at_panel_head(user_id, group_chat)
     body = '\n'.join(lines)
-    return at_msgs + panel(f'{at}{body}', [[btn('玩法帮助', '猜鸣潮帮助'), btn('娱乐菜单', '娱乐菜单')]])
+    return panel(body, [[btn('玩法帮助', '猜鸣潮帮助'), btn('娱乐菜单', '娱乐菜单')]])

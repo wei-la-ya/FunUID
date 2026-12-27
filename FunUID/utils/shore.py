@@ -9,11 +9,10 @@ from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, panel, cmd_text, text_msg, with_image, at_panel_head
+from ..utils.msg import btn, panel, cmd_text, text_msg, with_image
 from ..utils.points import point_line, award_points
 from ..utils.recall import drop_round, recall_round
 from ..funuid_config import cfg_int, cfg_bool
-from ..utils.adapter import is_private_context
 from ..utils.cooldown import master_exempt
 from ..utils.playstat import track
 from ..utils.lifecycle import TaskGroup
@@ -111,9 +110,9 @@ async def _reveal(bot: Bot, sid: str) -> None:
         return
     target = round_
     target.sending = True
-    at, at_msgs = at_panel_head(target.user_id, target.group_chat)
     try:
-        ids = await bot.send(at_msgs + panel(f'{at}## 🔍 快速找出守岸人！', _grid_rows(target)), wait_recall=True)
+        ids = await bot.send(panel('## 🔍 快速找出守岸人！', _grid_rows(target)), at_sender=target.group_chat,
+            wait_recall=True)
     except Exception as exc:
         logger.warning(f'[FunUID] 守岸人方格发送失败: {exc}')
         target.reveal_event.set()
@@ -152,7 +151,7 @@ async def _timeout(bot: Bot, sid: str) -> None:
     image, messages = await _settle(round_, win=False, elapsed=round_.deadline_ms, reason='timeout')
     bot_to_use = round_.bot or bot
     if messages:
-        await bot_to_use.send(with_image(image, messages))
+        await bot_to_use.send(with_image(image, messages), at_sender=round_.group_chat)
     EXPIRED[round_.sid] = (round_.user_id, round_.bot_id, time.monotonic() + EXPIRED_TTL)
     for stale in [sid for sid, item in EXPIRED.items() if item[2] < time.monotonic()]:
         EXPIRED.pop(stale, None)
@@ -196,8 +195,7 @@ async def _settle(round_: Round, win: bool, elapsed: int, reason: str, wrong_nam
     else:
         panel_lines = [f'> {hint}', f'> {requirement}', f'> {deduction_line}',
             f'> 守岸人战绩分 **-{_penalty()}**，当前 **{row.score}**', f'> 冷却 {cooldown} 秒']
-    at, at_msgs = at_panel_head(round_.user_id, round_.group_chat)
-    messages = at_msgs + panel(f'{at}' + '\n'.join(panel_lines), [[btn('🏆 排行', '守岸人排行'), btn('再来一次',
+    messages = panel('\n'.join(panel_lines), [[btn('🏆 排行', '守岸人排行'), btn('再来一次',
         '找守岸人')]])
     return (None, messages)
 async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, group_id: str, group_chat: bool=True
@@ -223,36 +221,34 @@ async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
     if bot is not None:
         round_.tasks.append(TASKS.schedule(_reveal(bot, sid)))
         round_.tasks.append(TASKS.schedule(_timeout(bot, sid)))
-    at, at_msgs = at_panel_head(user_id, group_chat)
-    announcement = at_msgs + [text_msg(
-        f'{at}0 - {_delay_max()}秒内随机出现{SLOTS}名角色，其中有一名守岸人，快速找到她并点击')]
+    announcement = [text_msg(
+        f'0 - {_delay_max()}秒内随机出现{SLOTS}名角色，其中有一名守岸人，快速找到她并点击')]
     if bot is None:
         return announcement
     round_.sent_wall = time.time()
-    ids = await bot.send(announcement, wait_recall=True)
+    ids = await bot.send(announcement, at_sender=group_chat, wait_recall=True)
     if ids:
         round_.message_ids.extend(ids)
     return []
 async def click(sid: str, nonce: str, name: str, user_id: str, bot_id: str, enforce_owner: bool=True) -> Tuple[Optional[
     bytes], List[Message]]:
     arrival = time.monotonic()
-    at, at_msgs = at_panel_head(user_id, not is_private_context())
     round_ = ROUNDS.get(sid)
     if round_ is None or round_.done:
         expired = EXPIRED.get(sid)
         if expired is not None and expired[2] >= time.monotonic():
             EXPIRED.pop(sid, None)
-            return (None, at_msgs + panel(
-                f"{at}⏰ 这局已经超时结束了，守岸人早就跑了。\n\n发 `{cmd_text('找守岸人')}` 再来一次。", [[btn(
+            return (None, panel(
+                f"⏰ 这局已经超时结束了，守岸人早就跑了。\n\n发 `{cmd_text('找守岸人')}` 再来一次。", [[btn(
                 '🏆 排行', '守岸人排行'), btn('再来一次', '找守岸人')]]))
-        return (None, at_msgs + panel(f"{at}这局已经结束了，发 `{cmd_text('找守岸人')}` 再来一次。", [[btn('🏆 排行',
+        return (None, panel(f"这局已经结束了，发 `{cmd_text('找守岸人')}` 再来一次。", [[btn('🏆 排行',
             '守岸人排行'), btn('再来一次', '找守岸人')]]))
     if not secrets.compare_digest(round_.nonce, nonce):
         return (None, [])
     if round_.done:
         return (None, [])
     if enforce_owner and round_.user_id != user_id:
-        return (None, at_msgs + panel(f'{at}⚠️ 这不是你的回合，你不能替他点。', [[btn('找守岸人', '找守岸人')]]))
+        return (None, panel('⚠️ 这不是你的回合，你不能替他点。', [[btn('找守岸人', '找守岸人')]]))
     if not round_.revealed and round_.sending:
         try:
             await asyncio.wait_for(round_.reveal_event.wait(), timeout=11.0)
@@ -260,11 +256,11 @@ async def click(sid: str, nonce: str, name: str, user_id: str, bot_id: str, enfo
             pass
         round_ = ROUNDS.get(sid)
         if round_ is None or round_.done:
-            return (None, at_msgs + panel(f"{at}这局已经结束了，发 `{cmd_text('找守岸人')}` 再来一次。", [[btn(
+            return (None, panel(f"这局已经结束了，发 `{cmd_text('找守岸人')}` 再来一次。", [[btn(
                 '🏆 排行', '守岸人排行'), btn('再来一次', '找守岸人')]]))
     if not round_.revealed:
         if round_.sending:
-            return (None, at_msgs + panel(f'{at}方格还在路上，稍等一秒再点。', [[btn('🏆 排行', '守岸人排行')]]))
+            return (None, panel('方格还在路上，稍等一秒再点。', [[btn('🏆 排行', '守岸人排行')]]))
         _drop(round_)
         image, messages = await _settle(round_, win=False, elapsed=0, reason='early')
         return (image, messages)
@@ -309,11 +305,10 @@ async def rank(bot_id: str, user_id: str='', nickname: str='') -> List[Message]:
     return delivery.messages if delivery.image is None else delivery.messages
 async def stats(user_id: str, bot_id: str, nickname: str) -> List[Message]:
     row = await FunShoreScore.get_score(user_id, bot_id)
-    at, at_msgs = at_panel_head(user_id, not is_private_context())
     if row is None:
-        return at_msgs + panel(f"{at}还没玩过找守岸人，发 `{cmd_text('找守岸人')}` 试试。", [[btn('找守岸人', '找守岸人'
+        return panel(f"还没玩过找守岸人，发 `{cmd_text('找守岸人')}` 试试。", [[btn('找守岸人', '找守岸人'
             ), btn('排行榜', '守岸人排行')]])
-    content = '\n'.join([f'{at}## 🎯 守岸人战绩', '', f'> 守岸人战绩分：**{row.score}**',
+    content = '\n'.join(['## 🎯 守岸人战绩', '', f'> 守岸人战绩分：**{row.score}**',
         f'> 成功：**{row.success}** 次\u3000失败：**{row.failed}** 次', f'> 最快：**{_fmt_ms(row.best_ms)}**' if row
         .best_ms else '> 最快：暂无成功记录', '', f'> 冷却 {_cooldown_seconds()} 秒 / 局'])
-    return at_msgs + panel(content, [[btn('找守岸人', '找守岸人'), btn('排行榜', '守岸人排行')]])
+    return panel(content, [[btn('找守岸人', '找守岸人'), btn('排行榜', '守岸人排行')]])

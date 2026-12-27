@@ -7,7 +7,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
 from . import gamestore as gs
-from .msg import btn, tip, panel, inline, cmd_text, inline_md, at_panel_head
+from .msg import btn, tip, panel, inline, cmd_text, inline_md
 from .points import pay_points
 from .adapter import is_rich
 from .cooldown import RoundCooldown
@@ -134,15 +134,15 @@ def _hint() -> str:
     if is_rich():
         return '点格子落子'
     return f"发 {cmd_text('井字棋')} 加格子里的数字落子"
-def _cooldown_tip(left: float, user_id: str='', group_chat: bool=True) -> List[Message]:
-    return gs.cooldown_tip('井字棋', left, user_id, group_chat)
-def _view(board: List[str], note: str='', again: bool=False, user_id: str='', group_chat: bool=True) -> List[Message]:
-    at, at_msgs = at_panel_head(user_id, group_chat)
-    content = f'{at}## 井字棋（你 {USR} · 系统 {SYS}）\n\n{board_text(board, live=not again, private=not group_chat)}'
+def _cooldown_tip(left: float, user_id: str='', group_chat: bool=True) -> Tuple[List[Message], bool]:
+    return (gs.cooldown_tip('井字棋', left), group_chat)
+def _view(board: List[str], note: str='', again: bool=False, user_id: str='', group_chat: bool=True) -> Tuple[
+    List[Message], bool]:
+    content = f'## 井字棋（你 {USR} · 系统 {SYS}）\n\n{board_text(board, live=not again, private=not group_chat)}'
     if note:
         content += f'\n\n{note}'
     rows = [[btn('再来一局', '井字棋')]] if again else []
-    return at_msgs + panel(content, rows)
+    return (panel(content, rows), group_chat)
 def parse_cell(text: str) -> int:
     arg = str(text or '').strip().translate(_FULLWIDTH)
     if len(arg) == 1 and arg in '123456789':
@@ -157,23 +157,23 @@ def _start(key: Tuple[str, str], bot: Bot, group_chat: bool=True) -> Game:
     game = Game(key=key, board=board, bot=bot, group_chat=group_chat)
     return gs.register(GAMES, _cancel, _arm, game, _GAMES_MAX)
 async def _hint_move(bot_id: str, user_id: str, key: Tuple[str, str], group_chat: bool, group_id: str=''
-    ) -> List[Message]:
+    ) -> Tuple[List[Message], bool]:
     price = max(0, cfg_int('point_hint_tictactoe'))
     if price <= 0:
-        return tip('井字棋提示未开启。', [[btn('继续下棋', '井字棋'), btn('娱乐菜单', '娱乐菜单')]])
+        return (tip('井字棋提示未开启。', [[btn('继续下棋', '井字棋'), btn('娱乐菜单', '娱乐菜单')]]), False)
     game = GAMES.get(key)
     if game is None:
-        return tip(f"先发 `{cmd_text('井字棋')}` 开一局再用提示。", [[btn('开始一局', '井字棋')]])
+        return (tip(f"先发 `{cmd_text('井字棋')}` 开一局再用提示。", [[btn('开始一局', '井字棋')]]), False)
     index = suggest_move(game.board, USR)
     if index < 0:
-        return tip('棋盘已经满了。', [[btn('再来一局', '井字棋')]])
+        return (tip('棋盘已经满了。', [[btn('再来一局', '井字棋')]]), False)
     ok, remain, err = await pay_points(user_id, bot_id, group_id, price, '井字棋提示')
     if not ok:
-        return tip(err, [[btn('我的积分', '我的积分'), btn('签到', '签到')]])
+        return (tip(err, [[btn('我的积分', '我的积分'), btn('签到', '签到')]]), False)
     return _view(game.board, f'💡 推荐下在 **第 {index + 1} 格**（积分 -{price}，余 {remain}）', user_id=user_id,
         group_chat=group_chat)
 async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True, group_id: str=''
-    ) -> List[Message]:
+    ) -> Tuple[List[Message], bool]:
     key = (bot_id, user_id)
     arg = str(text or '').strip()
     if not arg:
@@ -185,8 +185,7 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
         return await _hint_move(bot_id, user_id, key, group_chat, group_id)
     cell = parse_cell(arg)
     if not cell:
-        at, at_msgs = at_panel_head(user_id, group_chat)
-        return at_msgs + tip(f'{at}格子编号是 1~9。', [[btn('落子', '井字棋 ', enter=False)]])
+        return (tip('格子编号是 1~9。', [[btn('落子', '井字棋 ', enter=False)]]), group_chat)
     game = GAMES.get(key)
     if game is None:
         left = _COOLDOWN.left(key)

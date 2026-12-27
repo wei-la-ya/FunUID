@@ -11,9 +11,8 @@ from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from .msg import btn, tip, panel, at_head, cmd_text, with_image, at_panel_head
+from .msg import btn, tip, panel, cmd_text, with_image
 from .points import award_points
-from .adapter import is_rich
 from .playstat import track
 from .lifecycle import TaskGroup
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
@@ -86,12 +85,13 @@ def _prompt(region_count: int) -> str:
         f"发 `{cmd_text('手性碳答 区域代号')}` 作答，多个用逗号隔开（如 `{cmd_text('手性碳答 B3,D3')}" f"`）。"]
     lines.append(f'提示：本图共有 **{region_count}** 块手性碳区域。')
     return '\n'.join(lines)
-async def start(bot: Bot, bot_id: str, group_id: str, user_id: str) -> List[Message]:
+async def start(bot: Bot, bot_id: str, group_id: str, user_id: str) -> Tuple[List[Message], bool]:
     if not cfg_bool('chiral_enable'):
-        return tip('手性碳猜谜未开启。', [[btn('娱乐菜单', '娱乐菜单')]])
+        return (tip('手性碳猜谜未开启。', [[btn('娱乐菜单', '娱乐菜单')]]), False)
     question = await fetch_question()
     if question is None:
-        return tip('手性碳题库接口暂时不可用，稍后再试。', [[btn('手性碳', '手性碳'), btn('娱乐菜单', '娱乐菜单')]])
+        return (tip('手性碳题库接口暂时不可用，稍后再试。',
+            [[btn('手性碳', '手性碳'), btn('娱乐菜单', '娱乐菜单')]]), False)
     image, answer = question
     key = _key(bot_id, group_id, user_id)
     if len(ROUNDS) > _ROUNDS_MAX:
@@ -100,13 +100,13 @@ async def start(bot: Bot, bot_id: str, group_id: str, user_id: str) -> List[Mess
     active = ROUNDS.get(key)
     if active is not None and (not active.done):
         scope = '本群' if group_id else '你'
-        return tip(f'{scope}已有一局手性碳进行中，答完或超时后才能开新局。', [[btn('娱乐菜单', '娱乐菜单')]])
+        return (tip(f'{scope}已有一局手性碳进行中，答完或超时后才能开新局。', [[btn('娱乐菜单', '娱乐菜单')]]), False)
     round_ = Round(regions=set(answer), image=image, bot=bot, started_at=time.monotonic())
     ROUNDS[key] = round_
     await track('手性碳', bot_id)
     TASKS.schedule(_expire(key, round_))
-    head = at_head(user_id, is_rich()) if group_id else []
-    return with_image(image, head + panel(_prompt(len(answer)), [[btn('答', '手性碳答 ', action=2, enter=False)]]))
+    return (with_image(image, panel(_prompt(len(answer)), [[btn('答', '手性碳答 ', action=2, enter=False)]])), bool(
+        group_id))
 async def _expire(key: Tuple[str, str, str], round_: Round) -> None:
     await asyncio.sleep(_timeout_seconds())
     if ROUNDS.get(key) is not round_ or round_.done:
@@ -119,14 +119,13 @@ async def _expire(key: Tuple[str, str, str], round_: Round) -> None:
             '再来一局', '手性碳'), btn('娱乐菜单', '娱乐菜单')]]))
 async def answer(bot: Bot, bot_id: str, group_id: str, user_id: str, text: str) -> List[Message]:
     key = _key(bot_id, group_id, user_id)
-    at, at_msgs = at_panel_head(user_id, bool(group_id))
     round_ = ROUNDS.get(key)
     if round_ is None or round_.done:
-        return at_msgs + tip(f"{at}没有进行中的手性碳对局，发 `{cmd_text('手性碳')}` 开一局。", [[btn('手性碳', '手性碳'
+        return tip(f"没有进行中的手性碳对局，发 `{cmd_text('手性碳')}` 开一局。", [[btn('手性碳', '手性碳'
             )]])
     picked = normalize(text)
     if not picked:
-        return at_msgs + tip(f"{at}用法：`{cmd_text('手性碳答 B3')}` 或 `{cmd_text('手性碳答 B3,D3')}`。", [[btn(
+        return tip(f"用法：`{cmd_text('手性碳答 B3')}` 或 `{cmd_text('手性碳答 B3,D3')}`。", [[btn(
             '手性碳', '手性碳')]])
     round_.attempts += 1
     hard = cfg_bool('chiral_hard')
@@ -135,7 +134,7 @@ async def answer(bot: Bot, bot_id: str, group_id: str, user_id: str, text: str) 
         ROUNDS.pop(key, None)
         gain, total = await award_points(user_id, bot_id, group_id, max(0, cfg_int('chiral_reward')))
         elapsed = int(time.monotonic() - round_.started_at)
-        return at_msgs + panel(f'{at}' + '\n'.join(['## 🧪 答对了！', '',
+        return panel('\n'.join(['## 🧪 答对了！', '',
             f"> 手性碳区域：**{'、'.join(sorted(round_.regions))}**", f'> 用时 **{elapsed} 秒**',
             f'> 积分 **+{gain}**（当前 {total}）']), [[btn('再来一局', '手性碳'), btn('积分榜', '积分榜')], [btn(
             '娱乐菜单', '娱乐菜单')]])
@@ -143,8 +142,8 @@ async def answer(bot: Bot, bot_id: str, group_id: str, user_id: str, text: str) 
     if remaining <= 0:
         round_.done = True
         ROUNDS.pop(key, None)
-        return at_msgs + panel(f'{at}' + '\n'.join(['## 🧪 次数用完了', '',
+        return panel('\n'.join(['## 🧪 次数用完了', '',
             f"> 正确答案：**{'、'.join(sorted(round_.regions))}**"]), [[btn('再来一局', '手性碳'), btn('娱乐菜单',
             '娱乐菜单')]])
-    return at_msgs + tip(f'{at}❌ 不对哦，还剩 **{remaining}** 次机会。', [[btn('手性碳', '手性碳'), btn('娱乐菜单',
+    return tip(f'❌ 不对哦，还剩 **{remaining}** 次机会。', [[btn('手性碳', '手性碳'), btn('娱乐菜单',
         '娱乐菜单')]])

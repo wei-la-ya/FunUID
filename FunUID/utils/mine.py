@@ -9,10 +9,9 @@ from gsuid_core.models import Message
 from gsuid_core.message_models import Button
 
 from . import gamestore as gs
-from .msg import btn, tip, panel, at_head, cmd_text, with_image, at_panel_head
+from .msg import btn, tip, panel, cmd_text, with_image
 from .points import pay_points, point_line, award_points
 from .recall import MsgId, recall
-from .adapter import is_rich
 from .cooldown import RoundCooldown
 from .playstat import track
 from .lifecycle import TaskGroup
@@ -114,7 +113,7 @@ def _start(key: Tuple[str, str], bot: Bot, group_chat: bool, size: int, nickname
         group_id=group_id)
     return gs.register(GAMES, _cancel, _arm, game, _GAMES_MAX)
 def _cooldown_tip(left: float, user_id: str='', group_chat: bool=True) -> List[Message]:
-    return gs.cooldown_tip('扫雷', left, user_id, group_chat)
+    return gs.cooldown_tip('扫雷', left)
 def _open_button() -> Button:
     return btn('翻开', '扫雷 ', enter=False)
 def _flag_button() -> Button:
@@ -131,9 +130,9 @@ async def _send_board(game: Game, note: str, again: bool=False, reveal: bool=Fal
         rows = [[btn('再来一局', '扫雷'), btn('扫雷排行', '扫雷排行'), btn('娱乐菜单', '娱乐菜单')]]
     else:
         rows = [[_open_button(), _flag_button(), btn('重开', '扫雷')]]
-    head = at_head(game.key[1], is_rich()) if game.group_chat else []
-    messages: List[Message] = with_image(image, head + panel(f'## 💣 扫雷 {game.size}×{game.size}\n\n{note}', rows))
-    gs.remember_ids(LAST_IDS, game.key, await bot.send(messages, wait_recall=True), _GAMES_MAX)
+    messages: List[Message] = with_image(image, panel(f'## 💣 扫雷 {game.size}×{game.size}\n\n{note}', rows))
+    sent = await bot.send(messages, at_sender=game.group_chat, wait_recall=True)
+    gs.remember_ids(LAST_IDS, game.key, sent, _GAMES_MAX)
 async def _settle_win(game: Game, prefix: str='') -> None:
     duration_ms = max(1, int((time.monotonic() - game.started_at) * 1000))
     user_id, bot_id = (game.key[1], game.key[0])
@@ -150,14 +149,14 @@ async def _settle_win(game: Game, prefix: str='') -> None:
     await _send_board(game, prefix + '🎉 通关！所有非雷格都翻开了。\n\n' + '\n'.join(lines), again=True)
 async def _hint(bot: Bot, bot_id: str, user_id: str, group_chat: bool, group_id: str='') -> None:
     key = (bot_id, user_id)
-    at, at_msgs = at_panel_head(user_id, group_chat)
     price = max(0, cfg_int('point_hint_mine'))
     if price <= 0:
-        await bot.send(at_msgs + tip(f'{at}扫雷提示未开启。', [[_open_button(), _flag_button()]]))
+        await bot.send(tip('扫雷提示未开启。', [[_open_button(), _flag_button()]]), at_sender=group_chat)
         return
     game = GAMES.get(key)
     if game is None:
-        await bot.send(at_msgs + tip(f"{at}先发 `{cmd_text('扫雷')}` 开一局再用提示。", [[btn('开始扫雷', '扫雷')]]))
+        await bot.send(tip(f"先发 `{cmd_text('扫雷')}` 开一局再用提示。", [[btn('开始扫雷', '扫雷')]]),
+            at_sender=group_chat)
         return
     total = game.size * game.size
     if game.placed:
@@ -165,12 +164,12 @@ async def _hint(bot: Bot, bot_id: str, user_id: str, group_chat: bool, group_id:
     else:
         pool = [i for i in range(total) if game.board[i] == HIDDEN]
     if not pool:
-        await bot.send(at_msgs + tip(f'{at}没有可提示的格子了。', [[_open_button()]]))
+        await bot.send(tip('没有可提示的格子了。', [[_open_button()]]), at_sender=group_chat)
         return
     index = random.choice(pool)
     ok, remain, err = await pay_points(user_id, bot_id, group_id, price, '扫雷提示')
     if not ok:
-        await bot.send(at_msgs + tip(f'{at}{err}', [[btn('我的积分', '我的积分'), btn('签到', '签到')]]))
+        await bot.send(tip(err, [[btn('我的积分', '我的积分'), btn('签到', '签到')]]), at_sender=group_chat)
         return
     game.bot = bot
     if not game.placed:
@@ -190,14 +189,13 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
     ) -> None:
     key = (bot_id, user_id)
     arg = str(text or '').strip()
-    at, at_msgs = at_panel_head(user_id, group_chat)
     if not cfg_bool('mine_enable'):
-        await bot.send(at_msgs + tip(f'{at}扫雷未开启。', [[btn('娱乐菜单', '娱乐菜单')]]))
+        await bot.send(tip('扫雷未开启。', [[btn('娱乐菜单', '娱乐菜单')]]), at_sender=group_chat)
         return
     if not arg:
         left = _COOLDOWN.left(key)
         if left > 0:
-            await bot.send(_cooldown_tip(left, user_id, group_chat))
+            await bot.send(_cooldown_tip(left, user_id, group_chat), at_sender=group_chat)
             return
         game = _start(key, bot, group_chat, _size(), nickname, group_id)
         await _send_board(game, f"首翻安全，发 `{cmd_text('扫雷 E5')}` 翻开，`{cmd_text('标旗 E5')}` 标旗")
@@ -209,13 +207,13 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
     size = game.size if game is not None else _size()
     spot = parse_coord(arg, size)
     if spot is None:
-        await bot.send(at_msgs + tip(f"{at}坐标是 A1 ~ {COLS[size - 1]}{size}，例如 `{cmd_text('扫雷 E5')}`。", [[
-            _open_button(), _flag_button()]]))
+        await bot.send(tip(f"坐标是 A1 ~ {COLS[size - 1]}{size}，例如 `{cmd_text('扫雷 E5')}`。", [[
+            _open_button(), _flag_button()]]), at_sender=group_chat)
         return
     if game is None:
         left = _COOLDOWN.left(key)
         if left > 0:
-            await bot.send(_cooldown_tip(left, user_id, group_chat))
+            await bot.send(_cooldown_tip(left, user_id, group_chat), at_sender=group_chat)
             return
         game = _start(key, bot, group_chat, size, nickname, group_id)
     game.bot = bot
@@ -223,13 +221,13 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
     index = row * size + col
     state = game.board[index]
     if state == OPEN:
-        await bot.send(at_msgs + tip(f'{at}{coord_name(row, col, size)} 已经翻开了。', [[_open_button(), _flag_button()]
-            ]))
+        await bot.send(tip(f'{coord_name(row, col, size)} 已经翻开了。', [[_open_button(), _flag_button()]
+            ]), at_sender=group_chat)
         return
     if state == FLAG:
         name = coord_name(row, col, size)
-        await bot.send(at_msgs + tip(f"{at}{name} 已标旗，发 `{cmd_text('标旗')} {name}` 取消后再翻。", [[_flag_button(
-            ), _open_button()]]))
+        await bot.send(tip(f"{name} 已标旗，发 `{cmd_text('标旗')} {name}` 取消后再翻。", [[_flag_button(
+            ), _open_button()]]), at_sender=group_chat)
         return
     if not game.placed:
         _place_mines(game, index)
@@ -250,26 +248,26 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
 async def flag(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True) -> None:
     key = (bot_id, user_id)
     arg = str(text or '').strip()
-    at, at_msgs = at_panel_head(user_id, group_chat)
     if not cfg_bool('mine_enable'):
-        await bot.send(at_msgs + tip(f'{at}扫雷未开启。', [[btn('娱乐菜单', '娱乐菜单')]]))
+        await bot.send(tip('扫雷未开启。', [[btn('娱乐菜单', '娱乐菜单')]]), at_sender=group_chat)
         return
     game = GAMES.get(key)
     if game is None:
-        await bot.send(at_msgs + tip(f"{at}没有进行中的扫雷，发 `{cmd_text('扫雷')}` 开局。", [[btn('开局', '扫雷')]]))
+        await bot.send(tip(f"没有进行中的扫雷，发 `{cmd_text('扫雷')}` 开局。", [[btn('开局', '扫雷')]]),
+            at_sender=group_chat)
         return
     size = game.size
     spot = parse_coord(arg, size)
     if spot is None:
-        await bot.send(at_msgs + tip(f"{at}坐标是 A1 ~ {COLS[size - 1]}{size}，例如 `{cmd_text('标旗 E5')}`。", [[
-            _flag_button(), _open_button()]]))
+        await bot.send(tip(f"坐标是 A1 ~ {COLS[size - 1]}{size}，例如 `{cmd_text('标旗 E5')}`。", [[
+            _flag_button(), _open_button()]]), at_sender=group_chat)
         return
     row, col = spot
     index = row * size + col
     state = game.board[index]
     if state == OPEN:
-        await bot.send(at_msgs + tip(f'{at}{coord_name(row, col, size)} 已翻开，不能标旗。', [[_flag_button(),
-            _open_button()]]))
+        await bot.send(tip(f'{coord_name(row, col, size)} 已翻开，不能标旗。', [[_flag_button(),
+            _open_button()]]), at_sender=group_chat)
         return
     game.bot = bot
     name = coord_name(row, col, size)

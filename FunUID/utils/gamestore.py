@@ -3,7 +3,7 @@ from typing import List
 
 from gsuid_core.models import Message
 
-from .msg import btn, tip, at_panel_head
+from .msg import btn, tip
 
 
 def cancel(tasks, game) -> None:
@@ -27,17 +27,15 @@ async def expire(games, cooldown, game, timeout: float, text: str, again: str) -
     games.pop(game.key, None)
     cooldown.mark(game.key)
     if game.bot is not None:
-        at, at_msgs = at_panel_head(game.key[1], game.group_chat)
-        await game.bot.send(at_msgs + tip(f'{at}{text}', [[btn('再来一局', again)]]))
+        await game.bot.send(tip(text, [[btn('再来一局', again)]]), at_sender=game.group_chat)
 def register(games, cancel_fn, arm_fn, game, max_size: int):
     games[game.key] = game
     while len(games) > max_size:
         cancel_fn(games.pop(next(iter(games))))
     arm_fn(game)
     return game
-def cooldown_tip(name: str, left: float, user_id: str='', group_chat: bool=True) -> List[Message]:
-    at, at_msgs = at_panel_head(user_id, group_chat)
-    return at_msgs + tip(f'{at}⏳ {name}冷却中，还要等 {int(left) + 1} 秒。', [[btn('娱乐菜单', '娱乐菜单')]])
+def cooldown_tip(name: str, left: float) -> List[Message]:
+    return tip(f'⏳ {name}冷却中，还要等 {int(left) + 1} 秒。', [[btn('娱乐菜单', '娱乐菜单')]])
 def remember_ids(last_ids, key, ids, max_size: int) -> None:
     if ids:
         last_ids[key] = list(ids)

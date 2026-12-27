@@ -32,10 +32,10 @@ async def schulte_click(bot: Bot, ev: Event) -> None:
     image, messages = await click(sid, nonce, int(raw_num), str(ev.user_id), str(ev.bot_id), enforce_owner=not
         is_private(ev))
     if image is not None or messages:
-        await bot.send(with_image(image, messages or []))
+        await bot.send(with_image(image, messages or []), at_sender=not is_private(ev))
 @sv_schulte.on_fullmatch(('结束训练', '放弃训练'), block=True)
 async def schulte_stop(bot: Bot, ev: Event) -> None:
-    await bot.send(await stop(str(ev.user_id), str(ev.bot_id)))
+    await bot.send(await stop(str(ev.user_id), str(ev.bot_id)), at_sender=not is_private(ev))
 @sv_schulte.on_fullmatch(('舒尔特排行', '舒尔特排行榜'), block=True)
 async def schulte_rank(bot: Bot, ev: Event) -> None:
     await send_rank(bot, await rank_view(str(ev.bot_id), str(ev.user_id)))

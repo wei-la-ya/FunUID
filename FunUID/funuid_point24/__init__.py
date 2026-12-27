@@ -11,14 +11,14 @@ from ..utils.event_fields import gid, is_private, sender_name
 sv_point24: SV = FunSV('FunUID 24点', pm=6, priority=5)
 @sv_point24.on_fullmatch(('24点', '24点出题'), block=True)
 async def point24_new(bot: Bot, ev: Event) -> None:
-    await bot.send(await new_round(bot, str(ev.bot_id), gid(ev), user_id=str(ev.user_id), group_chat=not is_private(ev))
-        )
+    msgs = await new_round(bot, str(ev.bot_id), gid(ev), user_id=str(ev.user_id), group_chat=not is_private(ev))
+    await bot.send(msgs, at_sender=not is_private(ev))
 @sv_point24.on_command('24点答', block=True)
 async def point24_answer(bot: Bot, ev: Event) -> None:
     messages = await answer(bot, str(ev.user_id), sender_name(ev), str(ev.bot_id), gid(ev), ev.text, group_chat=not
         is_private(ev))
     if messages:
-        await bot.send(messages)
+        await bot.send(messages, at_sender=not is_private(ev))
 @sv_point24.on_fullmatch(('24点排行', '24点排行榜'), block=True)
 async def point24_rank(bot: Bot, ev: Event) -> None:
     await send_rank(bot, await rank_view(str(ev.bot_id), str(ev.user_id)))

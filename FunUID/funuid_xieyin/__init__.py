@@ -24,7 +24,7 @@ sv_xieyin_admin: SV = FunSV('FunUID 谐音梗管理', pm=0, priority=5)
 ANSWER_PATTERN = '^抢答\\s*(\\S.*)$'
 async def _send_all(bot: Bot, deliveries: list[Delivery]) -> None:
     for delivery in deliveries:
-        await bot.send(with_image(delivery.image, delivery.messages))
+        await bot.send(with_image(delivery.image, delivery.messages), at_sender=delivery.at_sender)
 @sv_xieyin.on_fullmatch(('谐音梗挑战', '谐音梗', '谐音梗出题'), block=True)
 async def xieyin_new(bot: Bot, ev: Event) -> None:
     delivery = await new_question(bot, str(ev.bot_id), gid(ev), starter_id=str(ev.user_id))

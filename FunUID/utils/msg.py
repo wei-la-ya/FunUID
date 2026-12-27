@@ -1,5 +1,4 @@
-import re
-from typing import Dict, List, Tuple, Literal, Optional, Sequence
+from typing import Dict, List, Literal, Optional, Sequence
 from dataclasses import dataclass
 
 import msgspec
@@ -17,7 +16,6 @@ class ActionResult:
     messages: List[Message]
     succeeded: bool = False
 NO_BTN_MARK = '[[NO_BTN]]'
-_AT_ONLY_RE = re.compile('<qqbot-at-user id="[^"]*" />')
 def _small_button() -> bool:
     from ..funuid_config import cfg_bool
     return cfg_bool('small_button')
@@ -167,8 +165,6 @@ def with_image(image: Optional[bytes], messages: Sequence[Message]) -> List[Mess
     if image is None:
         return _finish(pending)
     out: List[Message] = []
-    while pending and _is_at_head(pending[0]):
-        out.append(_nl_tail(_as_text(pending.pop(0))))
     out.append(_image_msg(image))
     for msg in pending:
         item = _as_text(msg)
@@ -179,44 +175,34 @@ def with_image(image: Optional[bytes], messages: Sequence[Message]) -> List[Mess
         out.append(item)
     return _finish(out)
 def with_image_bottom(image: Optional[bytes], messages: Sequence[Message]) -> List[Message]:
-    """文字在上、图片在下、按钮等附件跟在最后的消息链；艾特仍在最前。"""
+    """文字在上、图片在下、按钮等附件跟在最后的消息链；艾特由 bot.send(at_sender=...) 交给 Core 放在帧首。"""
     pending = list(messages)
     if image is None:
         return _finish(pending)
-    heads: List[Message] = []
     texts: List[str] = []
     others: List[Message] = []
     for msg in pending:
         item = _as_text(msg)
-        if not texts and not others and _is_at_head(item):
-            if item.type == 'at':
-                heads.append(item)
-            else:
-                txt = str(item.data).replace(NO_BTN_MARK, '').strip()
-                if txt:
-                    texts.append(txt)
-        elif item.type == 'text' and isinstance(item.data, str):
+        if item.type == 'text' and isinstance(item.data, str):
             clean = item.data.replace(NO_BTN_MARK, '').strip()
             if clean:
                 texts.append(clean)
         else:
             others.append(item)
-    out: List[Message] = list(heads)
+    out: List[Message] = []
     if texts:
         body = '\n'.join(texts)
         out.append(Message(type='text', data=_with_no_btn(f'{body}\n')))
     out.append(_image_msg(image))
     out.extend(others)
     return _finish(out)
-def text_image_panel(image: Optional[bytes], content: str, rows: Sequence[Sequence[Button]]=(), user_id: str='',
-    group_chat: bool=False) -> List[Message]:
-    """正文在上、图片在下、按钮在最后的图文面板，群聊艾特开头且不进私聊。"""
-    head = at_head(user_id, is_rich()) if group_chat and user_id else []
+def text_image_panel(image: Optional[bytes], content: str, rows: Sequence[Sequence[Button]]=()) -> List[Message]:
+    """正文在上、图片在下、按钮在最后的图文面板；艾特由 bot.send(at_sender=...) 交给 Core。"""
     payload: List[Message] = [_md_seg(_with_no_btn(content))]
     payload_rows = _payload_rows(nav(rows))
     if payload_rows:
         payload.append(Message(type='buttons', data=payload_rows))
-    return with_image_bottom(image, head + payload)
+    return with_image_bottom(image, payload)
 def _nl_tail(msg: Message) -> Message:
     if msg.type == 'text' and isinstance(msg.data, str) and (not msg.data.endswith('\n')):
         return Message(type='text', data=msg.data + '\n')
@@ -227,14 +213,6 @@ def _as_text(msg: Message) -> Message:
     if msg.type == 'markdown' and isinstance(msg.data, str):
         return Message(type='text', data=msg.data)
     return msg
-def _is_at_head(msg: Message) -> bool:
-    if msg.type == 'at':
-        return True
-    if msg.type not in ('markdown', 'text'):
-        return False
-    data = msg.data
-    text = data.get('content', '') if isinstance(data, dict) else data
-    return bool(_AT_ONLY_RE.fullmatch(str(text).strip()))
 GROUP_NAV_PREFIX = '本群'
 def nav(rows: Sequence[Sequence[Button]]) -> List[List[Button]]:
     from .adapter import is_private_context
@@ -284,15 +262,3 @@ def _md_command(command: str) -> str:
 def inline_md(label: str, command: str) -> str:
     encoded = _md_command(cmd_text(command))
     return f'[{label}](mqqapi://aio/inlinecmd?command={encoded}&enter=true&reply=false)'
-def at_tag(user_id: str) -> str:
-    return f'<qqbot-at-user id="{user_id}" />'
-def at_head(user_id: str, rich: bool) -> List[Message]:
-    if rich:
-        return [Message(type='text', data=at_tag(user_id))]
-    return [Message(type='at', data=user_id)]
-def at_panel_head(user_id: str, group: bool) -> Tuple[str, List[Message]]:
-    if not group or not user_id:
-        return ('', [])
-    if is_rich():
-        return (at_tag(user_id) + '\n', [])
-    return ('', [Message(type='at', data=user_id)])

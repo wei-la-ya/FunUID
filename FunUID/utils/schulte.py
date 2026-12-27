@@ -7,7 +7,7 @@ from dataclasses import field, dataclass
 from gsuid_core.bot import Bot
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, tip, panel, cmd_text, at_panel_head as _at_head
+from ..utils.msg import btn, tip, panel, cmd_text
 from ..utils.points import point_line, award_points
 from ..utils.recall import MsgId, recall
 from ..funuid_config import cfg_int, cfg_bool
@@ -131,10 +131,9 @@ async def _timeout(sid: str) -> None:
         return
     _end(session)
     if session.bot is not None:
-        at, at_msgs = _at_head(session.user_id, session.group_chat)
-        await session.bot.send(at_msgs + panel(
-            f'{at}## ⏰ 测试作废\n\n> {_limit_seconds()} 秒到，本局作废（不计入排行）。', [[btn('再来一局', '开始训练'),
-            btn('排行榜', '舒尔特排行')]]))
+        await session.bot.send(panel(
+            f'## ⏰ 测试作废\n\n> {_limit_seconds()} 秒到，本局作废（不计入排行）。', [[btn('再来一局', '开始训练'),
+            btn('排行榜', '舒尔特排行')]]), at_sender=session.group_chat)
 def _cooldown_seconds() -> int:
     return 0 if master_exempt() else max(0, cfg_int('schulte_cooldown'))
 def _cooldown_left(user_id: str, bot_id: str) -> float:
@@ -163,13 +162,12 @@ async def start(user_id: str, nickname: str, bot_id: str, group_id: str, group_c
         ), bot=bot)
     SESSIONS[session.sid] = session
     USER_INDEX[_user_key(bot_id, user_id)] = session.sid
-    at, at_msgs = _at_head(user_id, group_chat)
-    content = f'{at}## 🎯 舒尔特方格训练\n\n> 按 **1 → {TOTAL}** 的顺序点下面的数字按钮'
-    messages = at_msgs + panel(content, _grid_rows(session))
+    content = f'## 🎯 舒尔特方格训练\n\n> 按 **1 → {TOTAL}** 的顺序点下面的数字按钮'
+    messages = panel(content, _grid_rows(session))
     if bot is None:
         return messages
     try:
-        ids = await bot.send(messages, wait_recall=True)
+        ids = await bot.send(messages, at_sender=group_chat, wait_recall=True)
     except BaseException:
         _drop(session)
         raise
@@ -194,13 +192,11 @@ async def click(sid: str, nonce: str, num: int, user_id: str, bot_id: str, enfor
         return (None, [])
     if _elapsed_ms(session) > _limit_ms():
         _end(session)
-        at, at_msgs = _at_head(session.user_id, session.group_chat)
-        return (None, at_msgs + panel(
-            f'{at}## ⏰ 测试作废\n\n> 超过 {_limit_seconds()} 秒没点完，本局作废（不计入排行）。', [[btn('再来一局',
+        return (None, panel(
+            f'## ⏰ 测试作废\n\n> 超过 {_limit_seconds()} 秒没点完，本局作废（不计入排行）。', [[btn('再来一局',
             '开始训练'), btn('排行榜', '舒尔特排行')]]))
     if enforce_owner and session.user_id != user_id:
-        at, at_msgs = _at_head(user_id, session.group_chat)
-        return (None, at_msgs + panel(f'{at}⚠️ 这不是你的训练方格，你不能替他点。', [[btn('开始训练', '开始训练')]]))
+        return (None, panel('⚠️ 这不是你的训练方格，你不能替他点。', [[btn('开始训练', '开始训练')]]))
     if num < session.next_num or num in session.pending:
         return (None, [])
     session.pending[num] = time.monotonic()
@@ -221,8 +217,7 @@ async def click(sid: str, nonce: str, num: int, user_id: str, bot_id: str, enfor
         _end(session)
         expected, clicked = wrong
         await track('舒尔特方格', bot_id)
-        at, at_msgs = _at_head(session.user_id, session.group_chat)
-        return (None, at_msgs + panel(f'{at}## 💥 测试结束\n\n> 应点击：**{expected}**\n> 你点了：**{clicked}**', [[btn(
+        return (None, panel(f'## 💥 测试结束\n\n> 应点击：**{expected}**\n> 你点了：**{clicked}**', [[btn(
             '再来一局', '开始训练'), btn('舒尔特排行', '舒尔特排行')]]))
     if finish_at is None:
         return (None, [])
@@ -242,16 +237,14 @@ async def click(sid: str, nonce: str, num: int, user_id: str, bot_id: str, enfor
         f'> 个人最佳：**{(_fmt(best.duration_ms) if best else _fmt(duration_ms))}**', f'> 完成次数：{played} 次']
     if place:
         lines.append(f'> 全服名次：第 **{place}** 名')
-    at, at_msgs = _at_head(session.user_id, session.group_chat)
-    return (None, at_msgs + panel(f'{at}## 🎯 测试完成\n\n' + '\n'.join(lines), [[btn('再来一局', '开始训练'), btn(
+    return (None, panel('## 🎯 测试完成\n\n' + '\n'.join(lines), [[btn('再来一局', '开始训练'), btn(
         '舒尔特排行', '舒尔特排行')]]))
 async def stop(user_id: str, bot_id: str) -> List[Message]:
     session = _session_of(user_id, bot_id)
     if session is None:
         return panel('你现在没有正在进行的训练。', [[btn('开始训练', '开始训练'), btn('排行榜', '舒尔特排行')]])
     _end(session)
-    at, at_msgs = _at_head(session.user_id, session.group_chat)
-    return at_msgs + panel(f'{at}## ✅ 已结束训练\n\n> 进度 **{session.next_num - 1} / {TOTAL}**', [[btn('再来一局',
+    return panel(f'## ✅ 已结束训练\n\n> 进度 **{session.next_num - 1} / {TOTAL}**', [[btn('再来一局',
         '开始训练'), btn('排行榜', '舒尔特排行')]])
 async def rank_view(bot_id: str, user_id: str='', group_id: str='') -> RankDelivery:
     return await record_rank_view(FunSchulteRecord, bot_id, user_id, group_id, 'duration_ms', (

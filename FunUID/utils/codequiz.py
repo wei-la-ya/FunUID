@@ -285,19 +285,17 @@ def _formula_lines(q: Question, user_ans: str='', correct: bool=False) -> List[s
         lines.append(line)
     return lines
 async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
-    from .msg import btn, tip, panel, at_head, cmd_text, at_panel_head
-    from .adapter import is_rich, is_private_context
+    from .msg import btn, tip, panel, cmd_text
     from .codequiz_card import render_question
-    at, at_msgs = at_panel_head(user_id, not is_private_context())
     if not cfg_bool('dailyquiz_enable'):
-        return (None, at_msgs + tip(f'{at}每日一题未开启。', [[btn('娱乐菜单', '娱乐菜单')]]))
+        return (None, tip('每日一题未开启。', [[btn('娱乐菜单', '娱乐菜单')]]))
     bank = await asyncio.to_thread(load_templates)
     langs = [lg for lg in LANGS if bank.get(lg)]
     if not langs:
-        return (None, at_msgs + tip(f'{at}题库加载失败，稍后再试。', [[btn('娱乐菜单', '娱乐菜单')]]))
+        return (None, tip('题库加载失败，稍后再试。', [[btn('娱乐菜单', '娱乐菜单')]]))
     q = await generate(random.choice(langs))
     if q is None:
-        return (None, at_msgs + tip(f'{at}题库加载失败，稍后再试。', [[btn('娱乐菜单', '娱乐菜单')]]))
+        return (None, tip('题库加载失败，稍后再试。', [[btn('娱乐菜单', '娱乐菜单')]]))
     if len(ROUNDS) > _ROUNDS_MAX:
         for key in [k for k, v in ROUNDS.items() if time.monotonic() - v.started_at > _timeout_seconds()]:
             ROUNDS.pop(key, None)
@@ -308,25 +306,23 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
     except Exception as exc:
         ROUNDS.pop((bot_id, user_id), None)
         logger.warning(f'[FunUID] 每日一题题卡渲染失败: {exc}')
-        return (None, at_msgs + tip(f'{at}题卡渲染失败，稍后再试。', [[btn('再来一题', '再来一题')]]))
+        return (None, tip('题卡渲染失败，稍后再试。', [[btn('再来一题', '再来一题')]]))
     msgs = panel(f"发 `{cmd_text('答A')}` / `{cmd_text('答B')}` / `{cmd_text('答C')}` / `{cmd_text('答D')}"
         f"` 选择答案（限时 {_timeout_seconds()} 秒）。", [[btn('A', f'答A {q.rid}'), btn('B', f'答B {q.rid}'), btn(
         'C', f'答C {q.rid}'), btn('D', f'答D {q.rid}')], [btn('再来一题', '再来一题')]])
-    head = [] if is_private_context() else at_head(user_id, is_rich(bot_id))
     await track('每日一题', bot_id)
-    return (img, head + msgs)
+    return (img, msgs)
 async def start_formula(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
-    from .msg import btn, tip, panel, cmd_text, at_panel_head
-    from .adapter import is_rich, is_private_context
-    at, at_msgs = at_panel_head(user_id, not is_private_context())
+    from .msg import btn, tip, panel, cmd_text
+    from .adapter import is_rich
     if not cfg_bool('dailyquiz_enable'):
-        return (None, at_msgs + tip(f'{at}每日一题未开启。', [[btn('娱乐菜单', '娱乐菜单')]]))
+        return (None, tip('每日一题未开启。', [[btn('娱乐菜单', '娱乐菜单')]]))
     if not is_rich(bot_id):
-        msg = f"{at}公式题用 QQ 的 LaTeX 渲染公式，当前适配器不支持；发 `{cmd_text('每日一题')}` 可做图片题卡。"
-        return (None, at_msgs + tip(msg, [[btn('每日一题', '每日一题')]]))
+        msg = f"公式题用 QQ 的 LaTeX 渲染公式，当前适配器不支持；发 `{cmd_text('每日一题')}` 可做图片题卡。"
+        return (None, tip(msg, [[btn('每日一题', '每日一题')]]))
     q = await generate_formula()
     if q is None:
-        return (None, at_msgs + tip(f'{at}公式题题库加载失败，稍后再试。', [[btn('娱乐菜单', '娱乐菜单')]]))
+        return (None, tip('公式题题库加载失败，稍后再试。', [[btn('娱乐菜单', '娱乐菜单')]]))
     if len(ROUNDS) > _ROUNDS_MAX:
         for key in [k for k, v in ROUNDS.items() if time.monotonic() - v.started_at > _timeout_seconds()]:
             ROUNDS.pop(key, None)
@@ -335,48 +331,45 @@ async def start_formula(bot_id: str, user_id: str) -> Tuple[Optional[bytes], Lis
     hint = (f"发 `{cmd_text('答A')}` / `{cmd_text('答B')}` / `{cmd_text('答C')}` / `{cmd_text('答D')}`"
         f" 选择答案（限时 {_timeout_seconds()} 秒）。")
     label = f'📐 每日一题 · {FORMULA_LABEL.get(q.lang, q.lang)}'
-    title = f'**{label}**' if at else f'## {label}'
+    title = f'## {label}'
     options_text = '\n\n'.join(_formula_lines(q))
     content = '\n'.join([title, '', q.stem, '', options_text, '', hint])
     rows = [[btn('A', f'答A {q.rid}'), btn('B', f'答B {q.rid}'), btn('C', f'答C {q.rid}'), btn('D', f'答D {q.rid}')],
         [btn('换一道', '每日一题公式'), btn('普通题', '每日一题')]]
-    msgs = panel(f'{at}{content}', rows)
+    msgs = panel(content, rows)
     await track('每日一题公式', bot_id)
-    return (None, at_msgs + msgs)
+    return (None, msgs)
 async def answer(bot_id: str, user_id: str, letter: str, rid: Optional[int]=None) -> Tuple[Optional[bytes], List]:
-    from .msg import btn, tip, panel, at_head, cmd_text, at_panel_head
-    from .adapter import is_rich, is_private_context
+    from .msg import btn, tip, panel, cmd_text
     from .codequiz_card import render_result
-    at, at_msgs = at_panel_head(user_id, not is_private_context())
     q = ROUNDS.get((bot_id, user_id))
     if q is None:
-        msg = f"{at}未找到你的答题记录，发 `{cmd_text('每日一题')}` 或 `{cmd_text('每日一题公式')}` 开一题。"
-        return (None, at_msgs + tip(msg, [[btn('每日一题', '每日一题'), btn('每日一题公式', '每日一题公式')]]))
+        msg = f"未找到你的答题记录，发 `{cmd_text('每日一题')}` 或 `{cmd_text('每日一题公式')}` 开一题。"
+        return (None, tip(msg, [[btn('每日一题', '每日一题'), btn('每日一题公式', '每日一题公式')]]))
     if rid is not None and q.rid != rid:
-        msg = f'{at}这张题卡已经翻篇啦，请回答最新的一题。'
-        return (None, at_msgs + tip(msg, [[btn('每日一题', '每日一题'), btn('每日一题公式', '每日一题公式')]]))
+        msg = '这张题卡已经翻篇啦，请回答最新的一题。'
+        return (None, tip(msg, [[btn('每日一题', '每日一题'), btn('每日一题公式', '每日一题公式')]]))
     if time.monotonic() - q.started_at > _timeout_seconds():
         ROUNDS.pop((bot_id, user_id), None)
         if q.formula:
-            msg = f"{at}⏰ 答题超时（{_timeout_seconds()} 秒），发 `{cmd_text('每日一题公式')}` 重来。"
-            return (None, at_msgs + tip(msg, [[btn('每日一题公式', '每日一题公式')]]))
-        return (None, at_msgs + tip(f"{at}⏰ 答题超时（{_timeout_seconds()} 秒），发 `{cmd_text('每日一题')}` 重来。", [
+            msg = f"⏰ 答题超时（{_timeout_seconds()} 秒），发 `{cmd_text('每日一题公式')}` 重来。"
+            return (None, tip(msg, [[btn('每日一题公式', '每日一题公式')]]))
+        return (None, tip(f"⏰ 答题超时（{_timeout_seconds()} 秒），发 `{cmd_text('每日一题')}` 重来。", [
             [btn('每日一题', '每日一题')]]))
     ROUNDS.pop((bot_id, user_id), None)
     correct = letter.upper() == q.answer
     if q.formula:
         verdict = '✅ 回答正确！' if correct else '❌ 回答错误！'
-        lines = [f'**{verdict}**' if at else f'## {verdict}', '']
+        lines = [f'## {verdict}', '']
         if not correct:
             lines += [f'> 正确答案：**{q.answer}**', '']
         lines += ['\n\n'.join(_formula_lines(q, letter.upper(), correct))]
         if q.explanation.strip():
             lines += ['', f'> 解析：{q.explanation}']
-        msgs = panel(f'{at}' + '\n'.join(lines), [[btn('再出一道', '每日一题公式'), btn('普通题', '每日一题')], [
+        msgs = panel('\n'.join(lines), [[btn('再出一道', '每日一题公式'), btn('普通题', '每日一题')], [
             btn('娱乐菜单', '娱乐菜单')]])
-        return (None, at_msgs + msgs)
+        return (None, msgs)
     img = await asyncio.to_thread(render_result, q, letter.upper(), correct)
     head = '✅ 回答正确！' if correct else f'❌ 回答错误！正确答案是 **{q.answer}**'
     msgs = panel(f'{head}\n\n📖 解析见卡片。', [[btn('再来一题', '再来一题')]])
-    head = [] if is_private_context() else at_head(user_id, is_rich(bot_id))
-    return (img, head + msgs)
+    return (img, msgs)

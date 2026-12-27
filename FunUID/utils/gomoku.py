@@ -12,10 +12,9 @@ from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
 from . import gamestore as gs
-from .msg import btn, tip, panel, at_head, cmd_text, with_image, at_panel_head
+from .msg import btn, tip, panel, cmd_text, with_image
 from .points import pay_points
 from .recall import MsgId, recall
-from .adapter import is_rich
 from .cooldown import RoundCooldown
 from .playstat import track
 from .lifecycle import TaskGroup
@@ -207,7 +206,7 @@ def _start(key: Tuple[str, str], bot: Bot, group_chat: bool=True) -> Game:
     game = Game(key=key, board=[EMPTY] * TOTAL, bot=bot, group_chat=group_chat)
     return gs.register(GAMES, _cancel, _arm, game, _GAMES_MAX)
 def _cooldown_tip(left: float, user_id: str='', group_chat: bool=True) -> List[Message]:
-    return gs.cooldown_tip('五子棋', left, user_id, group_chat)
+    return gs.cooldown_tip('五子棋', left)
 def _move_button() -> Button:
     return btn('落子', '五子棋 ', enter=False)
 async def _recall(bot: Optional[Bot], key: Tuple[str, str]) -> None:
@@ -222,61 +221,61 @@ async def _send_board(game: Game, note: str, again: bool=False) -> None:
         rows = [[btn('再来一局', '五子棋')]]
     else:
         rows = [[_move_button()]]
-    head = at_head(game.key[1], is_rich()) if game.group_chat else []
-    messages: List[Message] = with_image(image, head + panel(f'## 五子棋（你 ⚫ · 系统 ⚪）\n\n{note}', rows))
-    gs.remember_ids(LAST_IDS, game.key, await bot.send(messages, wait_recall=True), _GAMES_MAX)
-async def _hint(bot: Bot, bot_id: str, user_id: str, key: Tuple[str, str], group_chat: bool, at: str,
-    at_msgs: List[Message], group_id: str='') -> None:
+    messages: List[Message] = with_image(image, panel(f'## 五子棋（你 ⚫ · 系统 ⚪）\n\n{note}', rows))
+    sent = await bot.send(messages, at_sender=game.group_chat, wait_recall=True)
+    gs.remember_ids(LAST_IDS, game.key, sent, _GAMES_MAX)
+async def _hint(bot: Bot, bot_id: str, user_id: str, key: Tuple[str, str], group_chat: bool, group_id: str=''
+    ) -> None:
     price = max(0, cfg_int('point_hint_gomoku'))
     if price <= 0:
-        await bot.send(at_msgs + tip(f'{at}五子棋提示未开启。', [[_move_button()]]))
+        await bot.send(tip('五子棋提示未开启。', [[_move_button()]]), at_sender=group_chat)
         return
     game = GAMES.get(key)
     if game is None:
-        await bot.send(at_msgs + tip(f"{at}先发 `{cmd_text('五子棋')}` 开一局再用提示。", [[_move_button()]]))
+        await bot.send(tip(f"先发 `{cmd_text('五子棋')}` 开一局再用提示。", [[_move_button()]]), at_sender=group_chat)
         return
     index = suggest_move(game.board)
     if index < 0:
-        await bot.send(at_msgs + tip(f'{at}棋盘已经满了。', [[btn('再来一局', '五子棋')]]))
+        await bot.send(tip('棋盘已经满了。', [[btn('再来一局', '五子棋')]]), at_sender=group_chat)
         return
     ok, remain, err = await pay_points(user_id, bot_id, group_id, price, '五子棋提示')
     if not ok:
-        await bot.send(at_msgs + tip(f'{at}{err}', [[btn('我的积分', '我的积分'), btn('签到', '签到')]]))
+        await bot.send(tip(err, [[btn('我的积分', '我的积分'), btn('签到', '签到')]]), at_sender=group_chat)
         return
     row, col = _rc(index)
     name = coord_name(row, col)
-    await bot.send(at_msgs + tip(f'{at}💡 推荐落子 **{name}**（积分 -{price}，余 {remain}）', [[btn('下这里',
-        f'五子棋 {name}'), _move_button()]]))
+    await bot.send(tip(f'💡 推荐落子 **{name}**（积分 -{price}，余 {remain}）', [[btn('下这里',
+        f'五子棋 {name}'), _move_button()]]), at_sender=group_chat)
 async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True, group_id: str='') -> None:
     key = (bot_id, user_id)
     arg = str(text or '').strip()
-    at, at_msgs = at_panel_head(user_id, group_chat)
     if not arg:
         left = _COOLDOWN.left(key)
         if left > 0:
-            await bot.send(_cooldown_tip(left, user_id, group_chat))
+            await bot.send(_cooldown_tip(left, user_id, group_chat), at_sender=group_chat)
             return
         await _send_board(_start(key, bot, group_chat), f"你执黑先手，发 `{cmd_text('五子棋 H8')}` 落子")
         return
     if arg == '提示':
-        await _hint(bot, bot_id, user_id, key, group_chat, at, at_msgs, group_id)
+        await _hint(bot, bot_id, user_id, key, group_chat, group_id)
         return
     spot = parse_coord(arg)
     if spot is None:
-        await bot.send(at_msgs + tip(f"{at}坐标是 A1 ~ O15，例如 `{cmd_text('五子棋 H8')}`。", [[_move_button()]]))
+        await bot.send(tip(f"坐标是 A1 ~ O15，例如 `{cmd_text('五子棋 H8')}`。", [[_move_button()]]),
+            at_sender=group_chat)
         return
     game = GAMES.get(key)
     if game is None:
         left = _COOLDOWN.left(key)
         if left > 0:
-            await bot.send(_cooldown_tip(left, user_id, group_chat))
+            await bot.send(_cooldown_tip(left, user_id, group_chat), at_sender=group_chat)
             return
         game = _start(key, bot, group_chat)
     game.bot = bot
     row, col = spot
     index = _idx(row, col)
     if game.board[index]:
-        await bot.send(at_msgs + tip(f'{at}{coord_name(row, col)} 已经有棋子了。', [[_move_button()]]))
+        await bot.send(tip(f'{coord_name(row, col)} 已经有棋子了。', [[_move_button()]]), at_sender=group_chat)
         return
     board = game.board
     board[index] = BLACK

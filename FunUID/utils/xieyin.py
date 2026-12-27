@@ -14,10 +14,10 @@ from gsuid_core.logger import logger
 from gsuid_core.models import Message
 from gsuid_core.server import on_core_start
 
-from ..utils.msg import btn, tip, panel, at_head, cmd_text, text_msg, with_image, buttons_message
+from ..utils.msg import btn, tip, panel, cmd_text, text_msg, with_image, buttons_message
 from ..utils.points import point_line, award_points
 from ..funuid_config import cfg_int, cfg_str, cfg_bool
-from ..utils.adapter import is_rich, is_private_context
+from ..utils.adapter import is_private_context
 from ..utils.cooldown import master_exempt
 from ..utils.playstat import track
 from ..utils.lifecycle import TaskGroup
@@ -47,6 +47,7 @@ class Round:
 class Delivery:
     image: Optional[bytes]
     messages: List[Message]
+    at_sender: bool = False
 LEVELS_PATH: Path = PLUGIN_ROOT / 'resources' / 'xieyin_levels.json'
 DEFAULT_IMAGE_DIR: Path = XIEYIN_IMAGE_PATH
 BANNER_DIR: Path = PLUGIN_ROOT / 'resources' / 'xieyin_banner'
@@ -442,8 +443,7 @@ async def guess(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
         f'> 累计答对 **{row.score}** 题', *([f"> 💨 本轮被抢答：{'、'.join(robbed_names)}"] if robbed_names else [])]),
         [[btn('下一题', '谐音梗挑战'), btn('大神排行榜', '谐音梗排行榜')], [btn('本群排行', '本群谐音梗排行'), btn(
         '回首页', '首页')]])
-    head = [] if is_private_context() else at_head(user_id, is_rich(bot_id))
-    return [Delivery(card, head + result)]
+    return [Delivery(card, result, at_sender=not is_private_context())]
 async def reveal(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str='', group_chat: bool=True) -> List[
     Delivery]:
     if not cfg_bool('xieyin_enable'):

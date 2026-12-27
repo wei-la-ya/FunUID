@@ -9,7 +9,7 @@ import msgspec
 from gsuid_core.models import Message
 
 from .adapter import is_private_context
-from .msg import at_panel_head, btn, cmd_text, panel
+from .msg import btn, cmd_text, panel
 from .playstat import track
 from .resource.RESOURCE_PATH import FUN_TESTS_PATH, PSYTEST_TESTS_PATH
 
@@ -294,10 +294,10 @@ def _question(test: FunTest, question_id: str) -> Optional[TestQuestion]:
     return next((question for question in test.questions if question.id == question_id), None)
 
 
-def _question_panel(session: TestSession, quiz: FunTest, note: str = '') -> List[Message]:
+def _question_panel(session: TestSession, quiz: FunTest, note: str = '') -> Tuple[List[Message], bool]:
     question = _question(quiz, session.current_id)
     if question is None:
-        return test_menu(quiz.category)
+        return (test_menu(quiz.category), False)
     rows: List[List] = []
     letters = 'ABCDEFGH'
     for index in range(0, len(question.options), 2):
@@ -320,14 +320,13 @@ def _question_panel(session: TestSession, quiz: FunTest, note: str = '') -> List
     content = '\n'.join(content_parts)
     if note:
         content = f'{note}\n\n{content}'
-    at, at_msgs = at_panel_head(session.user_id, not is_private_context())
-    return at_msgs + panel(f'{at}{content}', rows)
+    return (panel(content, rows), not is_private_context())
 
 
-async def start_test(bot_id: str, user_id: str, test_id: str) -> List[Message]:
+async def start_test(bot_id: str, user_id: str, test_id: str) -> Tuple[List[Message], bool]:
     quiz = _test(test_id.strip())
     if quiz is None:
-        return test_menu()
+        return (test_menu(), False)
     key = _session_key(bot_id, user_id)
     existing = SESSIONS.get(key)
     if existing is not None and time.monotonic() - existing.started_at <= _SESSION_TIMEOUT:
@@ -341,11 +340,11 @@ async def start_test(bot_id: str, user_id: str, test_id: str) -> List[Message]:
     return _question_panel(session, quiz)
 
 
-async def random_test(bot_id: str, user_id: str, category: str = '') -> List[Message]:
+async def random_test(bot_id: str, user_id: str, category: str = '') -> Tuple[List[Message], bool]:
     selected = _category(category)
     choices = [item for item in _bank() if not selected or item.category == selected]
     if not choices:
-        return test_menu()
+        return (test_menu(), False)
     return await start_test(bot_id, user_id, random.choice(choices).id)
 
 
@@ -372,7 +371,7 @@ def _result_for_score(quiz: FunTest, session: TestSession) -> Optional[Tuple[str
     return min(available, key=lambda row: min(abs(session.score - row[1].min_score), abs(session.score - row[1].max_score)))
 
 
-def _result_panel(key: Tuple[str, str], quiz: FunTest, result_id: str) -> List[Message]:
+def _result_panel(key: Tuple[str, str], quiz: FunTest, result_id: str) -> Tuple[List[Message], bool]:
     SESSIONS.pop(key, None)
     result = quiz.results[result_id]
     content = '\n'.join([
@@ -382,25 +381,26 @@ def _result_panel(key: Tuple[str, str], quiz: FunTest, result_id: str) -> List[M
         '',
         '> 本测试仅供娱乐，结果不代表专业心理测评。',
     ])
-    at, at_msgs = at_panel_head(key[1], not is_private_context())
-    return at_msgs + panel(f'{at}{content}', [
+    rows = [
         [btn('🎲 再测一个', '趣味测试随机'), btn('换个分类', '趣味测试')],
         [btn('小游戏菜单', '小游戏菜单')],
-    ])
+    ]
+    return (panel(content, rows), not is_private_context())
 
 
-async def answer(bot_id: str, user_id: str, raw_answer: str) -> List[Message]:
+async def answer(bot_id: str, user_id: str, raw_answer: str) -> Tuple[List[Message], bool]:
     key = _session_key(bot_id, user_id)
     session = SESSIONS.get(key)
     if session is None:
-        return panel(f'你还没有开始测试，发 `{cmd_text("趣味测试")}` 选一项。', [[btn('趣味测试', '趣味测试')]])
+        return (panel(f'你还没有开始测试，发 `{cmd_text("趣味测试")}` 选一项。', [[btn('趣味测试', '趣味测试')]]), False)
     if time.monotonic() - session.started_at > _SESSION_TIMEOUT:
         SESSIONS.pop(key, None)
-        return panel('这份测试已经过期，重新选一项开始吧。', [[btn('趣味测试', '趣味测试')]])
+        return (panel('这份测试已经过期，重新选一项开始吧。',
+            [[btn('趣味测试', '趣味测试')]]), False)
     quiz = _test(session.test_id)
     if quiz is None:
         SESSIONS.pop(key, None)
-        return test_menu()
+        return (test_menu(), False)
     parts = raw_answer.strip().split()
     if len(parts) not in (1, 2):
         return _question_panel(session, quiz)
@@ -430,12 +430,12 @@ async def answer(bot_id: str, user_id: str, raw_answer: str) -> List[Message]:
         result_id = target[1:]
         if result_id in quiz.results:
             return _result_panel(key, quiz, result_id)
-        return test_menu(quiz.category)
+        return (test_menu(quiz.category), False)
     if target == 'end':
         selected = _result_for_score(quiz, session)
         if selected is not None:
             return _result_panel(key, quiz, selected[0])
-        return test_menu(quiz.category)
+        return (test_menu(quiz.category), False)
     if target:
         session.current_id = target
     elif session.index < len(quiz.questions):
@@ -444,7 +444,7 @@ async def answer(bot_id: str, user_id: str, raw_answer: str) -> List[Message]:
         selected = _result_for_score(quiz, session)
         if selected is not None:
             return _result_panel(key, quiz, selected[0])
-        return test_menu(quiz.category)
+        return (test_menu(quiz.category), False)
     return _question_panel(session, quiz)
 
 

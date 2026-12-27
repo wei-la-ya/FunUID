@@ -10,7 +10,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
 
-from ..utils.msg import hr, btn, tip, panel, at_head, cmd_text, text_msg, inline_md, with_image, at_panel_head
+from ..utils.msg import hr, btn, tip, panel, cmd_text, text_msg, inline_md, with_image
 from ..utils.data import (
     FISH,
     WATERS,
@@ -233,10 +233,6 @@ def _grid_rows(round_: Round) -> List[List]:
                 'grid_callback_button') else 2, owner=owner))
         rows.append(row)
     return rows
-def _at_head_msgs(user_id: str, group_chat: bool) -> List[Message]:
-    if not group_chat or not user_id:
-        return []
-    return at_head(user_id, is_rich())
 _ANNOUNCE_MARK = '🎣 抛竿～ 钓点是「'
 def _recall_match(round_: Round, row) -> bool:
     if round_.sid in (row.segments or ''):
@@ -277,8 +273,7 @@ async def _settle_miss(round_: Round, reason: str) -> Tuple[Optional[bytes], Lis
     fragment = await _fragment_tip(round_)
     if fragment:
         lines.append(fragment)
-    at, at_msgs = at_panel_head(user_id, round_.group_chat)
-    messages = at_msgs + panel(f'{at}' + '\n'.join(lines), [[btn('再钓一次', '钓鱼'), btn('钓点', '钓点'), btn('图鉴',
+    messages = panel('\n'.join(lines), [[btn('再钓一次', '钓鱼'), btn('钓点', '钓点'), btn('图鉴',
         '图鉴')]])
     return (None, messages)
 async def _settle_catch(round_: Round) -> Tuple[Optional[bytes], List[Message]]:
@@ -344,7 +339,7 @@ async def _settle_catch(round_: Round) -> Tuple[Optional[bytes], List[Message]]:
     if fragment:
         lines.append(fragment)
     logger.info(f'[FunUID] {user_id} 在 {round_.water} 钓到 {fish.name}({fish.rarity})')
-    messages = _at_head_msgs(user_id, round_.group_chat) + panel('\n'.join(lines), [[btn('再钓一次', '钓鱼'), btn(
+    messages = panel('\n'.join(lines), [[btn('再钓一次', '钓鱼'), btn(
         '钓点', '钓点'), btn('图鉴', '图鉴')]])
     picture_data = await asyncio.to_thread(_strip_png, fish.id)
     return (picture_data, messages)
@@ -409,8 +404,7 @@ async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
         .randrange(SLOTS), bite=bite, used_plus_bait=used_plus_bait, rod=rod, rod_left=rod_left, rod_broken=rod_broken,
         force_ticket=force_ticket, force_charm=force_charm, window=_window(), rich=can_buttons(bot_id),
         recallable=is_rich(bot_id), bot=bot)
-    at, at_msgs = at_panel_head(user_id, group_chat)
-    announcement = at_msgs + [text_msg(f'{at}🎣 抛竿～ 钓点是「{WATERS[water].name}」，等鱼上钩吧！')]
+    announcement = [text_msg(f'🎣 抛竿～ 钓点是「{WATERS[water].name}」，等鱼上钩吧！')]
     if bot is None:
         return announcement
     ROUNDS[round_.sid] = round_
@@ -418,11 +412,11 @@ async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
     round_.sent_wall = time.time()
     try:
         if round_.rich:
-            ids = await bot.send(announcement, wait_recall=True)
+            ids = await bot.send(announcement, at_sender=group_chat, wait_recall=True)
             if ids:
                 round_.message_ids.extend(ids)
         else:
-            await bot.send(announcement)
+            await bot.send(announcement, at_sender=group_chat)
     except Exception as exc:
         logger.warning(f'[FunUID] 钓鱼公告发送失败: {exc}')
         _drop(round_)
@@ -443,18 +437,17 @@ async def _reveal(bot: Bot, sid: str) -> None:
         target.reveal_event.set()
         _finish(target)
         image, messages = await _settle_miss(target, 'nobite')
-        await bot.send(with_image(image, messages))
+        await bot.send(with_image(image, messages), at_sender=target.group_chat)
         return
     target.sending = True
-    at, at_msgs = at_panel_head(target.user_id, target.group_chat)
     target.appear_at = time.monotonic()
     try:
         if target.rich:
-            ids = await bot.send(at_msgs + panel(f'{at}🐟 上钩了！{target.window} 秒内点 {HOOK}！', _grid_rows(target)),
-                wait_recall=True)
+            ids = await bot.send(panel(f'🐟 上钩了！{target.window} 秒内点 {HOOK}！', _grid_rows(target)),
+                at_sender=target.group_chat, wait_recall=True)
         else:
-            ids = await bot.send(at_msgs + [text_msg(
-                f"{at}🐟 上钩了！{target.window} 秒内再发一次 `{cmd_text('钓鱼')}` 收竿！")])
+            ids = await bot.send([text_msg(
+                f"🐟 上钩了！{target.window} 秒内再发一次 `{cmd_text('钓鱼')}` 收竿！")], at_sender=target.group_chat)
     except Exception as exc:
         logger.warning(f'[FunUID] 钓鱼咬钩提示发送失败: {exc}')
         target.sending = False
@@ -491,21 +484,19 @@ async def _timeout(bot: Bot, sid: str) -> None:
         return
     _finish(round_)
     image, messages = await _settle_miss(round_, 'timeout')
-    await bot.send(with_image(image, messages))
+    await bot.send(with_image(image, messages), at_sender=round_.group_chat)
 async def click(sid: str, nonce: str, index: int, user_id: str, bot_id: str, group_chat: bool=True) -> Tuple[Optional[
     bytes], List[Message]]:
     round_ = ROUNDS.get(sid)
     if round_ is None or round_.done:
         if _recently_done(sid):
             return (None, [])
-        at, at_msgs = at_panel_head(user_id, group_chat)
-        return (None, at_msgs + panel(f"{at}这竿已经结束了，发 `{cmd_text('钓鱼')}` 再来一竿。", [[btn('再钓一次',
+        return (None, panel(f"这竿已经结束了，发 `{cmd_text('钓鱼')}` 再来一竿。", [[btn('再钓一次',
             '钓鱼'), btn('背包', '背包')]]))
     if not secrets.compare_digest(round_.nonce, nonce):
         return (None, [])
-    at, at_msgs = at_panel_head(user_id, group_chat)
     if group_chat and round_.user_id != user_id:
-        return (None, at_msgs + panel(f'{at}⚠️ 这不是你的鱼竿，你不能替他点。', [[btn('再钓一次', '钓鱼')]]))
+        return (None, panel('⚠️ 这不是你的鱼竿，你不能替他点。', [[btn('再钓一次', '钓鱼')]]))
     if not round_.revealed:
         if round_.sending:
             try:

@@ -9,7 +9,7 @@ from gsuid_core.models import Message
 from gsuid_core.message_models import Button
 
 from . import gamestore as gs
-from .msg import btn, tip, panel, at_head, cmd_text, with_image, at_panel_head
+from .msg import btn, tip, panel, cmd_text, with_image
 from .points import pay_points, point_line, award_points
 from .recall import MsgId, recall
 from .adapter import is_rich
@@ -126,7 +126,7 @@ def _start(key: Tuple[str, str], bot: Bot, group_chat: bool=True, group_id: str=
     game = Game(key=key, board=new_board(), bot=bot, group_chat=group_chat, group_id=group_id, nickname=nickname)
     return gs.register(GAMES, _cancel, _arm, game, _GAMES_MAX)
 def _cooldown_tip(left: float, user_id: str='', group_chat: bool=True) -> List[Message]:
-    return gs.cooldown_tip('2048', left, user_id, group_chat)
+    return gs.cooldown_tip('2048', left)
 def _dir_rows() -> List[List[Button]]:
     return [[btn('上', '2048 上'), btn('下', '2048 下'), btn('左', '2048 左'), btn('右', '2048 右')]]
 async def _recall(bot: Optional[Bot], key: Tuple[str, str]) -> None:
@@ -141,9 +141,9 @@ async def _send_board(game: Game, note: str, again: bool=False) -> None:
         rows = [[btn('再来一局', '2048'), btn('2048排行', '2048排行')], [btn('娱乐菜单', '娱乐菜单')]]
     else:
         rows = _dir_rows() + [[btn('重开', '2048')]]
-    head = at_head(game.key[1], is_rich()) if game.group_chat else []
-    messages: List[Message] = with_image(image, head + panel(f'## 2048\n\n{note}', rows))
-    gs.remember_ids(LAST_IDS, game.key, await bot.send(messages, wait_recall=is_rich(game.key[0])), _GAMES_MAX)
+    messages: List[Message] = with_image(image, panel(f'## 2048\n\n{note}', rows))
+    gs.remember_ids(LAST_IDS, game.key, await bot.send(messages, at_sender=game.group_chat,
+        wait_recall=is_rich(game.key[0])), _GAMES_MAX)
 async def _settle(game: Game, win: bool) -> None:
     _finish(game)
     user_id, bot_id = (game.key[1], game.key[0])
@@ -154,22 +154,22 @@ async def _settle(game: Game, win: bool) -> None:
     title = '🎉 达成 2048，你赢了！' if win else '💀 无路可走，游戏结束'
     note = f'{title}\n\n> 本局得分：**{game.score}**\u3000最高方块：**{top_tile}**\n> {point_line(gain, total)}'
     await _send_board(game, note, again=True)
-async def _undo(bot: Bot, bot_id: str, user_id: str, key: Tuple[str, str], at: str, at_msgs: List[Message]) -> None:
+async def _undo(bot: Bot, bot_id: str, user_id: str, key: Tuple[str, str], group_chat: bool) -> None:
     price = max(0, cfg_int('point_undo_g2048'))
     if price <= 0:
-        await bot.send(at_msgs + tip(f'{at}2048 撤销未开启。', _dir_rows()))
+        await bot.send(tip('2048 撤销未开启。', _dir_rows()), at_sender=group_chat)
         return
     game = GAMES.get(key)
     if game is None:
-        await bot.send(at_msgs + tip(f'{at}没有进行中的 2048，发 `{cmd_text("2048")}` 开一局。', [[btn('开始游戏',
-            '2048')]]))
+        await bot.send(tip(f'没有进行中的 2048，发 `{cmd_text("2048")}` 开一局。', [[btn('开始游戏',
+            '2048')]]), at_sender=group_chat)
         return
     if not game.history:
-        await bot.send(at_msgs + tip(f'{at}还没有可以撤销的步骤。', _dir_rows()))
+        await bot.send(tip('还没有可以撤销的步骤。', _dir_rows()), at_sender=group_chat)
         return
     ok, remain, err = await pay_points(user_id, bot_id, game.group_id, price, '撤销一步')
     if not ok:
-        await bot.send(at_msgs + tip(f'{at}{err}', [[btn('我的积分', '我的积分'), btn('签到', '签到')]]))
+        await bot.send(tip(err, [[btn('我的积分', '我的积分'), btn('签到', '签到')]]), at_sender=group_chat)
         return
     game.bot = bot
     game.board, game.score = game.history.pop()
@@ -180,37 +180,36 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
     ) -> None:
     key = (bot_id, user_id)
     arg = str(text or '').strip()
-    at, at_msgs = at_panel_head(user_id, group_chat)
     if not cfg_bool('g2048_enable'):
-        await bot.send(at_msgs + tip(f'{at}2048 未开启。', [[btn('娱乐菜单', '娱乐菜单')]]))
+        await bot.send(tip('2048 未开启。', [[btn('娱乐菜单', '娱乐菜单')]]), at_sender=group_chat)
         return
     if not arg:
         left = _COOLDOWN.left(key)
         if left > 0:
-            await bot.send(_cooldown_tip(left, user_id, group_chat))
+            await bot.send(_cooldown_tip(left, user_id, group_chat), at_sender=group_chat)
             return
         game = _start(key, bot, group_chat, group_id, nickname)
         await _send_board(game, f"滑动方块凑出 **2048**！发 `{cmd_text('2048 上/下/左/右')}"
             f"`（或 wasd），也可以点下面的方向按钮。")
         return
     if arg in ('撤销', 'undo'):
-        await _undo(bot, bot_id, user_id, key, at, at_msgs)
+        await _undo(bot, bot_id, user_id, key, group_chat)
         return
     direction = parse_dir(arg)
     if direction is None:
-        await bot.send(at_msgs + tip(f'{at}方向只有 上 / 下 / 左 / 右（或 wasd）。', _dir_rows()))
+        await bot.send(tip('方向只有 上 / 下 / 左 / 右（或 wasd）。', _dir_rows()), at_sender=group_chat)
         return
     game = GAMES.get(key)
     if game is None:
         left = _COOLDOWN.left(key)
         if left > 0:
-            await bot.send(_cooldown_tip(left, user_id, group_chat))
+            await bot.send(_cooldown_tip(left, user_id, group_chat), at_sender=group_chat)
             return
         game = _start(key, bot, group_chat, group_id, nickname)
     game.bot = bot
     board, gained, changed = slide(game.board, direction)
     if not changed:
-        await bot.send(at_msgs + tip(f'{at}这个方向动不了。', _dir_rows()))
+        await bot.send(tip('这个方向动不了。', _dir_rows()), at_sender=group_chat)
         return
     game.history.append((list(game.board), game.score))
     if len(game.history) > 50:

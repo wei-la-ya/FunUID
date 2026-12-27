@@ -2,11 +2,10 @@ from typing import List, Tuple
 
 from gsuid_core.models import Message
 
-from ..utils.msg import btn, nav, panel, at_tag, inline, cmd_text
+from ..utils.msg import btn, nav, panel, inline, cmd_text
 from ..utils.logic import today_key
 from ..utils.points import award_points
 from ..funuid_config import cfg_int
-from ..utils.adapter import is_rich, is_private_context
 from ..utils.playstat import track
 from ..utils.profiles import profile_map
 from ..utils.rank_card import RANK_LIMIT, RankRow, RankDelivery, rank_card, my_rank_line
@@ -36,14 +35,11 @@ async def sign_in(user_id: str, bot_id: str, group_id: str, nickname: str='') ->
     today = today_key()
     yesterday = today_key(-1)
     row, fresh, streak = await FunSignIn.check_in(user_id, bot_id, today, yesterday)
-    rich = is_rich(bot_id)
-    at = at_tag(user_id) + '\n' if rich and (not is_private_context()) else ''
     if not fresh:
-        content = '\n'.join([f'{at}## 📅 今天已经签过了', '', f'> 最长连续：**{row.best_streak}** 天',
+        content = '\n'.join(['## 📅 今天已经签过了', '', f'> 最长连续：**{row.best_streak}** 天',
             f"> {inline('累计', '签到排行')}：{row.total_days}天 | {inline('连续', '连续签到排行')}：" f"{streak}天",
             '', f'> 距下一个连签奖励还差 **{next_milestone(streak)}** 天。'])
-        msgs = panel(content, [[btn('我的积分', '我的积分'), btn('娱乐菜单', '娱乐菜单')]])
-        return msgs if rich or is_private_context() else [Message(type='at', data=user_id)] + msgs
+        return panel(content, [[btn('我的积分', '我的积分'), btn('娱乐菜单', '娱乐菜单')]])
     base = _base_points()
     bonus = bonus_of(streak)
     total_gain = base + bonus
@@ -52,13 +48,12 @@ async def sign_in(user_id: str, bot_id: str, group_id: str, nickname: str='') ->
     point_row = await FunPoint.get_points(user_id, bot_id, group_id)
     current = point_row.score if point_row is not None else total
     seq = await FunSignIn.count_today(bot_id, today)
-    lines = [f"{at}成功{inline('签到', '签到')}！", '', f'> 获得{gain}积分 目前{current}分', f'> 今日第 {seq} 个签到',
+    lines = [f"成功{inline('签到', '签到')}！", '', f'> 获得{gain}积分 目前{current}分', f'> 今日第 {seq} 个签到',
         f"> {inline('累计', '签到排行')}：{row.total_days}天 | {inline('连续', '连续签到排行')}：" f"{streak}天"]
     if bonus:
         lines.append(f'> 🎁 连签 **{streak}** 天奖励：额外 **+{bonus}** 积分')
-    messages = panel('\n'.join(lines), [[btn('我的积分', '我的积分'), btn('积分榜', '积分榜')], [btn('敲木鱼', '木鱼'),
+    return panel('\n'.join(lines), [[btn('我的积分', '我的积分'), btn('积分榜', '积分榜')], [btn('敲木鱼', '木鱼'),
         btn('娱乐菜单', '娱乐菜单')]])
-    return messages if rich or is_private_context() else [Message(type='at', data=user_id)] + messages
 async def rank_total_view(bot_id: str, user_id: str='') -> RankDelivery:
     rows_db = await FunSignIn.top_total(bot_id, RANK_LIMIT)
     if not rows_db:

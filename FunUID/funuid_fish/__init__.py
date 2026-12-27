@@ -43,7 +43,7 @@ async def _cast(bot: Bot, ev: Event, force_ticket: bool=False, force_charm: bool
         hooked = await hook_text(user_id, bot_id)
         if hooked is not None:
             image, messages = hooked
-            await bot.send(with_image(image, messages or []))
+            await bot.send(with_image(image, messages or []), at_sender=not is_private(ev))
             return
     messages = await start(bot, user_id, sender_name(ev), bot_id, gid(ev), group_chat=not is_private(ev), force_ticket=
         force_ticket, force_charm=force_charm)
@@ -64,7 +64,7 @@ async def fish_click(bot: Bot, ev: Event) -> None:
     image, messages = await click(sid, nonce, int(raw_index), str(ev.user_id), str(ev.bot_id), group_chat=not
         is_private(ev))
     if image is not None or messages:
-        await bot.send(with_image(image, messages or []))
+        await bot.send(with_image(image, messages or []), at_sender=not is_private(ev))
 @sv_fish.on_fullmatch('钓鱼主页', block=True)
 async def fish_home(bot: Bot, ev: Event) -> None:
     await bot.send(await fish_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))

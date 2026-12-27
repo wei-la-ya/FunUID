@@ -28,10 +28,10 @@ async def shore_click(bot: Bot, ev: Event) -> None:
     name = ev.regex_group[2].strip()
     image, messages = await click(sid, nonce, name, str(ev.user_id), str(ev.bot_id), enforce_owner=not is_private(ev))
     if image is not None or messages:
-        await bot.send(with_image(image, messages or []))
+        await bot.send(with_image(image, messages or []), at_sender=not is_private(ev))
 @sv_shore.on_fullmatch(('守岸人战绩', '找守岸人战绩'), block=True)
 async def shore_stats(bot: Bot, ev: Event) -> None:
-    await bot.send(await stats(str(ev.user_id), str(ev.bot_id), sender_name(ev)))
+    await bot.send(await stats(str(ev.user_id), str(ev.bot_id), sender_name(ev)), at_sender=not is_private(ev))
 @sv_shore.on_fullmatch(('守岸人排行', '守岸人排行榜', '守岸人榜', '找守岸人排行'), block=True)
 async def shore_rank(bot: Bot, ev: Event) -> None:
     await send_rank(bot, await rank_view(str(ev.bot_id), str(ev.user_id), sender_name(ev)))
