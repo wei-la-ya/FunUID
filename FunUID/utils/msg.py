@@ -5,6 +5,8 @@ from dataclasses import dataclass
 import msgspec
 
 from gsuid_core.models import Message
+from gsuid_core.sv import get_plugin_available_prefix
+from gsuid_core import handler as core_handler
 from gsuid_core.message_models import Button
 
 from .adapter import is_private_context, is_rich, md_to_plain, current_bot_id
@@ -69,26 +71,22 @@ def text_msg(data: str) -> Message:
         return Message(type='text', data=md_to_plain(data))
     return Message(type='text', data=_with_no_btn(data))
 _PLUGIN_NAME = 'FunUID'
-_DEFAULT_PREFIX = '#'
 _HARDCODED_PREFIXES = '#/'
 def cmd_prefix() -> str:
-    try:
-        from gsuid_core.sv import get_plugin_available_prefix
-        return get_plugin_available_prefix(_PLUGIN_NAME)
-    except Exception:
-        return _DEFAULT_PREFIX
+    return get_plugin_available_prefix(_PLUGIN_NAME)
 def command_start() -> str:
-    try:
-        from gsuid_core.handler import command_start as starts
-    except Exception:
-        return ''
-    for start in starts or []:
+    starts = core_handler.command_start
+    if isinstance(starts, str):
+        return starts
+    for start in starts:
         if start:
-            return str(start)
+            return start
     return ''
+def _full_prefix() -> str:
+    return f'{command_start()}{cmd_prefix()}'
 def cmd_text(command: str) -> str:
     body = str(command or '').lstrip(_HARDCODED_PREFIXES)
-    return f'{command_start()}{cmd_prefix()}{body}'
+    return f'{_full_prefix()}{body}'
 def strip_prefix(text: str) -> str:
     body = str(text or '').strip()
     start = command_start()
@@ -114,7 +112,7 @@ def md_message(content: str, buttons: Optional[Sequence[Sequence[Button]]]=None)
 def btn(text: str, data: str, action: Literal[-1, 0, 1, 2]=2, owner: str='', enter: Optional[bool]=None) -> Button:
     is_command = action in (1, 2)
     button = FunButton(text=text, data=str(data).lstrip(_HARDCODED_PREFIXES) if is_command else data, pressed_text=text,
-        action=action, prefix=f'{command_start()}{cmd_prefix()}' if is_command else '')
+        action=action, prefix=_full_prefix() if is_command else '')
     if enter is not None:
         button.enter_override = enter
     if owner and not is_private_context():
