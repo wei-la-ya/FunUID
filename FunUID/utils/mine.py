@@ -26,7 +26,7 @@ _FULLWIDTH_LETTERS = str.maketrans('ＡＢＣＤＥＦＧＨＩＪＫＬＭＮ�
 
 @dataclass
 class Game:
-    key: Tuple[str, str]
+    key: Tuple[str, str, str]
     size: int
     board: List[int]
     mines: Set[int] = field(default_factory=set)
@@ -39,9 +39,9 @@ class Game:
     started_at: float = 0.0
     nickname: str = ''
     group_id: str = ''
-GAMES: Dict[Tuple[str, str], Game] = {}
+GAMES: Dict[Tuple[str, str, str], Game] = {}
 _COOLDOWN = RoundCooldown('mine_cooldown')
-LAST_IDS: Dict[Tuple[str, str], List[MsgId]] = {}
+LAST_IDS: Dict[Tuple[str, str, str], List[MsgId]] = {}
 TASKS = TaskGroup('扫雷')
 def _size() -> int:
     return max(5, min(16, cfg_int('mine_size') or 9))
@@ -105,7 +105,7 @@ def _finish(game: Game) -> None:
     TASKS.schedule(track('扫雷', game.key[0]))
 async def _expire(game: Game) -> None:
     await gs.expire(GAMES, _COOLDOWN, game, _timeout(), '⏰ 太久没操作，这一局扫雷已取消。', '扫雷')
-def _start(key: Tuple[str, str], bot: Bot, group_chat: bool, size: int, nickname: str, group_id: str) -> Game:
+def _start(key: Tuple[str, str, str], bot: Bot, group_chat: bool, size: int, nickname: str, group_id: str) -> Game:
     old = GAMES.get(key)
     if old is not None:
         _cancel(old)
@@ -118,7 +118,7 @@ def _open_button() -> Button:
     return btn('翻开', '扫雷 ', enter=False)
 def _flag_button() -> Button:
     return btn('标旗', '标旗 ', enter=False)
-async def _recall(bot: Optional[Bot], key: Tuple[str, str]) -> None:
+async def _recall(bot: Optional[Bot], key: Tuple[str, str, str]) -> None:
     await recall(bot, LAST_IDS.pop(key, []), '扫雷')
 async def _send_board(game: Game, note: str, again: bool=False, reveal: bool=False) -> None:
     bot = game.bot
@@ -135,7 +135,7 @@ async def _send_board(game: Game, note: str, again: bool=False, reveal: bool=Fal
     gs.remember_ids(LAST_IDS, game.key, sent, _GAMES_MAX)
 async def _settle_win(game: Game, prefix: str='') -> None:
     duration_ms = max(1, int((time.monotonic() - game.started_at) * 1000))
-    user_id, bot_id = (game.key[1], game.key[0])
+    user_id, bot_id = (game.key[2], game.key[0])
     _finish(game)
     await FunMineRecord.add_record(user_id, bot_id, game.group_id, game.nickname, duration_ms, int(time.time()))
     base = cfg_int('point_mine')
@@ -148,7 +148,7 @@ async def _settle_win(game: Game, prefix: str='') -> None:
         f'> 个人最佳：**{best_ms / 1000:.2f} 秒**', f'> 通关次数：{played} 次']
     await _send_board(game, prefix + '🎉 通关！所有非雷格都翻开了。\n\n' + '\n'.join(lines), again=True)
 async def _hint(bot: Bot, bot_id: str, user_id: str, group_chat: bool, group_id: str='') -> None:
-    key = (bot_id, user_id)
+    key = (bot_id, group_id, user_id)
     price = max(0, cfg_int('point_hint_mine'))
     if price <= 0:
         await bot.send(tip('扫雷提示未开启。', [[_open_button(), _flag_button()]]), at_sender=group_chat)
@@ -187,7 +187,7 @@ async def _hint(bot: Bot, bot_id: str, user_id: str, group_chat: bool, group_id:
     await _send_board(game, f'{prefix}翻开 {opened}/{safe}，继续发 `{cmd_text("扫雷")}` 加坐标')
 async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True, nickname: str='', group_id: str=''
     ) -> None:
-    key = (bot_id, user_id)
+    key = (bot_id, group_id, user_id)
     arg = str(text or '').strip()
     if not cfg_bool('mine_enable'):
         await bot.send(tip('扫雷未开启。', [[btn('娱乐菜单', '娱乐菜单')]]), at_sender=group_chat)
@@ -245,8 +245,8 @@ async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=
     opened = sum((1 for state in game.board if state == OPEN))
     safe = size * size - len(game.mines)
     await _send_board(game, f"翻开 {coord_name(row, col, size)}（{opened}/{safe}），继续发 `{cmd_text('扫雷')}` 加坐标")
-async def flag(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True) -> None:
-    key = (bot_id, user_id)
+async def flag(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True, group_id: str='') -> None:
+    key = (bot_id, group_id, user_id)
     arg = str(text or '').strip()
     if not cfg_bool('mine_enable'):
         await bot.send(tip('扫雷未开启。', [[btn('娱乐菜单', '娱乐菜单')]]), at_sender=group_chat)

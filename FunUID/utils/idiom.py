@@ -104,7 +104,7 @@ def _successors(prev: str, used: Set[str]) -> List[str]:
     return sorted(pool)
 def _key(bot_id: str, group_id: str, user_id: str='') -> Tuple[str, str]:
     if group_id:
-        return (bot_id, group_id)
+        return (bot_id, f'g:{group_id}:{user_id}')
     return (bot_id, f'd:{user_id}')
 def _timeout_seconds() -> int:
     return max(1, cfg_int('idiom_timeout'))
@@ -171,9 +171,7 @@ async def start(bot: Optional[Bot], bot_id: str, group_id: str, user_id: str, ni
         return _msg_tip(f'⏳ 开局太快了，{int(left) + 1} 秒后再来。', [[btn('成语接龙排行', '成语接龙排行'), btn(
             '娱乐菜单', '娱乐菜单')]], user_id, group_chat)
     if ROUNDS.get(key) is not None:
-        busy = ('⏳ 你还有上一局接龙没结束，先接完这局吧。' if not group_id else
-            '⏳ 本群已有一局接龙在进行，先接完这局吧。')
-        return _msg_tip(busy, _play_rows(with_end=True), user_id, group_chat)
+        return _msg_tip('⏳ 你已有一局接龙没结束，先接完这局吧。', _play_rows(with_end=True), user_id, group_chat)
     if key in _PENDING:
         return _msg_tip('⏳ 正在开局，稍等一下再发。', _play_rows(), user_id, group_chat)
     _PENDING.add(key)

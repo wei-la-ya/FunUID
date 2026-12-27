@@ -105,13 +105,14 @@ def _remember_adapter(func: Callable, is_regex: bool=False) -> Callable:
                 else:
                     tokens = raw.split()
                     command = tokens[0] if tokens else str(ev.command or '')
-            left = 0.0 if cooldown.master_exempt() else cooldown.remaining(str(ev.user_id), str(ev.bot_id), command)
-            if left > 0:
-                await _warn_cooldown(bot, command, left)
-                return None
-            result = await func(*args, **kwargs)
             if not cooldown.master_exempt():
+                # 同步查后立即标记（中间不 await），避免同一用户并发两条消息同时穿过冷却检查
+                left = cooldown.remaining(str(ev.user_id), str(ev.bot_id), command)
+                if left > 0:
+                    await _warn_cooldown(bot, command, left)
+                    return None
                 cooldown.mark(str(ev.user_id), str(ev.bot_id), command)
+            result = await func(*args, **kwargs)
             await _ensure_member(ev)
             return result
     _WRAPPED[cache_key] = wrapper

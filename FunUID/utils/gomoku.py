@@ -37,15 +37,15 @@ _SHAPES = {1: (0, 2, 10), 2: (0, 20, 120), 3: (0, 150, 1200), 4: (0, 1500, 10000
 
 @dataclass
 class Game:
-    key: Tuple[str, str]
+    key: Tuple[str, str, str]
     board: List[int]
     bot: Optional[Bot] = None
     task: Optional[asyncio.Task] = None
     last: int = -1
     group_chat: bool = True
-GAMES: Dict[Tuple[str, str], Game] = {}
+GAMES: Dict[Tuple[str, str, str], Game] = {}
 _COOLDOWN = RoundCooldown('gomoku_cooldown')
-LAST_IDS: Dict[Tuple[str, str], List[MsgId]] = {}
+LAST_IDS: Dict[Tuple[str, str, str], List[MsgId]] = {}
 TASKS = TaskGroup('五子棋')
 def _idx(row: int, col: int) -> int:
     return row * SIZE + col
@@ -199,7 +199,7 @@ def _finish(game: Game) -> None:
     TASKS.schedule(track('五子棋', game.key[0]))
 async def _expire(game: Game) -> None:
     await gs.expire(GAMES, _COOLDOWN, game, _IDLE_TIMEOUT, '⏰ 三分钟没落子，这一局五子棋已取消。', '五子棋')
-def _start(key: Tuple[str, str], bot: Bot, group_chat: bool=True) -> Game:
+def _start(key: Tuple[str, str, str], bot: Bot, group_chat: bool=True) -> Game:
     old = GAMES.get(key)
     if old is not None:
         _cancel(old)
@@ -209,7 +209,7 @@ def _cooldown_tip(left: float, user_id: str='', group_chat: bool=True) -> List[M
     return gs.cooldown_tip('五子棋', left)
 def _move_button() -> Button:
     return btn('落子', '五子棋 ', enter=False)
-async def _recall(bot: Optional[Bot], key: Tuple[str, str]) -> None:
+async def _recall(bot: Optional[Bot], key: Tuple[str, str, str]) -> None:
     await recall(bot, LAST_IDS.pop(key, []), '五子棋')
 async def _send_board(game: Game, note: str, again: bool=False) -> None:
     bot = game.bot
@@ -224,7 +224,7 @@ async def _send_board(game: Game, note: str, again: bool=False) -> None:
     messages: List[Message] = with_image(image, panel(f'## 五子棋（你 ⚫ · 系统 ⚪）\n\n{note}', rows))
     sent = await bot.send(messages, at_sender=game.group_chat, wait_recall=True)
     gs.remember_ids(LAST_IDS, game.key, sent, _GAMES_MAX)
-async def _hint(bot: Bot, bot_id: str, user_id: str, key: Tuple[str, str], group_chat: bool, group_id: str=''
+async def _hint(bot: Bot, bot_id: str, user_id: str, key: Tuple[str, str, str], group_chat: bool, group_id: str=''
     ) -> None:
     price = max(0, cfg_int('point_hint_gomoku'))
     if price <= 0:
@@ -247,7 +247,7 @@ async def _hint(bot: Bot, bot_id: str, user_id: str, key: Tuple[str, str], group
     await bot.send(tip(f'💡 推荐落子 **{name}**（积分 -{price}，余 {remain}）', [[btn('下这里',
         f'五子棋 {name}'), _move_button()]]), at_sender=group_chat)
 async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True, group_id: str='') -> None:
-    key = (bot_id, user_id)
+    key = (bot_id, group_id, user_id)
     arg = str(text or '').strip()
     if not arg:
         left = _COOLDOWN.left(key)

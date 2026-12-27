@@ -197,10 +197,10 @@ def _remember_done(sid: str) -> None:
 def _recently_done(sid: str) -> bool:
     stamp = DONE_SIDS.get(sid)
     return stamp is not None and time.monotonic() - stamp <= _DONE_TTL
-def _user_key(bot_id: str, user_id: str) -> str:
-    return f'{bot_id}:{user_id}'
-def _round_of(user_id: str, bot_id: str) -> Optional[Round]:
-    sid = USER_INDEX.get(_user_key(bot_id, user_id))
+def _user_key(bot_id: str, group_id: str, user_id: str) -> str:
+    return f'{bot_id}:{group_id}:{user_id}'
+def _round_of(user_id: str, bot_id: str, group_id: str = '') -> Optional[Round]:
+    sid = USER_INDEX.get(_user_key(bot_id, group_id, user_id))
     round_ = ROUNDS.get(sid) if sid else None
     if round_ is None:
         return None
@@ -350,9 +350,9 @@ async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
     if force_charm and await FunItem.get_count(user_id, bot_id, group_id, 'charm_rare') <= 0:
         return tip(f"🎏 你手上没有渔汛符，用不了这一竿。`{cmd_text('商店 道具')}` 里 250 积分一张。", [[btn('商店 道具',
             '商店 道具'), btn('钓鱼', '钓鱼')]])
-    if _round_of(user_id, bot_id) is not None:
+    if _round_of(user_id, bot_id, group_id) is not None:
         return tip('你这一竿还在水里，等它结束再抛。', [[btn('看钓点', '钓点'), btn('背包', '背包')]])
-    cooldown_key = f'{bot_id}:{user_id}'
+    cooldown_key = _user_key(bot_id, group_id, user_id)
     now = time.monotonic()
     cooldown = 0 if master_exempt() else max(0, cfg_int('fish_cooldown'))
     last_cast = _CAST_LAST.get(cooldown_key)
@@ -376,7 +376,7 @@ async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
     left = cooldown - (time.monotonic() - last_cast) if last_cast is not None else 0
     if left > 0:
         return tip(f'⏳ 抛竿冷却中，还要等 {int(left) + 1} 秒。', [[btn('看钓点', '钓点'), btn('背包', '背包')]])
-    if _round_of(user_id, bot_id) is not None:
+    if _round_of(user_id, bot_id, group_id) is not None:
         return tip('你这一竿还在水里，等它结束再抛。', [[btn('看钓点', '钓点'), btn('背包', '背包')]])
     _CAST_LAST[cooldown_key] = time.monotonic()
     if len(_CAST_LAST) > 3000:
@@ -408,7 +408,7 @@ async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
     if bot is None:
         return announcement
     ROUNDS[round_.sid] = round_
-    USER_INDEX[_user_key(bot_id, user_id)] = round_.sid
+    USER_INDEX[_user_key(bot_id, group_id, user_id)] = round_.sid
     round_.sent_wall = time.time()
     try:
         if round_.rich:
@@ -485,9 +485,11 @@ async def _timeout(bot: Bot, sid: str) -> None:
     _finish(round_)
     image, messages = await _settle_miss(round_, 'timeout')
     await bot.send(with_image(image, messages), at_sender=round_.group_chat)
-async def click(sid: str, nonce: str, index: int, user_id: str, bot_id: str, group_chat: bool=True) -> Tuple[Optional[
-    bytes], List[Message]]:
+async def click(sid: str, nonce: str, index: int, user_id: str, bot_id: str, group_chat: bool=True, group_id: str=''
+    ) -> Tuple[Optional[bytes], List[Message]]:
     round_ = ROUNDS.get(sid)
+    if round_ is not None and group_chat and group_id and round_.group_id != group_id:
+        return (None, [])
     if round_ is None or round_.done:
         if _recently_done(sid):
             return (None, [])
@@ -515,8 +517,8 @@ async def click(sid: str, nonce: str, index: int, user_id: str, bot_id: str, gro
     if index != round_.target:
         return await _settle_miss(round_, 'wrong')
     return await _settle_catch(round_)
-async def hook_text(user_id: str, bot_id: str) -> Optional[Tuple[Optional[bytes], List[Message]]]:
-    round_ = _round_of(user_id, bot_id)
+async def hook_text(user_id: str, bot_id: str, group_id: str='') -> Optional[Tuple[Optional[bytes], List[Message]]]:
+    round_ = _round_of(user_id, bot_id, group_id)
     if round_ is None or round_.done:
         return None
     if not round_.revealed:

@@ -68,8 +68,8 @@ def _window() -> Tuple[int, int]:
     low = max(500, cfg_int('shore_min_ms'))
     high = max(low, cfg_int('shore_high_ms'))
     return (low, high)
-def _user_key(bot_id: str, user_id: str) -> str:
-    return f'{bot_id}:{user_id}'
+def _user_key(bot_id: str, group_id: str, user_id: str) -> str:
+    return f'{bot_id}:{group_id}:{user_id}'
 def _fmt_ms(ms: int) -> str:
     return f'{max(0, ms)}ms'
 def _label(name: str, limit: int=5) -> str:
@@ -206,7 +206,7 @@ async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
     if left > 0:
         return panel(f'游戏冷却中，请等待 {left} 秒后再试。', [[btn('守岸人战绩', '守岸人战绩'), btn('回首页', '首页')]]
             )
-    running = ROUNDS.get(USER_INDEX.get(_user_key(bot_id, user_id), ''))
+    running = ROUNDS.get(USER_INDEX.get(_user_key(bot_id, group_id, user_id), ''))
     if running is not None:
         _drop(running)
     names, target_index = _build_grid()
@@ -216,7 +216,7 @@ async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
         target_index=target_index, group_chat=group_chat, delay=random.uniform(0.0, float(_delay_max())), appear_at=0.0,
         deadline_ms=random.randint(low, high), bot=bot, nonce=secrets.token_hex(4))
     ROUNDS[sid] = round_
-    USER_INDEX[_user_key(bot_id, user_id)] = sid
+    USER_INDEX[_user_key(bot_id, group_id, user_id)] = sid
     await FunShoreScore.mark_start(user_id, bot_id, nickname, int(time.time()))
     if bot is not None:
         round_.tasks.append(TASKS.schedule(_reveal(bot, sid)))
@@ -230,10 +230,12 @@ async def start(bot: Optional[Bot], user_id: str, nickname: str, bot_id: str, gr
     if ids:
         round_.message_ids.extend(ids)
     return []
-async def click(sid: str, nonce: str, name: str, user_id: str, bot_id: str, enforce_owner: bool=True) -> Tuple[Optional[
-    bytes], List[Message]]:
+async def click(sid: str, nonce: str, name: str, user_id: str, bot_id: str, enforce_owner: bool=True, group_id: str=''
+    ) -> Tuple[Optional[bytes], List[Message]]:
     arrival = time.monotonic()
     round_ = ROUNDS.get(sid)
+    if round_ is not None and enforce_owner and group_id and round_.group_id != group_id:
+        return (None, [])
     if round_ is None or round_.done:
         expired = EXPIRED.get(sid)
         if expired is not None and expired[2] >= time.monotonic():

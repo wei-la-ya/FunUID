@@ -286,7 +286,7 @@ def _reward() -> int:
 
 
 def _key(bot_id: str, group_id: str, user_id: str) -> Tuple[str, str]:
-    return (bot_id, group_id) if group_id else (bot_id, f'd:{user_id}')
+    return (bot_id, f'g:{group_id}:{user_id}') if group_id else (bot_id, f'd:{user_id}')
 
 
 def _today_beijing() -> str:

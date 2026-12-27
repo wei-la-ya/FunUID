@@ -15,7 +15,8 @@ async def mine(bot: Bot, ev: Event) -> None:
         sender_name(ev), group_id=gid(ev))
 @sv_mine.on_command('标旗', block=True)
 async def mine_flag(bot: Bot, ev: Event) -> None:
-    await flag(bot, str(ev.bot_id), str(ev.user_id), str(ev.text or ''), group_chat=not is_private(ev))
+    await flag(bot, str(ev.bot_id), str(ev.user_id), str(ev.text or ''), group_chat=not is_private(ev),
+        group_id=gid(ev))
 @sv_mine.on_fullmatch(('扫雷排行', '扫雷排行榜'), block=True)
 async def mine_rank(bot: Bot, ev: Event) -> None:
     await send_rank(bot, await rank_view(str(ev.bot_id), str(ev.user_id)))

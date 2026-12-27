@@ -59,7 +59,7 @@ LANGS = ('js', 'python', 'rust', 'go', 'java', 'php', 'c', 'cpp', 'csharp', 'sql
     'advmath', 'english', 'history', 'biology', 'chemistry', 'physics')
 FORMULA_LANGS = ('math', 'advmath', 'physics', 'chemistry')
 FORMULA_LABEL = {'math': '数学', 'advmath': '高数', 'physics': '物理', 'chemistry': '化学'}
-ROUNDS: Dict[Tuple[str, str], Question] = {}
+ROUNDS: Dict[Tuple[str, str, str], Question] = {}
 _ROUNDS_MAX = 500
 def _timeout_seconds() -> int:
     return max(10, cfg_int('dailyquiz_timeout') or 120)
@@ -284,7 +284,7 @@ def _formula_lines(q: Question, user_ans: str='', correct: bool=False) -> List[s
                 line += ' ❌'
         lines.append(line)
     return lines
-async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
+async def start(bot_id: str, user_id: str, group_id: str='') -> Tuple[Optional[bytes], List]:
     from .msg import btn, tip, panel, cmd_text
     from .codequiz_card import render_question
     if not cfg_bool('dailyquiz_enable'):
@@ -300,11 +300,12 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
         for key in [k for k, v in ROUNDS.items() if time.monotonic() - v.started_at > _timeout_seconds()]:
             ROUNDS.pop(key, None)
     q.rid = random.SystemRandom().randrange(10**8, 10**9)
-    ROUNDS[bot_id, user_id] = q
+    key = (bot_id, group_id or '', user_id)
+    ROUNDS[key] = q
     try:
         img = await asyncio.to_thread(render_question, q, _timeout_seconds())
     except Exception as exc:
-        ROUNDS.pop((bot_id, user_id), None)
+        ROUNDS.pop(key, None)
         logger.warning(f'[FunUID] 每日一题题卡渲染失败: {exc}')
         return (None, tip('题卡渲染失败，稍后再试。', [[btn('再来一题', '再来一题')]]))
     msgs = panel(f"发 `{cmd_text('答A')}` / `{cmd_text('答B')}` / `{cmd_text('答C')}` / `{cmd_text('答D')}"
@@ -312,7 +313,7 @@ async def start(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
         'C', f'答C {q.rid}'), btn('D', f'答D {q.rid}')], [btn('再来一题', '再来一题')]])
     await track('每日一题', bot_id)
     return (img, msgs)
-async def start_formula(bot_id: str, user_id: str) -> Tuple[Optional[bytes], List]:
+async def start_formula(bot_id: str, user_id: str, group_id: str='') -> Tuple[Optional[bytes], List]:
     from .msg import btn, tip, panel, cmd_text
     from .adapter import is_rich
     if not cfg_bool('dailyquiz_enable'):
@@ -327,7 +328,7 @@ async def start_formula(bot_id: str, user_id: str) -> Tuple[Optional[bytes], Lis
         for key in [k for k, v in ROUNDS.items() if time.monotonic() - v.started_at > _timeout_seconds()]:
             ROUNDS.pop(key, None)
     q.rid = random.SystemRandom().randrange(10**8, 10**9)
-    ROUNDS[bot_id, user_id] = q
+    ROUNDS[(bot_id, group_id or '', user_id)] = q
     hint = (f"发 `{cmd_text('答A')}` / `{cmd_text('答B')}` / `{cmd_text('答C')}` / `{cmd_text('答D')}`"
         f" 选择答案（限时 {_timeout_seconds()} 秒）。")
     label = f'📐 每日一题 · {FORMULA_LABEL.get(q.lang, q.lang)}'
@@ -339,10 +340,12 @@ async def start_formula(bot_id: str, user_id: str) -> Tuple[Optional[bytes], Lis
     msgs = panel(content, rows)
     await track('每日一题公式', bot_id)
     return (None, msgs)
-async def answer(bot_id: str, user_id: str, letter: str, rid: Optional[int]=None) -> Tuple[Optional[bytes], List]:
+async def answer(bot_id: str, user_id: str, letter: str, rid: Optional[int]=None, group_id: str=''
+    ) -> Tuple[Optional[bytes], List]:
     from .msg import btn, tip, panel, cmd_text
     from .codequiz_card import render_result
-    q = ROUNDS.get((bot_id, user_id))
+    key = (bot_id, group_id or '', user_id)
+    q = ROUNDS.get(key)
     if q is None:
         msg = f"未找到你的答题记录，发 `{cmd_text('每日一题')}` 或 `{cmd_text('每日一题公式')}` 开一题。"
         return (None, tip(msg, [[btn('每日一题', '每日一题'), btn('每日一题公式', '每日一题公式')]]))
@@ -350,13 +353,13 @@ async def answer(bot_id: str, user_id: str, letter: str, rid: Optional[int]=None
         msg = '这张题卡已经翻篇啦，请回答最新的一题。'
         return (None, tip(msg, [[btn('每日一题', '每日一题'), btn('每日一题公式', '每日一题公式')]]))
     if time.monotonic() - q.started_at > _timeout_seconds():
-        ROUNDS.pop((bot_id, user_id), None)
+        ROUNDS.pop(key, None)
         if q.formula:
             msg = f"⏰ 答题超时（{_timeout_seconds()} 秒），发 `{cmd_text('每日一题公式')}` 重来。"
             return (None, tip(msg, [[btn('每日一题公式', '每日一题公式')]]))
         return (None, tip(f"⏰ 答题超时（{_timeout_seconds()} 秒），发 `{cmd_text('每日一题')}` 重来。", [
             [btn('每日一题', '每日一题')]]))
-    ROUNDS.pop((bot_id, user_id), None)
+    ROUNDS.pop(key, None)
     correct = letter.upper() == q.answer
     if q.formula:
         verdict = '✅ 回答正确！' if correct else '❌ 回答错误！'

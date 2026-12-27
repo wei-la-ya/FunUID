@@ -57,21 +57,21 @@ def _remember_done(sid: str) -> None:
 def _recently_done(sid: str) -> bool:
     stamp = DONE_SIDS.get(sid)
     return stamp is not None and time.monotonic() - stamp <= _DONE_TTL
-def _user_key(bot_id: str, user_id: str) -> str:
-    return f'{bot_id}:{user_id}'
+def _user_key(bot_id: str, group_id: str, user_id: str) -> str:
+    return f'{bot_id}:{group_id}:{user_id}'
 def _shuffle_grid() -> List[int]:
     nums = list(range(1, TOTAL + 1))
     secrets.SystemRandom().shuffle(nums)
     return nums
-def _session_of(user_id: str, bot_id: str) -> Optional[Session]:
-    sid = USER_INDEX.get(_user_key(bot_id, user_id))
+def _session_of(user_id: str, bot_id: str, group_id: str = '') -> Optional[Session]:
+    sid = USER_INDEX.get(_user_key(bot_id, group_id, user_id))
     if sid is None:
         return None
     return SESSIONS.get(sid)
 def _drop(session: Session) -> None:
     session.done = True
     SESSIONS.pop(session.sid, None)
-    key = _user_key(session.bot_id, session.user_id)
+    key = _user_key(session.bot_id, session.group_id, session.user_id)
     if USER_INDEX.get(key) == session.sid:
         USER_INDEX.pop(key, None)
     _remember_done(session.sid)
@@ -136,8 +136,8 @@ async def _timeout(sid: str) -> None:
             btn('排行榜', '舒尔特排行')]]), at_sender=session.group_chat)
 def _cooldown_seconds() -> int:
     return 0 if master_exempt() else max(0, cfg_int('schulte_cooldown'))
-def _cooldown_left(user_id: str, bot_id: str) -> float:
-    last = LAST_START.get(_user_key(bot_id, user_id))
+def _cooldown_left(user_id: str, bot_id: str, group_id: str = '') -> float:
+    last = LAST_START.get(_user_key(bot_id, group_id, user_id))
     if last is None:
         return 0.0
     return max(0.0, _cooldown_seconds() - (time.monotonic() - last))
@@ -145,13 +145,13 @@ async def start(user_id: str, nickname: str, bot_id: str, group_id: str, group_c
     ) -> List[Message]:
     if not cfg_bool('schulte_enable'):
         return tip('舒尔特方格未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]])
-    left = _cooldown_left(user_id, bot_id)
+    left = _cooldown_left(user_id, bot_id, group_id)
     if left > 0:
         return tip(f'⏳ 刚开过一局，{int(left) + 1} 秒后再来。', [[btn('排行榜', '舒尔特排行'), btn('回首页', '首页')]])
-    running = _session_of(user_id, bot_id)
+    running = _session_of(user_id, bot_id, group_id)
     if running is not None:
         _end(running)
-    LAST_START[_user_key(bot_id, user_id)] = time.monotonic()
+    LAST_START[_user_key(bot_id, group_id, user_id)] = time.monotonic()
     if len(LAST_START) > 3000:
         now = time.monotonic()
         for key, stamp in list(LAST_START.items()):
@@ -161,7 +161,7 @@ async def start(user_id: str, nickname: str, bot_id: str, group_id: str, group_c
         grid=_shuffle_grid(), next_num=1, group_chat=group_chat, started_at=time.monotonic(), nonce=secrets.token_hex(4
         ), bot=bot)
     SESSIONS[session.sid] = session
-    USER_INDEX[_user_key(bot_id, user_id)] = session.sid
+    USER_INDEX[_user_key(bot_id, group_id, user_id)] = session.sid
     content = f'## 🎯 舒尔特方格训练\n\n> 按 **1 → {TOTAL}** 的顺序点下面的数字按钮'
     messages = panel(content, _grid_rows(session))
     if bot is None:
@@ -180,9 +180,11 @@ async def start(user_id: str, nickname: str, bot_id: str, group_id: str, group_c
     session.started_at = min(ready, session.first_click_at) if session.first_click_at else ready
     TASKS.schedule(_timeout(session.sid))
     return []
-async def click(sid: str, nonce: str, num: int, user_id: str, bot_id: str, enforce_owner: bool=True) -> Tuple[Optional[
-    bytes], List[Message]]:
+async def click(sid: str, nonce: str, num: int, user_id: str, bot_id: str, enforce_owner: bool=True, group_id: str=''
+    ) -> Tuple[Optional[bytes], List[Message]]:
     session = SESSIONS.get(sid)
+    if session is not None and enforce_owner and group_id and session.group_id != group_id:
+        return (None, [])
     if session is None:
         if _recently_done(sid):
             return (None, [])
@@ -239,8 +241,8 @@ async def click(sid: str, nonce: str, num: int, user_id: str, bot_id: str, enfor
         lines.append(f'> 全服名次：第 **{place}** 名')
     return (None, panel('## 🎯 测试完成\n\n' + '\n'.join(lines), [[btn('再来一局', '开始训练'), btn(
         '舒尔特排行', '舒尔特排行')]]))
-async def stop(user_id: str, bot_id: str) -> List[Message]:
-    session = _session_of(user_id, bot_id)
+async def stop(user_id: str, bot_id: str, group_id: str = '') -> List[Message]:
+    session = _session_of(user_id, bot_id, group_id)
     if session is None:
         return panel('你现在没有正在进行的训练。', [[btn('开始训练', '开始训练'), btn('排行榜', '舒尔特排行')]])
     _end(session)

@@ -33,7 +33,7 @@ ROUNDS: Dict[Tuple[str, str, str], Round] = {}
 _ROUNDS_MAX = 500
 TASKS = TaskGroup('手性碳')
 def _key(bot_id: str, group_id: str, user_id: str) -> Tuple[str, str, str]:
-    return (bot_id, group_id, '') if group_id else (bot_id, '', user_id)
+    return (bot_id, group_id or '', user_id)
 def _timeout_seconds() -> int:
     return max(10, cfg_int('chiral_timeout') or 120)
 def _max_attempts() -> int:
@@ -99,8 +99,7 @@ async def start(bot: Bot, bot_id: str, group_id: str, user_id: str) -> Tuple[Lis
             ROUNDS.pop(old_key, None)
     active = ROUNDS.get(key)
     if active is not None and (not active.done):
-        scope = '本群' if group_id else '你'
-        return (tip(f'{scope}已有一局手性碳进行中，答完或超时后才能开新局。', [[btn('娱乐菜单', '娱乐菜单')]]), False)
+        return (tip('你已有一局手性碳进行中，答完或超时后才能开新局。', [[btn('娱乐菜单', '娱乐菜单')]]), False)
     round_ = Round(regions=set(answer), image=image, bot=bot, started_at=time.monotonic())
     ROUNDS[key] = round_
     await track('手性碳', bot_id)

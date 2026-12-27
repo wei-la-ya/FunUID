@@ -40,7 +40,7 @@ async def _cast(bot: Bot, ev: Event, force_ticket: bool=False, force_charm: bool
     user_id = str(ev.user_id)
     bot_id = str(ev.bot_id)
     if not can_buttons(bot_id):
-        hooked = await hook_text(user_id, bot_id)
+        hooked = await hook_text(user_id, bot_id, group_id=gid(ev))
         if hooked is not None:
             image, messages = hooked
             await bot.send(with_image(image, messages or []), at_sender=not is_private(ev))
@@ -62,7 +62,7 @@ async def fish_click(bot: Bot, ev: Event) -> None:
     if not raw_index.isdigit() or len(raw_index) > 10:
         return
     image, messages = await click(sid, nonce, int(raw_index), str(ev.user_id), str(ev.bot_id), group_chat=not
-        is_private(ev))
+        is_private(ev), group_id=gid(ev))
     if image is not None or messages:
         await bot.send(with_image(image, messages or []), at_sender=not is_private(ev))
 @sv_fish.on_fullmatch('钓鱼主页', block=True)

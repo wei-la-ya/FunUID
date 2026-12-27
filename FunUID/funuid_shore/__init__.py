@@ -26,7 +26,8 @@ async def shore_click(bot: Bot, ev: Event) -> None:
     sid = ev.regex_group[0]
     nonce = ev.regex_group[1]
     name = ev.regex_group[2].strip()
-    image, messages = await click(sid, nonce, name, str(ev.user_id), str(ev.bot_id), enforce_owner=not is_private(ev))
+    image, messages = await click(sid, nonce, name, str(ev.user_id), str(ev.bot_id), enforce_owner=not is_private(ev),
+        group_id=gid(ev))
     if image is not None or messages:
         await bot.send(with_image(image, messages or []), at_sender=not is_private(ev))
 @sv_shore.on_fullmatch(('守岸人战绩', '找守岸人战绩'), block=True)

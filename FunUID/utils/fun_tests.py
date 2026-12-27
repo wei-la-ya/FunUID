@@ -79,6 +79,7 @@ class SimpleTestBank(msgspec.Struct):
 class TestSession:
     test_id: str
     user_id: str
+    group_id: str = ''
     current_id: str = ''
     index: int = 0
     score: int = 0
@@ -88,7 +89,7 @@ class TestSession:
     started_at: float = field(default_factory=time.monotonic)
 
 
-SESSIONS: Dict[Tuple[str, str], TestSession] = {}
+SESSIONS: Dict[Tuple[str, str, str], TestSession] = {}
 _BANK: Optional[List[FunTest]] = None
 _SESSION_TIMEOUT = 1800
 _CATEGORY_NAMES = {
@@ -232,8 +233,8 @@ def _test(test_id: str) -> Optional[FunTest]:
     return next((item for item in _bank() if item.id == name or item.name == name), None)
 
 
-def _session_key(bot_id: str, user_id: str) -> Tuple[str, str]:
-    return (str(bot_id), str(user_id))
+def _session_key(bot_id: str, group_id: str, user_id: str) -> Tuple[str, str, str]:
+    return (str(bot_id), str(group_id or ''), str(user_id))
 
 
 def _category(category: str) -> str:
@@ -323,29 +324,30 @@ def _question_panel(session: TestSession, quiz: FunTest, note: str = '') -> Tupl
     return (panel(content, rows), not is_private_context())
 
 
-async def start_test(bot_id: str, user_id: str, test_id: str) -> Tuple[List[Message], bool]:
+async def start_test(bot_id: str, user_id: str, test_id: str, group_id: str = '') -> Tuple[List[Message], bool]:
     quiz = _test(test_id.strip())
     if quiz is None:
         return (test_menu(), False)
-    key = _session_key(bot_id, user_id)
+    key = _session_key(bot_id, group_id, user_id)
     existing = SESSIONS.get(key)
     if existing is not None and time.monotonic() - existing.started_at <= _SESSION_TIMEOUT:
         current = _test(existing.test_id)
         if current is not None:
             return _question_panel(existing, current, '你已经有一份测试在进行，先答完或退出再开新的一局。')
     scores = {result_id: 0 for result_id in quiz.results} if quiz.mode == 'type' else {}
-    session = TestSession(test_id=quiz.id, user_id=user_id, current_id=quiz.start, scores=scores)
+    session = TestSession(test_id=quiz.id, user_id=user_id, group_id=group_id or '', current_id=quiz.start,
+        scores=scores)
     SESSIONS[key] = session
     await track('趣味测试', bot_id)
     return _question_panel(session, quiz)
 
 
-async def random_test(bot_id: str, user_id: str, category: str = '') -> Tuple[List[Message], bool]:
+async def random_test(bot_id: str, user_id: str, category: str = '', group_id: str = '') -> Tuple[List[Message], bool]:
     selected = _category(category)
     choices = [item for item in _bank() if not selected or item.category == selected]
     if not choices:
         return (test_menu(), False)
-    return await start_test(bot_id, user_id, random.choice(choices).id)
+    return await start_test(bot_id, user_id, random.choice(choices).id, group_id=group_id)
 
 
 def _result_for_score(quiz: FunTest, session: TestSession) -> Optional[Tuple[str, TestResult]]:
@@ -371,7 +373,7 @@ def _result_for_score(quiz: FunTest, session: TestSession) -> Optional[Tuple[str
     return min(available, key=lambda row: min(abs(session.score - row[1].min_score), abs(session.score - row[1].max_score)))
 
 
-def _result_panel(key: Tuple[str, str], quiz: FunTest, result_id: str) -> Tuple[List[Message], bool]:
+def _result_panel(key: Tuple[str, str, str], quiz: FunTest, result_id: str) -> Tuple[List[Message], bool]:
     SESSIONS.pop(key, None)
     result = quiz.results[result_id]
     content = '\n'.join([
@@ -388,8 +390,8 @@ def _result_panel(key: Tuple[str, str], quiz: FunTest, result_id: str) -> Tuple[
     return (panel(content, rows), not is_private_context())
 
 
-async def answer(bot_id: str, user_id: str, raw_answer: str) -> Tuple[List[Message], bool]:
-    key = _session_key(bot_id, user_id)
+async def answer(bot_id: str, user_id: str, raw_answer: str, group_id: str = '') -> Tuple[List[Message], bool]:
+    key = _session_key(bot_id, group_id, user_id)
     session = SESSIONS.get(key)
     if session is None:
         return (panel(f'你还没有开始测试，发 `{cmd_text("趣味测试")}` 选一项。', [[btn('趣味测试', '趣味测试')]]), False)
@@ -448,6 +450,6 @@ async def answer(bot_id: str, user_id: str, raw_answer: str) -> Tuple[List[Messa
     return _question_panel(session, quiz)
 
 
-def quit_test(bot_id: str, user_id: str) -> List[Message]:
-    SESSIONS.pop(_session_key(bot_id, user_id), None)
+def quit_test(bot_id: str, user_id: str, group_id: str = '') -> List[Message]:
+    SESSIONS.pop(_session_key(bot_id, group_id, user_id), None)
     return panel('已退出这份测试。', [[btn('🎲 再测一个', '趣味测试随机'), btn('回测试菜单', '趣味测试')]])

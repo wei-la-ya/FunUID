@@ -31,7 +31,7 @@ _DIRECTIONS = ('up', 'down', 'left', 'right')
 
 @dataclass
 class Game:
-    key: Tuple[str, str]
+    key: Tuple[str, str, str]
     board: List[int]
     score: int = 0
     bot: Optional[Bot] = None
@@ -41,9 +41,9 @@ class Game:
     nickname: str = ''
     won: bool = False
     history: List[Tuple[List[int], int]] = field(default_factory=list)
-GAMES: Dict[Tuple[str, str], Game] = {}
+GAMES: Dict[Tuple[str, str, str], Game] = {}
 _COOLDOWN = RoundCooldown('g2048_cooldown')
-LAST_IDS: Dict[Tuple[str, str], List[MsgId]] = {}
+LAST_IDS: Dict[Tuple[str, str, str], List[MsgId]] = {}
 TASKS = TaskGroup('2048')
 def parse_dir(text: str) -> Optional[str]:
     return _DIR_MAP.get(str(text or '').strip().lower())
@@ -119,7 +119,7 @@ def _finish(game: Game) -> None:
     TASKS.schedule(track('2048', game.key[0]))
 async def _expire(game: Game, seconds: float) -> None:
     await gs.expire(GAMES, _COOLDOWN, game, seconds, '⏰ 太久没移动，这一局 2048 已取消。', '2048')
-def _start(key: Tuple[str, str], bot: Bot, group_chat: bool=True, group_id: str='', nickname: str='') -> Game:
+def _start(key: Tuple[str, str, str], bot: Bot, group_chat: bool=True, group_id: str='', nickname: str='') -> Game:
     old = GAMES.get(key)
     if old is not None:
         _cancel(old)
@@ -129,7 +129,7 @@ def _cooldown_tip(left: float, user_id: str='', group_chat: bool=True) -> List[M
     return gs.cooldown_tip('2048', left)
 def _dir_rows() -> List[List[Button]]:
     return [[btn('上', '2048 上'), btn('下', '2048 下'), btn('左', '2048 左'), btn('右', '2048 右')]]
-async def _recall(bot: Optional[Bot], key: Tuple[str, str]) -> None:
+async def _recall(bot: Optional[Bot], key: Tuple[str, str, str]) -> None:
     await recall(bot, LAST_IDS.pop(key, []), '2048')
 async def _send_board(game: Game, note: str, again: bool=False) -> None:
     bot = game.bot
@@ -146,7 +146,7 @@ async def _send_board(game: Game, note: str, again: bool=False) -> None:
         wait_recall=is_rich(game.key[0])), _GAMES_MAX)
 async def _settle(game: Game, win: bool) -> None:
     _finish(game)
-    user_id, bot_id = (game.key[1], game.key[0])
+    user_id, bot_id = (game.key[2], game.key[0])
     await Fun2048Record.add_record(user_id, bot_id, game.group_id, game.nickname, game.score, int(time.time()))
     top_tile = max(game.board)
     base = max(1, top_tile // 256 * cfg_int('point_g2048'))
@@ -154,7 +154,7 @@ async def _settle(game: Game, win: bool) -> None:
     title = '🎉 达成 2048，你赢了！' if win else '💀 无路可走，游戏结束'
     note = f'{title}\n\n> 本局得分：**{game.score}**\u3000最高方块：**{top_tile}**\n> {point_line(gain, total)}'
     await _send_board(game, note, again=True)
-async def _undo(bot: Bot, bot_id: str, user_id: str, key: Tuple[str, str], group_chat: bool) -> None:
+async def _undo(bot: Bot, bot_id: str, user_id: str, key: Tuple[str, str, str], group_chat: bool) -> None:
     price = max(0, cfg_int('point_undo_g2048'))
     if price <= 0:
         await bot.send(tip('2048 撤销未开启。', _dir_rows()), at_sender=group_chat)
@@ -178,7 +178,7 @@ async def _undo(bot: Bot, bot_id: str, user_id: str, key: Tuple[str, str], group
     await _send_board(game, f'↩️ 已撤销上一步（积分 -{price}，余 {remain}）')
 async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True, group_id: str='', nickname: str=''
     ) -> None:
-    key = (bot_id, user_id)
+    key = (bot_id, group_id, user_id)
     arg = str(text or '').strip()
     if not cfg_bool('g2048_enable'):
         await bot.send(tip('2048 未开启。', [[btn('娱乐菜单', '娱乐菜单')]]), at_sender=group_chat)

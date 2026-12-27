@@ -28,12 +28,12 @@ _FULLWIDTH_DIGITS = '０１２３４５６７８９'
 
 @dataclass
 class Game:
-    key: Tuple[str, str]
+    key: Tuple[str, str, str]
     board: List[str]
     bot: Optional[Bot] = None
     task: Optional[asyncio.Task] = None
     group_chat: bool = True
-GAMES: Dict[Tuple[str, str], Game] = {}
+GAMES: Dict[Tuple[str, str, str], Game] = {}
 _COOLDOWN = RoundCooldown('tictactoe_cooldown')
 TASKS = TaskGroup('井字棋')
 _CACHE: Dict[Tuple[Tuple[str, ...], str, int], int] = {}
@@ -148,7 +148,7 @@ def parse_cell(text: str) -> int:
     if len(arg) == 1 and arg in '123456789':
         return int(arg)
     return 0
-def _start(key: Tuple[str, str], bot: Bot, group_chat: bool=True) -> Game:
+def _start(key: Tuple[str, str, str], bot: Bot, group_chat: bool=True) -> Game:
     old = GAMES.get(key)
     if old is not None:
         _cancel(old)
@@ -156,7 +156,7 @@ def _start(key: Tuple[str, str], bot: Bot, group_chat: bool=True) -> Game:
     board[system_move(board)] = SYS
     game = Game(key=key, board=board, bot=bot, group_chat=group_chat)
     return gs.register(GAMES, _cancel, _arm, game, _GAMES_MAX)
-async def _hint_move(bot_id: str, user_id: str, key: Tuple[str, str], group_chat: bool, group_id: str=''
+async def _hint_move(bot_id: str, user_id: str, key: Tuple[str, str, str], group_chat: bool, group_id: str=''
     ) -> Tuple[List[Message], bool]:
     price = max(0, cfg_int('point_hint_tictactoe'))
     if price <= 0:
@@ -174,7 +174,7 @@ async def _hint_move(bot_id: str, user_id: str, key: Tuple[str, str], group_chat
         group_chat=group_chat)
 async def play(bot: Bot, bot_id: str, user_id: str, text: str, group_chat: bool=True, group_id: str=''
     ) -> Tuple[List[Message], bool]:
-    key = (bot_id, user_id)
+    key = (bot_id, group_id, user_id)
     arg = str(text or '').strip()
     if not arg:
         left = _COOLDOWN.left(key)

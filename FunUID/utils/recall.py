@@ -18,7 +18,7 @@ async def recall(bot: Optional[Bot], ids: List[MsgId], name: str='') -> None:
 def drop_round(round_, rounds: dict, user_index: dict, key_of) -> None:
     round_.done = True
     rounds.pop(round_.sid, None)
-    key = key_of(round_.bot_id, round_.user_id)
+    key = key_of(round_.bot_id, round_.group_id, round_.user_id)
     if user_index.get(key) == round_.sid:
         user_index.pop(key, None)
     current = asyncio.current_task()
