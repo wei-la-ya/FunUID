@@ -25,9 +25,6 @@ _MENU_SHORTCUTS: Sequence[Tuple[str, str]] = (
     ('手性碳', '手性碳'),
     ('每日一题', '每日一题'),
     ('签到', '签到'),
-    ('商店', '商店'),
-    ('我的积分', '我的积分'),
-    ('我的进度', '首页'),
 )
 _MENU_GRID_COLS = 3
 def _rows(features: Sequence[Feature], per_row: int=3) -> List[List]:
