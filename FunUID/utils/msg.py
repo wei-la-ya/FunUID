@@ -1,5 +1,5 @@
 import re
-from typing import Dict, List, Tuple, Literal, Optional, Sequence
+from typing import Dict, List, Tuple, Literal, Callable, Optional, Sequence
 from dataclasses import dataclass
 
 import msgspec
@@ -148,7 +148,10 @@ def panel(content: str, rows: Sequence[Sequence[Button]]) -> List[Message]:
     return _finish(messages)
 FEEDBACK_TEXT = '使用反馈'
 FEEDBACK_URL = 'https://pd.qq.com/s/ebsqfd5e5?b=9'
-def feedback_line() -> str:
+_FEEDBACK_CACHE_LINE = ''
+_FEEDBACK_CACHE_FN_BOOL: Optional[Callable[[str], bool]] = None
+_FEEDBACK_CACHE_FN_STR: Optional[Callable[[str], str]] = None
+def _build_feedback_line() -> str:
     from ..funuid_config import cfg_str, cfg_bool
     if not cfg_bool('feedback_enable'):
         return ''
@@ -157,6 +160,18 @@ def feedback_line() -> str:
         return ''
     text = cfg_str('feedback_text').strip() or FEEDBACK_TEXT
     return f'[{text}]({url})'
+def refresh_feedback_cache() -> str:
+    global _FEEDBACK_CACHE_LINE, _FEEDBACK_CACHE_FN_BOOL, _FEEDBACK_CACHE_FN_STR
+    from ..funuid_config import cfg_str, cfg_bool
+    _FEEDBACK_CACHE_FN_BOOL = cfg_bool
+    _FEEDBACK_CACHE_FN_STR = cfg_str
+    _FEEDBACK_CACHE_LINE = _build_feedback_line()
+    return _FEEDBACK_CACHE_LINE
+def feedback_line() -> str:
+    from ..funuid_config import cfg_str, cfg_bool
+    if cfg_bool is _FEEDBACK_CACHE_FN_BOOL and cfg_str is _FEEDBACK_CACHE_FN_STR:
+        return _FEEDBACK_CACHE_LINE
+    return refresh_feedback_cache()
 def with_feedback(content: str) -> str:
     line = feedback_line()
     if not line or line in content:
