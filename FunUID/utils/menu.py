@@ -64,13 +64,11 @@ def menu_messages() -> List[Message]:
     ]
     return panel(with_feedback(content), rows)
 def minigame_menu_messages() -> List[Message]:
-    descriptions = '\n'.join((f'> {name}' for name, _features in MINIGAME_GROUPS))
     rows: List[List] = []
     for _name, features in MINIGAME_GROUPS:
         rows.extend(_rows(features))
     rows[-1].append(btn('娱乐菜单', '娱乐菜单'))
-    content = '\n'.join(['## 🎮 小游戏菜单', '', descriptions, '', '点按钮直接开局。'])
-    return panel(with_feedback(content), rows)
+    return panel(with_feedback('## 🎮 小游戏菜单'), rows)
 def guess_menu_messages() -> List[Message]:
     rows = [
         [btn('🌊 猜鸣潮', '猜鸣潮'), btn('🍪 猜原神', '猜原神')],
