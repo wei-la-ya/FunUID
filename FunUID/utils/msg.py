@@ -3,12 +3,13 @@ from dataclasses import dataclass
 
 import msgspec
 
-from gsuid_core.models import Message
-from gsuid_core.sv import get_plugin_available_prefix
 from gsuid_core import handler as core_handler
+from gsuid_core.sv import get_plugin_available_prefix
+from gsuid_core.models import Message
+from gsuid_core.segment import MessageSegment
 from gsuid_core.message_models import Button
 
-from .adapter import is_private_context, is_rich, md_to_plain, current_bot_id
+from .adapter import is_rich, md_to_plain, current_bot_id, is_private_context
 
 
 @dataclass
@@ -26,18 +27,11 @@ def _with_no_btn(content: str) -> str:
     if not content or NO_BTN_MARK in content or (not _no_btn_enabled()) or (not is_rich(current_bot_id())):
         return content
     return f'{content}{NO_BTN_MARK}'
-def _split_md_buttons() -> bool:
-    try:
-        from gsuid_core import bot as core_bot
-        return bool(getattr(core_bot, 'is_split_button', False))
-    except Exception:
-        return False
 def _md_seg(content: str) -> Message:
-    data = content if _split_md_buttons() else {'content': content}
-    return Message(type='markdown', data=data)
+    return MessageSegment.markdown(content)[0]
 def _finish(messages: List[Message]) -> List[Message]:
     if is_rich(current_bot_id()):
-        from .adapter import can_buttons, degrade_buttons, is_qqbot_uid
+        from .adapter import can_buttons, is_qqbot_uid, degrade_buttons
         if not can_buttons(current_bot_id()):
             degraded = degrade_buttons(messages)
             if isinstance(degraded, list):
@@ -50,6 +44,8 @@ def _finish(messages: List[Message]) -> List[Message]:
                 elif item.type == 'markdown' and isinstance(item.data, dict):
                     content = str(item.data.get('content', '')).replace(NO_BTN_MARK, '')
                     out.append(_md_seg(content))
+                elif item.type == 'markdown' and isinstance(item.data, str):
+                    out.append(_md_seg(item.data.replace(NO_BTN_MARK, '')))
                 else:
                     out.append(item)
             return out
