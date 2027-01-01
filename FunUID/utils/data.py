@@ -119,6 +119,12 @@ BASE_FISH: List[Fish] = [Fish('p01', '小鲫鱼', '🐟', 'pond', 'common', '巴
     '嘴巴张开时，能吞下整条鱼线。'), Fish('a14', '幽光鳗', '🐍', 'abyss', 'common', '身上有一串自己会亮的小点。'), Fish(
     'a15', '深渊鳐', '🐟', 'abyss', 'rare', '从底下滑过去，像一块会动的石头。'), Fish('a16', '无光鲟', '🐟', 'abyss',
     'epic', '没有眼睛，但能感觉到你在哪。')]
+# 旧图鉴里的杂物不再进入任何钓点池。保留原条目只用于兼容历史记录展示，
+# _build_catalog 会把它们和它们的所有变种一起过滤掉。
+JUNK_FISH_IDS = frozenset({
+    'p08', 'r05', 'r10', 'l09', 'l10', 'h04', 'h05', 'h08',
+    'm03', 'm04', 'm07', 's13', 'a02', 'a04', 'a05', 'a08',
+})
 VARIANT_PREFIXES: Tuple[str, ...] = ('斑', '银', '赤', '暗', '雾', '星', '古', '王', '巨')
 VARIANT_NOTES: Dict[str, Tuple[str, ...]] = {'斑': ('身上一块一块的斑，{name}里就数它最花。',
     '斑得很有想法，{name}见了都得愣一下。', '斑点密密麻麻，{name}的远房花斑款。',
@@ -160,9 +166,10 @@ def _variant_desc(fish: Fish, prefix: str, index: int) -> str:
     pick = (zlib.crc32(fish.id.encode()) + index) % len(pool)
     return pool[pick].format(name=fish.name)
 def _build_catalog(base: List[Fish]) -> List[Fish]:
-    catalog: List[Fish] = list(base)
-    used_names = {fish.name for fish in base}
-    for fish in base:
+    aquatic = [fish for fish in base if fish.id not in JUNK_FISH_IDS]
+    catalog: List[Fish] = list(aquatic)
+    used_names = {fish.name for fish in aquatic}
+    for fish in aquatic:
         for index, prefix in enumerate(VARIANT_PREFIXES, start=1):
             name = f'{prefix}{fish.name}'
             if name in used_names:
@@ -170,10 +177,6 @@ def _build_catalog(base: List[Fish]) -> List[Fish]:
             used_names.add(name)
             catalog.append(Fish(id=f'{fish.id}v{index}', name=name, emoji=fish.emoji, water=fish.water, rarity=_upgrade(
                 fish.rarity, 1 if index >= 8 else 0), desc=_variant_desc(fish, prefix, index)))
-    for water in WATERS:
-        for index, (name, emoji, rarity, desc) in enumerate(ITEMS):
-            catalog.append(Fish(id=f'{water}-i{index:02d}', name=name, emoji=emoji, water=water, rarity=rarity, desc=
-                desc))
     return catalog
 FISH: List[Fish] = _build_catalog(BASE_FISH)
 FISH_BY_ID: Dict[str, Fish] = {fish.id: fish for fish in FISH}
@@ -190,11 +193,10 @@ class ChestTier:
     emoji: str
     level: int
     ticket_boost: float
-    merit_mult: float
     price: int
-CHEST_TIERS: List[ChestTier] = [ChestTier('wood', '普通', '🪵', 1, 2.0, 1.0, 200), ChestTier('iron', '稀有', '⛓️', 2,
-    3.0, 1.6, 600), ChestTier('silver', '史诗', '🥈', 3, 5.0, 2.4, 1800), ChestTier('gold', '传说', '🥇', 4, 8.0, 3.4,
-    5400), ChestTier('mythic', '珍品', '💠', 5, 12.0, 4.8, 16000)]
+CHEST_TIERS: List[ChestTier] = [ChestTier('wood', '普通', '🪵', 1, 2.0, 200), ChestTier('iron', '稀有', '⛓️', 2,
+    3.0, 600), ChestTier('silver', '史诗', '🥈', 3, 5.0, 1800), ChestTier('gold', '传说', '🥇', 4, 8.0,
+    5400), ChestTier('mythic', '珍品', '💠', 5, 12.0, 16000)]
 SELL_PRICE: Dict[str, int] = {'common': 10, 'rare': 30, 'epic': 90, 'legend': 300, 'treasure': 800}
 CHEST_BY_KEY: Dict[str, ChestTier] = {tier.key: tier for tier in CHEST_TIERS}
 RARITY_ALIAS: Dict[str, str] = {'普通': 'common', '常见': 'common', 'common': 'common', '稀有': 'rare', 'rare': 'rare',
@@ -251,7 +253,7 @@ INCENSE_TIERS: List[IncenseTier] = [IncenseTier('line', '线香', '🕯️', 'in
 INCENSE_BY_KEY: Dict[str, IncenseTier] = {tier.key: tier for tier in INCENSE_TIERS}
 INCENSE_ALIAS: Dict[str, str] = {'线香': 'line', '普通香': 'line', '香': 'line', 'line': 'line', '沉香': 'aloe',
     'aloe': 'aloe', '龙涎': 'dragon', '龙涎香': 'dragon', 'dragon': 'dragon'}
-INCENSE_MILESTONES: List[Tuple[int, str, int]] = [(30, 'ticket_wood', 1), (150, 'merit', 300), (500, 'key_silver', 1), (
+INCENSE_MILESTONES: List[Tuple[int, str, int]] = [(30, 'ticket_wood', 1), (150, 'point', 300), (500, 'key_silver', 1), (
     1200, 'ticket_gold', 1)]
 def incense_of(text: str) -> Optional[IncenseTier]:
     key = INCENSE_ALIAS.get(text.strip(), text.strip())
@@ -283,8 +285,8 @@ class WorldEvent:
     effect: str
     multiplier: Dict[str, float] = field(default_factory=dict)
 WORLD_EVENTS: List[WorldEvent] = [WorldEvent('fishrun', '🐟 渔汛', '钓鱼稀有率 ×2', {'rare': 2.0}), WorldEvent('moon',
-    '🌙 月圆', '夜间（20:00–03:00）功德收益 +50%', {'night': 1.5}), WorldEvent('craze', '🔥 热潮', '所有功德收益 ×1.5',
-    {'merit': 1.5}), WorldEvent('cold', '❄️ 寒潮', '钓鱼更容易空军（稀有率 ×0.7）', {'rare': 0.7}), WorldEvent('calm',
+    '🌙 月圆', '夜间（20:00–03:00）积分结算 +50%', {'night': 1.5}), WorldEvent('craze', '🔥 热潮', '积分结算 ×1.5',
+    {'point': 1.5}), WorldEvent('cold', '❄️ 寒潮', '寒冷让鱼口变差（稀有率 ×0.7）', {'rare': 0.7}), WorldEvent('calm',
     '🌤️ 风平浪静', '无事发生，安心钓鱼', {})]
 QUIET_EVENT = WorldEvent('quiet', '☁️ 平静', '无事发生', {})
 

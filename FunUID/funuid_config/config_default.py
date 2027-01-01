@@ -36,16 +36,14 @@ CONFIG_DEFAULT: Dict[str, GSC] = {'no_global_button': GsBoolConfig(title='发送
     'hub_show_event': GsBoolConfig(title='主页显示世界事件', desc='在卡片底部显示当前世界事件与剩余时间', data=True),
     'fish_divider': GsDivider(title='钓鱼', desc=''), 'fish_enable': GsBoolConfig(title='启用钓鱼', desc=
     '关闭后钓鱼相关命令全部不响应', data=True), 'fish_cooldown': GsIntConfig(title='抛竿冷却（秒）', desc=
-    '同一用户两次抛竿的最小间隔', data=2, max_value=60), 'fish_bite_delay_min': GsIntConfig(title='咬钩延迟下限（秒）',
-    desc='抛竿后至少等这么久才出六个按钮；与上限一起决定随机区间', data=3, max_value=30),
-    'fish_bite_delay_max': GsIntConfig(title='咬钩延迟上限（秒）', desc=
-    '抛竿后最多等这么久出六个按钮；小于下限就按下限算', data=5, max_value=60), 'fish_bite_window': GsIntConfig(title=
-    '咬钩后限时（秒）', desc='六个按钮出现后这么多秒内点中 🎣 才算钓上来；点错 / 超时都算空军（鱼饵照扣）', data=30,
-    max_value=300), 'fish_bag_lines': GsIntConfig(title='背包最多列几条', desc=
-    '背包里的可交互文本最多列多少种物品（单价高的排前面），多了刷屏', data=30, max_value=200),
-    'fish_miss_chance': GsFloatConfig(title='空军概率', desc=
-    '一竿压根没咬钩的概率（0~0.9，默认 0.08）：不出按钮，到点直接空军。空军只消耗鱼饵，不消耗稀有券'
-    '和渔汛符，也不给功德', data=0.08, max_value=0.9), 'fish_daily_cap': GsIntConfig(title='每日竿数上限', desc=
+    '同一用户两次抛竿的最小间隔', data=2, max_value=60), 'fish_bite_delay_min': GsIntConfig(title='咬钩随机下限（秒）',
+    desc='每次抛竿在 5～30 秒区间内独立随机咬钩时刻；低于 5 按 5 算', data=5, max_value=30),
+    'fish_bite_delay_max': GsIntConfig(title='咬钩随机上限（秒）', desc=
+    '每次抛竿在 5～30 秒区间内独立随机咬钩时刻；高于 30 按 30 算', data=30, max_value=30), 'fish_bite_window': GsIntConfig(title=
+    '咬钩后收竿限时（秒）', desc='六格回调出现后，须在这个时间内点中 🎣 才算钓到；点错或超时算空军', data=30,
+    max_value=300), 'fish_bag_lines': GsIntConfig(title='背包最多列几条渔获', desc=
+    '背包里的单条渔获最多列多少条（价值高的排前面），多了刷屏', data=30, max_value=200),
+    'fish_daily_cap': GsIntConfig(title='每日竿数上限', desc=
     '0 表示不限（默认由鱼饵数量自然限制）', data=0, max_value=9999), 'fish_bait_daily': GsIntConfig(title=
     '每天免费鱼饵', desc='每天送多少个鱼饵，等于每天能免费钓几竿', data=5, max_value=99),
     'fish_ticket_auto': GsBoolConfig(title='稀有券自动使用', desc=
@@ -55,29 +53,31 @@ CONFIG_DEFAULT: Dict[str, GSC] = {'no_global_button': GsBoolConfig(title='发送
     data=True), 'fish_plus_bait_auto': GsBoolConfig(title='高级饵自动使用', desc=
     '开（默认）：背包里有高级饵时优先用它（稀有率 ×1.3），用完才吃每天的普通饵；关：高级饵留着，永远只吃普通饵', data=
     True), 'fish_bait_price': GsIntConfig(title='鱼饵价格', desc=
-    '积分与功德同价：买一个鱼饵要多少。默认 18——一竿期望卖价约 15~18 积分（普通 10 / 稀有 30 / 史诗'
-    ' 90 / 传说 300 / 珍品 800），买饵钓鱼大致回本，不是印钞机', data=18, max_value=100000), 'fish_merit': GsIntConfig(
-    title='每条鱼基础功德', desc='实际值按稀有度倍率（普通1 / 稀有3 / 史诗8 / 传说25）放大', data=2, max_value=100),
-    'fish_merit_daily_cap': GsIntConfig(title='钓鱼功德每日上限', desc=
-    '钓鱼所得功德每天最多多少，0 表示不限；与木鱼上限分开计', data=200, max_value=100000), 'keybox_divider': GsDivider(
+    '鱼饵只用积分购买；默认 18。渔获按稀有度、个体品质和重量估价，出售后获得积分', data=18, max_value=100000),
+    'fish_stamina_cap': GsIntConfig(title='体力上限', desc='每次抛竿消耗 1 体力，体力按恢复间隔自动回复；每日免费次数内仍消耗体力',
+    data=260, max_value=10000), 'fish_stamina_regen': GsIntConfig(title='体力恢复间隔（秒）',
+    desc='每过这么多秒恢复 1 点体力；默认 480 秒（8 分钟）', data=480, max_value=86400),
+    'fish_daily_free': GsIntConfig(title='每日免费抛竿次数', desc='每天前几次抛竿不收额外积分；仍消耗鱼饵、鱼竿耐久与体力',
+    data=10, max_value=1000), 'fish_paid_cast_cost': GsIntConfig(title='免费次数后每竿积分',
+    desc='当天免费次数用完，每次抛竿额外消耗多少积分；0 表示不收费', data=5, max_value=100000),
+    'fish_order_bonus': GsIntConfig(title='今日渔单完成奖励（积分）', desc='完成两条目标鱼与收集三种鱼后一次性奖励积分；当天未收集鱼种权重提升至 ×2',
+    data=30, max_value=100000),
+    'keybox_divider': GsDivider(
     title='钥匙宝箱', desc=''), 'keybox_enable': GsBoolConfig(title='启用钥匙宝箱', desc='关闭后不掉碎片也不能开箱',
     data=True), 'keybox_fragments': GsIntConfig(title='合一把钥匙需要几片', desc='每天最多掉一片', data=3, max_value=10
     ), 'key_price_point': GsIntConfig(title='钥匙价格（积分基准价）', desc=
-    '积分价 = 宝箱等级基准价（木头 200，之后按等级表 3 倍递增）。开箱返还的功德按基准价的 30%～80% '
-    '给，所以「买钥匙开箱」不会变成刷功德', data=200, max_value=100000), 'key_price_merit': GsIntConfig(title=
-    '钥匙价格（功德）', desc=
-    '功德价 = 基准价 × (功德价 / 积分基准价)。和积分基准价一样就是同价（默认 200/200）；调高（例如 '
-    '800）会让功德买钥匙明显更亏，逼玩家用积分买', data=200, max_value=1000000), 'woodfish_divider': GsDivider(title=
+    '积分价 = 宝箱等级基准价（木头 200，之后按等级表 3 倍递增）。开箱按基准价的 30%～80% 结算积分，钥匙只收积分',
+    data=200, max_value=100000), 'woodfish_divider': GsDivider(title=
     '电子木鱼', desc=''), 'woodfish_enable': GsBoolConfig(title='启用木鱼', desc='', data=True),
     'woodfish_cooldown': GsIntConfig(title='敲击冷却（秒）', desc='同按钮连点会被拦', data=10, max_value=600),
     'woodfish_combo_cooldown': GsIntConfig(title='连敲冷却（秒）', desc='连敲十下之后要等多久才能再敲', data=100,
     max_value=3600), 'woodfish_daily_cap': GsIntConfig(title='每日敲木鱼功德上限', desc=
-    '0 表示不限。**只限制「敲/连敲」这一种来源**：钓鱼、开箱、上香里程碑的功德都不受影响', data=200, max_value=100000),
+    '0 表示不限。只限制摆设功德的获取；功德不参与商店、解锁、开箱或成就结算', data=200, max_value=100000),
     'woodfish_combo': GsIntConfig(title='连敲次数', desc='「连敲十下」一次加多少', data=10, max_value=100),
     'woodfish_incense_cooldown': GsIntConfig(title='上香冷却（秒）', desc='上香比敲木鱼慢一点，避免连点刷祝福', data=30,
     max_value=600), 'incense_free_daily': GsIntConfig(title='每天免费香烛（支线香）', desc=
     '每天第一次发上香时自动补到背包，保证谁都烧得起第一炷；0 = 不送，全靠商店买', data=1, max_value=20),
-    'shop_divider': GsDivider(title='商店', desc='积分 / 功德都能花，卖材料、钥匙、稀有券、香和道具'),
+    'shop_divider': GsDivider(title='商店', desc='全部商品只收积分；功德仅作摆设'),
     'shop_enable': GsBoolConfig(title='启用商店', desc='关闭后 商店 / 购买 都不响应（鱼饵、钥匙的旧命令仍可用）', data=
     True), 'shop_ticket_markup': GsFloatConfig(title='稀有券加价倍数', desc=
     '稀有券单价 = 对应钥匙基准价 × 这个倍数（默认 2.5）。开箱能白拿 1~3 张，买券是「等不及」的代价' '，所以定得贵',
@@ -236,7 +236,7 @@ CONFIG_DEFAULT: Dict[str, GSC] = {'no_global_button': GsBoolConfig(title='发送
     'misc_divider': GsDivider(title='其它', desc=''),
     'feature_scope': GsStrConfig(title='功能会话范围', desc=
     '每行「功能=群聊」或「功能=私聊」，限制单个功能只能在群聊/私聊用；没列出的功能两边都能用。功能'
-    '名：钓鱼/木鱼/小猪/抢答/舒尔特/守岸人/超能力/菜谱/每日密码/商店/签到/主页/菜单/井字棋/五子棋/'
+    '名：钓鱼/木鱼/小猪/抢答/舒尔特/守岸人/超能力/菜谱/商店/签到/主页/菜单/井字棋/五子棋/'
     '猜拳/手性碳/每日一题/2048/扫雷/24点/成语接龙/小游戏菜单/Doro结局/趣味测试/'
     '猜鸣潮/猜原神。例如 抢答=群聊', data=''), 'prefix_hint': GsStrConfig(title='徽记',
     desc='卡片标题前缀装饰', data='🎏')}

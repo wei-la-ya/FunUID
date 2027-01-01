@@ -12,6 +12,7 @@ from ..utils.playstat import track
 from ..utils.rank_card import RANK_LIMIT, RankRow, RankDelivery, rank_card, my_rank_line
 from ..utils.achievements import achievement_lines, check_achievements
 from ..utils.event_fields import short_uid
+from ..utils.points import award_points
 from ..utils.database.models import FunItem, FunMerit, FunKeybox
 
 KNOCK_TEXTS = ['咚——', '梆——', '咚。咚。咚。', '这声儿真闷', '（木鱼裂了）', '施主心诚', '功德 +1',
@@ -102,8 +103,8 @@ def next_incense_milestone(value: int) -> Optional[Tuple[int, str, int]]:
     return None
 def _milestone_text(step: Tuple[int, str, int]) -> str:
     value, item_id, count = step
-    if item_id == 'merit':
-        return f'香火值 {value} → 功德 **+{num(count)}**'
+    if item_id == 'point':
+        return f'香火值 {value} → 积分 **+{num(count)}**'
     if item_id.startswith('key_'):
         return f'香火值 {value} → {tier_of(item_id[4:]).name}钥匙 **×{count}**'
     return f'香火值 {value} → {tier_of(item_id[7:]).name}抛竿券 **×{count}**'
@@ -121,8 +122,8 @@ async def knock(user_id: str, bot_id: str, group_id: str, times: int, nickname: 
         return ActionResult(panel('\n'.join(['## 🪷 电子木鱼', '', f'> {sound}', f'> {wish}', '',
             f'今天敲木鱼已经拿满 **{num(cap)}** 功德了，明天再来吧。']), [[btn('去钓鱼', '抛竿'), btn('功德榜', '功德榜'
             ), btn('回首页', '首页')]]), succeeded=False)
-    lines = ['## 🪷 电子木鱼', '', f'> {sound}', f'> {wish}', '', f'功德 **+{gain}**' + (f'（{times} 次 × 倍率）' if
-        gain != times else ''), '', md_table(['项目', '数值'], [['你的功德', f'**{num(row.merit)}**'], ['今日获得',
+    lines = ['## 🪷 电子木鱼', '', f'> {sound}', f'> {wish}', '', f'功德（摆设） **+{gain}**' + (f'（{times} 次 × 倍率）' if
+        gain != times else ''), '', md_table(['项目', '数值'], [['你的功德（摆设）', f'**{num(row.merit)}**'], ['今日获得',
         f'+{num(row.today_merit)}'], ['今日敲击所得', f"{num(row.knock_today)} / {(num(cap) if cap > 0 else '不限')}"],
         ['敲击', f'{num(row.knocks)} 次']], ['left', 'right']), '', hr(), f'> {event_line()}']
     await track('电子木鱼', bot_id)
@@ -149,7 +150,7 @@ async def incense(user_id: str, bot_id: str, group_id: str, nickname: str='', ti
         if stock.get(tier.key, 0) <= 0:
             return (panel('\n'.join(['## 🕯️ 上香', '', f'> 你手上没有{tier.name}了。', '', '现有：' + ('、'.join((
                 f'{t.emoji}{t.name}×{stock[t.key]}' for t in INCENSE_TIERS if stock[t.key])) or '一支都没有'), '',
-                f'商店价：{_incense_price_line()}（积分/功德同价）']), [[btn('商店', '商店'), btn('上香', '上香'), btn(
+                f'商店价：{_incense_price_line()}（只收积分）']), [[btn('商店', '商店'), btn('上香', '上香'), btn(
                 '回首页', '首页')]]), False)
     else:
         for candidate in INCENSE_TIERS:
@@ -169,8 +170,8 @@ async def incense(user_id: str, bot_id: str, group_id: str, nickname: str='', ti
         value, item_id, count = step
         if not before_value < value <= row.incense_value:
             continue
-        if item_id == 'merit':
-            await FunMerit.add_merit(user_id, bot_id, group_id, count, today)
+        if item_id == 'point':
+            await award_points(user_id, bot_id, group_id, count, nickname)
         else:
             await FunItem.add(user_id, bot_id, group_id, item_id, count)
         milestone_lines.append(f'🎉 {_milestone_text(step)}')
@@ -181,7 +182,7 @@ async def incense(user_id: str, bot_id: str, group_id: str, nickname: str='', ti
     lines = ['## 🕯️ 上香', '', f'> {tier.desc}', f'> {_random_text(INCENSE_LIGHT)}', '',
         f'**【{theme}愿】** {blessing}', '', f'消耗 {tier.emoji}**{tier.name} ×1**（背包还剩 **{left_same}** 支）',
         f'香火值 **{num(row.incense_value)}**' + (f'，距下一个里程碑还差 **{num(nxt[0] - row.incense_value)}**' if nxt
-        else '，所有里程碑都点过了'), f'> 累计上香 **{num(row.incense)}** 次\u3000当前功德 **'
+        else '，所有里程碑都点过了'), f'> 累计上香 **{num(row.incense)}** 次　当前功德（摆设） **'
         f'{num(merit_row.merit if merit_row else 0)}**']
     if granted:
         lines.insert(3, f'> 今日香烛已备好：免费线香 +{granted}。')
@@ -265,7 +266,7 @@ async def woodfish_panel(user_id: str, bot_id: str, group_id: str) -> List[Messa
     nxt = next_incense_milestone(incense_value)
     single_pool, _combo_pool = await _sound_pools(user_id, bot_id, group_id)
     lines = ['## 🪷 电子木鱼', '', f'> {_random_text(single_pool)}', f'> {_random_text(KNOCK_BLESSINGS)}', '', md_table(
-        ['项目', '数值'], [['你的功德', f'**{num(merit)}**'], ['今日获得', f'+{num(today_merit)}'], ['今日敲击所得',
+        ['项目', '数值'], [['你的功德（摆设）', f'**{num(merit)}**'], ['今日获得', f'+{num(today_merit)}'], ['今日敲击所得',
         f"{num(knock_today)} / {(num(cap) if cap > 0 else '不限')}"], ['敲击 / 上香',
         f'{num(knocks)} / {num(incense_count)}'], ['香', incense_now], ['香火值', f'{num(incense_value)}' + (
         f'（下一档 {num(nxt[0])}）' if nxt else '（已满）')], ['钥匙碎片', f'{pieces} 片']], ['left', 'right']), '', hr(

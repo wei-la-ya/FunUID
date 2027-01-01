@@ -13,7 +13,7 @@ from ..funuid_config import cfg_int, cfg_bool, cfg_float
 from ..utils.bag_card import bag_card, entries_of
 from ..utils.playstat import track
 from ..utils.list_card import Cell, grid_card
-from ..utils.database.models import FunItem, FunMerit, FunPoint, FunKeybox, FunFishStat
+from ..utils.database.models import FunItem, FunPoint, FunKeybox, FunFishStat
 
 _BUY_LOCKS: Dict[Tuple[str, str], asyncio.Lock] = {}
 CATEGORY_ORDER: Sequence[str] = ('材料', '鱼竿', '钥匙', '抛竿券', '道具', '纪念')
@@ -31,16 +31,8 @@ class ShopItem:
     count: int = 1
     hold_cap: int = 0
     need_owned: int = 0
-    merit_gain: int = 0
-    merit_only: bool = False
     price_tier: str = ''
     price_kind: str = 'base'
-def _merit_ratio() -> float:
-    point_anchor = max(1, cfg_int('key_price_point'))
-    merit_anchor = max(1, cfg_int('key_price_merit'))
-    return merit_anchor / point_anchor
-def merit_price(points: int) -> int:
-    return max(1, int(round(points * _merit_ratio())))
 def price_point_of(item: ShopItem) -> int:
     if item.price_kind == 'key':
         return max(1, tier_of(item.price_tier).price)
@@ -50,13 +42,6 @@ def price_point_of(item: ShopItem) -> int:
     if item.price_kind == 'bait':
         return max(1, cfg_int('fish_bait_price'))
     return item.base_point
-def price_merit_of(item: ShopItem) -> int:
-    if item.merit_only:
-        return 0
-    point_price = price_point_of(item)
-    if item.category in ('钥匙', '抛竿券'):
-        return merit_price(point_price)
-    return point_price
 def _build_items() -> List[ShopItem]:
     items: List[ShopItem] = [ShopItem(key='bait', name='鱼饵', emoji='🪱', category='材料', desc=
         '抛一竿用掉一个；每天免费送 5 个，这是补货用的。', kind='bait', price_kind='bait'), ShopItem(key='fragment',
@@ -86,9 +71,8 @@ def _build_items() -> List[ShopItem]:
         f"下一竿稀有率再 ×3（与抛竿券、世界事件**乘算**）；抛竿时自动使用，卡片会写明，也可以发 `"
         f"{cmd_text('用符')}` 手动烧。", base_point=250, item='charm_rare'), ShopItem(key='charm_chest', name='探宝符',
         emoji='🧭', category='道具', desc='下一次开箱至少两件掉落（原本可能空手）。', base_point=300, item='charm_chest'
-        ), ShopItem(key='bell_merit', name='聚德铃', emoji='🔔', category='道具', desc=
-        '买下即到账 **+100 功德**；只收积分，是两套账之间唯一明码的兑换。', base_point=400, kind='merit', merit_gain=
-        100, merit_only=True), ShopItem(key='skin_knock', name='木鱼音效包', emoji='🎵', category='纪念', desc=
+        ), ShopItem(key='bell_merit', name='聚德铃', emoji='🔔', category='纪念', desc=
+        '纯摆设：挂在行囊里图个吉利，不增加余额，也不参与任何结算。', base_point=400, item='decor_bell'), ShopItem(key='skin_knock', name='木鱼音效包', emoji='🎵', category='纪念', desc=
         '敲木鱼的拟声词换成另一套（纯文案，永久，只能买一次）。', base_point=500, item='skin_knock', need_owned=1)])
     return items
 SHOP_ITEMS: List[ShopItem] = _build_items()
@@ -145,13 +129,9 @@ async def _owned(user_id: str, bot_id: str, group_id: str, item: ShopItem) -> in
         box = await FunKeybox.get_or_create(user_id, bot_id, group_id)
         return box.pieces
     return -1
-def _price_of(item: ShopItem, currency: str) -> int:
-    return price_merit_of(item) if currency == 'merit' else price_point_of(item)
 async def shop_panel(user_id: str, bot_id: str, group_id: str, category: str='') -> List[Message]:
     if not cfg_bool('shop_enable'):
         return tip('商店未开启。', [[btn('回首页', '首页')]])
-    merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
-    merit = merit_row.merit if merit_row is not None else 0
     point_row = await FunPoint.get_points(user_id, bot_id, group_id)
     points = point_row.score if point_row is not None else 0
     if category and category in CATEGORY_ORDER:
@@ -162,14 +142,12 @@ async def shop_panel(user_id: str, bot_id: str, group_id: str, category: str='')
     for item in shown:
         number = SHOP_ITEMS.index(item) + 1
         point_price = price_point_of(item)
-        merit_price = price_merit_of(item)
-        price_text = f'{num(point_price)} / {num(merit_price)}' if merit_price else f'{num(point_price)} / —'
-        cells.append((item.item or item.key, str(number), item.name, price_text))
+        cells.append((item.item or item.key, str(number), item.name, num(point_price)))
     image = await grid_card('杂货铺' if not category else f'杂货铺 · {category}',
-        f'积分 {num(points)}\u3000功德 {num(merit)}', cells, note='每格：编号 · 名称 · 积分价 / 功德价')
-    caption = '\n'.join([f'> 积分 **{num(points)}**\u3000功德 **{num(merit)}**\u3000共 {len(shown)} 件', '',
+        f'积分 {num(points)}　统一积分结算', cells, note='每格：编号 · 名称 · 积分价')
+    caption = '\n'.join([f'> 积分 **{num(points)}**　共 {len(shown)} 件　全部商品只收积分', '',
         f"**按编号买**：`{cmd_text('购买 3')}`（不写数量默认买 1 个）",
-        f"**要多个 / 用功德**：`{cmd_text('购买 3 5')}`、`{cmd_text('购买 3 1 功德')}`",
+        f"**要多个**：`{cmd_text('购买 3 5')}`",
         f"**按名字也行**：`{cmd_text('购买 线香 2')}`"])
     buttons = [[btn('材料', '商店 材料'), btn('鱼竿', '商店 鱼竿'), btn('钥匙', '商店 钥匙')], [btn('抛竿券', '商店 券'
         ), btn('道具', '商店 道具'), btn('纪念', '商店 纪念')], [btn('行囊', '行囊'), btn('全部商品', '商店'), btn(
@@ -190,10 +168,6 @@ async def _grant(user_id: str, bot_id: str, group_id: str, item: ShopItem, count
             return f'碎片 +{count}，凑够 {need} 片合成了 {merged} 把普通钥匙'
         _box2 = await FunKeybox.get_or_create(user_id, bot_id, group_id)
         return f'碎片 +{count}（现有 {_box2.pieces}/{need} 片）'
-    if item.kind == 'merit':
-        gain = item.merit_gain * count
-        row = await FunMerit.add_merit(user_id, bot_id, group_id, gain, today_key())
-        return f'功德 +{num(gain)}（现有 {num(row.merit)}）'
     total = await FunItem.add(user_id, bot_id, group_id, item.item, count * item.count)
     return f'{item.name} +{count * item.count}（背包 ×{total}）'
 async def buy_item(user_id: str, bot_id: str, group_id: str, keyword: str, count: int=1, currency: str='point') -> List[
@@ -221,8 +195,8 @@ async def _buy_item_unlocked(user_id: str, bot_id: str, group_id: str, keyword: 
         return tip(f"商店里没有「{word}」。发 `{cmd_text('商店')}` 看价目表，例如 `{cmd_text('购买 传说钥匙')}` / `"
             f"{cmd_text('购买 线香 2')}`。", [[btn('商店', '商店'), btn('回首页', '首页')]])
     count = max(1, min(99, count))
-    unit = _price_of(item, currency)
-    unit_name = '功德' if currency == 'merit' else '积分'
+    unit = price_point_of(item)
+    unit_name = '积分'
     if unit <= 0:
         return tip(f'{item.name} 不收{unit_name}，换个币种试试。', [[btn('商店', '商店')]])
     if item.need_owned:
@@ -236,32 +210,22 @@ async def _buy_item_unlocked(user_id: str, bot_id: str, group_id: str, keyword: 
             return tip(f'{item.name} 最多带 {item.hold_cap} 个（你现在 {have} 个）。先合钥匙或者开箱用掉再来。', [[btn(
                 '合成钥匙', '合成钥匙'), btn('商店', '商店')]])
     price = unit * count
-    if currency == 'merit':
-        spent = await FunMerit.spend_merit(user_id, bot_id, group_id, price)
-        if spent < price:
-            row = await FunMerit.get_merit(user_id, bot_id, group_id)
-            have = row.merit if row is not None else 0
-            return tip(f'功德不够：{count} × {item.name} 要 {num(price)} 功德（{num(unit)}/个，你有 {num(have)}）。', [[
-                btn('敲木鱼', '木鱼'), btn('商店', '商店')]])
-    else:
-        have = await FunPoint.total_of(user_id, bot_id)
-        if have < price:
-            return tip(f'积分不够：{count} × {item.name} 要 {num(price)} 积分（{num(unit)}/个，你有 {num(have)}，还差 '
-                f'{num(price - have)}）。', [[btn('我的积分', '我的积分'), btn('商店', '商店')]])
-        spent = await FunPoint.spend_points(user_id, bot_id, group_id, price)
-        if spent < price:
+    have = await FunPoint.total_of(user_id, bot_id)
+    if have < price:
+        return tip(f'积分不够：{count} × {item.name} 要 {num(price)} 积分（{num(unit)}/个，你有 {num(have)}，还差 '
+            f'{num(price - have)}）。', [[btn('我的积分', '我的积分'), btn('商店', '商店')]])
+    spent = await FunPoint.spend_points(user_id, bot_id, group_id, price)
+    if spent < price:
+        if spent > 0:
             await FunPoint.refund_points(user_id, bot_id, group_id, spent)
-            return tip(f'积分不够：{count} × {item.name} 要 {num(price)} 积分。', [[btn('我的积分', '我的积分'), btn(
-                '商店', '商店')]])
+        return tip(f'积分不够：{count} × {item.name} 要 {num(price)} 积分。', [[btn('我的积分', '我的积分'), btn(
+            '商店', '商店')]])
     if item.need_owned or item.hold_cap > 0:
         have_now = await _owned(user_id, bot_id, group_id, item)
         over_owned = bool(item.need_owned) and have_now > 0
         over_cap = item.hold_cap > 0 and have_now >= 0 and (have_now + count > item.hold_cap)
         if over_owned or over_cap:
-            if currency == 'merit':
-                await FunMerit.refund_merit(user_id, bot_id, group_id, price)
-            else:
-                await FunPoint.refund_points(user_id, bot_id, group_id, price)
+            await FunPoint.refund_points(user_id, bot_id, group_id, price)
             if over_owned:
                 return tip(f'你已经买过{item.name}了，不用再买。（{num(price)} {unit_name}已退回）', [[btn('商店',
                     '商店'), btn('回首页', '首页')]])
@@ -270,13 +234,11 @@ async def _buy_item_unlocked(user_id: str, bot_id: str, group_id: str, keyword: 
     detail = await _grant(user_id, bot_id, group_id, item, count)
     await track('商店', bot_id)
     logger.info(f'[FunUID] {user_id} 买 {item.name} ×{count}，{unit_name} -{price}（{detail}）')
-    merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
     point_row = await FunPoint.get_points(user_id, bot_id, group_id)
     tails = _TAILS.get(item.key)
     lines = [f'## {item.emoji} 买到了{item.name}', '', f'> 数量：**×{count}**',
         f'> 花费：**{num(price)}** {unit_name}（{num(unit)}/个）', '', f'> {detail}', '', hr(),
-        f'> 现有 积分 **{num(point_row.score if point_row else 0)}**\u3000功德 **'
-        f'{num(merit_row.merit if merit_row else 0)}**']
+        f'> 现有积分 **{num(point_row.score if point_row else 0)}**']
     if tails:
         lines.append(f'> {random.choice(tails)}')
     usage = _USAGE.get(item.key)
@@ -302,7 +264,6 @@ async def my_bag(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     stat = await FunFishStat.ensure_daily_bait(user_id, bot_id, group_id, today_key(), max(0, cfg_int('fish_bait_daily')
         ))
     need = max(1, cfg_int('keybox_fragments'))
-    merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
     point_row = await FunPoint.get_points(user_id, bot_id, group_id)
     rows: List[Tuple[str, str, int]] = []
     for rod in ROD_TIERS:
@@ -319,8 +280,8 @@ async def my_bag(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     rows.append(('bait', '鱼饵', stat.bait))
     rows.append(('fragment', '碎片', box.pieces))
     entries = entries_of(rows)
-    caption = (f'> 功德 **{num(merit_row.merit if merit_row else 0)}**\u3000积分 **'
-        f'{num(point_row.score if point_row else 0)}**\u3000碎片 **{box.pieces}/{need}**')
+    caption = (f'> 积分 **{num(point_row.score if point_row else 0)}**　碎片 **{box.pieces}/{need}**　'
+        f'功德仅作摆设，不参与结算')
     if not entries:
         return panel(f"## 🎒 行囊\n\n空空如也。\n\n发 `{cmd_text('商店')}` 可以买香、钥匙、抛竿券和各种符。", [[btn(
             '商店', '商店'), btn('回首页', '首页')]])
@@ -331,6 +292,6 @@ async def my_bag(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     return with_image(image, panel(caption, [[btn('商店', '商店'), btn('鱼竿', '鱼竿'), btn('仓库', '仓库')], [btn(
         '钥匙', '钥匙'), btn('成就', '成就'), btn('回首页', '首页')]]))
 def shop_currency_of(text: str) -> str:
-    return 'merit' if '功德' in text else 'point'
+    return 'point'
 def incense_shop_line() -> str:
     return '\u3000'.join((f'{tier.emoji}{tier.name} {tier.price}' for tier in INCENSE_TIERS))

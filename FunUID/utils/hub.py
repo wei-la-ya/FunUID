@@ -6,12 +6,12 @@ from gsuid_core.models import Message
 
 from ..utils.msg import hr, btn, tip, panel, cmd_text
 from ..utils.data import TOTAL_FISH, CHEST_TIERS, tier_of, key_item, next_tier, ticket_item
-from ..utils.shop import merit_price
-from ..utils.logic import num, md_table, today_key, event_line, merit_multiplier
+from ..utils.logic import num, md_table, today_key, event_line, point_multiplier
 from ..funuid_config import cfg_int, cfg_bool
 from ..utils.playstat import track
 from ..utils.achievements import achievement_lines, check_achievements
 from ..utils.pig_resource import catalog as pig_catalog
+from ..utils.points import award_points
 from ..utils.database.models import (
     FunItem,
     FunMerit,
@@ -32,7 +32,7 @@ async def wallet(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     pig_rows = await FunPigCollection.list_all(user_id, bot_id)
     point_row = await FunPoint.get_points(user_id, bot_id, group_id)
     points = point_row.score if point_row is not None else 0
-    lines = ['## 🏠 我的首页', '', f'> ⭐ 积分 **{num(points)}**\u3000🪷 功德 **{num(merit)}**',
+    lines = ['## 🏠 我的首页', '', f'> ⭐ 积分 **{num(points)}**　🪷 功德（摆设） **{num(merit)}**',
         f'> 🎣 图鉴 **{owned} / {TOTAL_FISH}**\u3000🔑 钥匙 **{keys}**',
         f'> 🐷 猪圈 **{len(pig_rows)} / {len(pig_catalog())}**']
     if cfg_bool('hub_show_event'):
@@ -51,7 +51,7 @@ async def maybe_drop_fragment(user_id: str, bot_id: str, group_id: str) -> str:
     if earned:
         return f"\n\n🗝️ **碎片集齐，合成了一把普通钥匙！** 发 `{cmd_text('开宝箱')}` 打开它。"
     return f'\n\n🔑 掉了一片钥匙碎片（{box.pieces}/{need}）'
-def _tier_merit(tier) -> tuple[int, int]:
+def _tier_points(tier) -> tuple[int, int]:
     base = max(1, tier.price)
     return (int(base * 0.3), int(base * 0.8))
 async def open_box(user_id: str, bot_id: str, group_id: str, nickname: str='', tier_key: str='wood') -> List[Message]:
@@ -63,22 +63,22 @@ async def open_box(user_id: str, bot_id: str, group_id: str, nickname: str='', t
         return panel('\n'.join([f'## 🎁 {tier.name}宝箱', '', f'> 你没有 **{tier.name}钥匙**。']), [[btn('买钥匙',
             '买钥匙'), btn('看钥匙', '钥匙')]])
     await track('钥匙宝箱', bot_id)
-    low, high = _tier_merit(tier)
-    merit_gain = random.randint(low, high) if high > low else low
-    merit_gain = max(1, int(round(merit_gain * merit_multiplier())))
-    merit_gain = min(merit_gain, max(1, tier.price))
+    low, high = _tier_points(tier)
+    point_gain = random.randint(low, high) if high > low else low
+    point_gain = max(1, int(round(point_gain * point_multiplier())))
+    point_gain = min(point_gain, max(1, tier.price))
     _left_charm, charm_used = await FunItem.spend(user_id, bot_id, group_id, 'charm_chest', 1)
     loot = _roll_chest_loot(tier, force_two=charm_used)
-    await FunMerit.add_merit(user_id, bot_id, group_id, merit_gain, today_key(), nickname=nickname)
+    await award_points(user_id, bot_id, group_id, point_gain, nickname)
     await FunKeybox.add_open(user_id, bot_id, group_id)
     loot_rows, merged_keys = await _apply_chest_loot(user_id, bot_id, group_id, tier, loot)
-    logger.info(f"[FunUID] {user_id} 开{tier.name}箱：功德 {merit_gain}，掉落 {loot or '空箱'}，合成钥匙 "
+    logger.info(f"[FunUID] {user_id} 开{tier.name}箱：积分 {point_gain}，掉落 {loot or '空箱'}，合成钥匙 "
         f"{merged_keys}，附赠符={charm_used}")
-    merit_row = await FunMerit.get_merit(user_id, bot_id, group_id)
-    reward_rows = [['💰 功德', f'**+{num(merit_gain)}**'], *loot_rows]
+    point_row = await FunPoint.get_points(user_id, bot_id, group_id)
+    reward_rows = [['⭐ 积分', f'**+{num(point_gain)}**'], *loot_rows]
     lines = [f'## 🎁 {tier.emoji} {tier.name}宝箱开启！', '', f'> {_chest_intro(tier)}', '', md_table(['奖励', '数量'],
-        reward_rows, ['left', 'right']), '', hr(), f'剩余 {tier.name}钥匙 **{num(left)}** 把\u3000当前功德 **'
-        f'{num(merit_row.merit if merit_row else 0)}**']
+        reward_rows, ['left', 'right']), '', hr(), f'剩余 {tier.name}钥匙 **{num(left)}** 把　当前积分 **'
+        f'{num(point_row.score if point_row else 0)}**']
     if charm_used:
         lines.append('> 🧭 探宝符生效：本次至少两件掉落。')
     lines.extend(achievement_lines(await check_achievements(user_id, bot_id, group_id)))
@@ -164,42 +164,27 @@ CHEST_INTRO: Dict[str, tuple] = {'wood': ('箱子发出一声闷响，木头渣�
 def _chest_intro(tier) -> str:
     pool = CHEST_INTRO.get(tier.key) or CHEST_INTRO['wood']
     return random.choice(pool)
-def _key_unit_price(tier, currency: str='point') -> int:
-    base = max(1, tier.price)
-    if currency != 'merit':
-        return base
-    return merit_price(base)
 async def buy_key(user_id: str, bot_id: str, group_id: str, count: int=1, currency: str='point', tier_key: str='wood'
     ) -> List[Message]:
     if not cfg_bool('keybox_enable'):
         return tip('钥匙宝箱未开启。', [[btn('娱乐菜单', '娱乐菜单'), btn('回首页', '首页')]])
     tier = tier_of(tier_key)
     count = max(1, min(20, count))
-    unit = _key_unit_price(tier, currency)
+    unit = max(1, tier.price)
     price = unit * count
-    unit_name = '功德' if currency == 'merit' else '积分'
-    if currency == 'merit':
-        spent = await FunMerit.spend_merit(user_id, bot_id, group_id, price)
-        if spent < price:
-            row = await FunMerit.get_merit(user_id, bot_id, group_id)
-            have = row.merit if row is not None else 0
-            return tip(f'功德不够：{count} 把{tier.name}钥匙要 {price} 功德（{unit}/把，你有 {have}）。', [[btn(
-                '敲木鱼', '木鱼'), btn('签到', '签到')]])
-    else:
-        have = await FunPoint.total_of(user_id, bot_id)
-        if have < price:
-            return tip(f'积分不够：{count} 把{tier.name}钥匙要 {price} 积分（{unit}/把，你有 {have}，还差 '
-                f'{price - have}）。', [[btn('签到', '签到'), btn('我的积分', '我的积分')]])
-        spent = await FunPoint.spend_points(user_id, bot_id, group_id, price)
-        if spent < price:
+    unit_name = '积分'
+    have = await FunPoint.total_of(user_id, bot_id)
+    if have < price:
+        return tip(f'积分不够：{count} 把{tier.name}钥匙要 {price} 积分（{unit}/把，你有 {have}，还差 '
+            f'{price - have}）。', [[btn('签到', '签到'), btn('我的积分', '我的积分')]])
+    spent = await FunPoint.spend_points(user_id, bot_id, group_id, price)
+    if spent < price:
+        if spent > 0:
             await FunPoint.refund_points(user_id, bot_id, group_id, spent)
-            return tip(f'积分不够：{count} 把{tier.name}钥匙要 {price} 积分。', [[btn('签到', '签到'), btn('我的积分',
-                '我的积分')]])
+        return tip(f'积分不够：{count} 把{tier.name}钥匙要 {price} 积分。', [[btn('签到', '签到'), btn('我的积分',
+            '我的积分')]])
     total = await FunItem.add(user_id, bot_id, group_id, key_item(tier), count)
     hints = [f"> 发 `{cmd_text('开宝箱')} {tier.name}` 就能用掉一把。"]
-    merit_unit = _key_unit_price(tier, 'merit')
-    if merit_unit != unit:
-        hints.append(f'> 积分价 {unit}/把，功德价 {merit_unit}/把。')
     return panel('\n'.join([f'## {tier.emoji} 买到了{tier.name}钥匙', '',
         f'> 数量：**+{count}**\u3000现有 **{num(total)}** 把', f'> 花费：**{num(price)}** {unit_name}（{unit}/把）', '',
         *hints]), [[btn('开宝箱', '开宝箱'), btn('回首页', '首页')]])
@@ -227,26 +212,25 @@ async def event_panel() -> List[Message]:
         format_left,
         current_event,
         multiplier_of,
-        night_multiplier,
         event_left_seconds,
     )
     now_event = current_event()
     upcoming = next_event()
     left = event_left_seconds()
     rare = multiplier_of('rare')
-    gain = multiplier_of('merit') * night_multiplier()
+    gain = point_multiplier()
     if rare > 1:
         advice = '**抛竿**——稀有鱼概率翻倍，手上的券也跟着放大'
     elif gain > 1:
-        advice = '**敲木鱼 / 开宝箱**——功德加成正在生效'
+        advice = '**开宝箱 / 完成目标**——积分结算加成正在生效'
     elif now_event.id == 'moon':
         advice = '月圆只在 **20:00–03:00** 生效，白天先攒鱼饵'
     elif rare < 1:
-        advice = '先攒着——寒潮里抛竿不太划算，敲木鱼不受影响'
+        advice = '先攒着——寒潮里抛竿不太划算，做任务拿积分不受影响'
     else:
         advice = '随便玩，加成很平，正好清清鱼饵'
     lines = ['## 🌍 世界事件', '', f'> 当前：**{now_event.name}**（{format_left(left)}）', '', md_table(['现在生效',
-        '倍率'], [['钓鱼稀有率', f'×{rare:g}'], ['功德收益（已含夜间）', f'×{gain:g}']], ['left', 'right']), '', hr(),
+        '倍率'], [['钓鱼稀有率', f'×{rare:g}'], ['积分结算（已含夜间）', f'×{gain:g}']], ['left', 'right']), '', hr(),
         f'> 下一场：**{upcoming.name}**', '', f'> 现在最划算：{advice}']
     return panel('\n'.join(lines), [[btn('去钓鱼', '抛竿'), btn('敲木鱼', '木鱼')], [btn('回首页', '首页')]])
 async def home(user_id: str, bot_id: str, group_id: str) -> List[Message]:

@@ -22,6 +22,12 @@ from ..utils.fish import (
     unlock_water,
     warehouse_panel,
     achievement_panel,
+    daily_order_panel,
+    equip_title,
+    fish_detail_panel,
+    share_fish,
+    species_panel,
+    toggle_catch_lock,
 )
 from ..utils.adapter import can_buttons
 from ..utils.botfilter import FunSV
@@ -71,6 +77,28 @@ async def fish_home(bot: Bot, ev: Event) -> None:
 @sv_fish.on_fullmatch(('鱼竿', '我的鱼竿', '钓竿'), block=True)
 async def fish_rod(bot: Bot, ev: Event) -> None:
     await bot.send(await rod_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
+@sv_fish.on_command(('查看鱼', '鱼详情', '渔获详情'), block=True)
+async def fish_detail(bot: Bot, ev: Event) -> None:
+    token = str(ev.text or '').strip().split(' ')[0]
+    await bot.send(await fish_detail_panel(str(ev.user_id), str(ev.bot_id), gid(ev), token))
+@sv_fish.on_fullmatch(('今日渔单', '渔单'), block=True)
+async def fish_daily_order(bot: Bot, ev: Event) -> None:
+    await bot.send(await daily_order_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
+@sv_fish.on_command(('鱼种资料', '鱼种详情'), block=True)
+async def fish_species(bot: Bot, ev: Event) -> None:
+    key = str(ev.text or '').strip().split(' ')[0]
+    await bot.send(await species_panel(str(ev.user_id), str(ev.bot_id), gid(ev), key))
+@sv_fish.on_command(('分享鱼', '分享渔获'), block=True)
+async def fish_share(bot: Bot, ev: Event) -> None:
+    token = str(ev.text or '').strip().split(' ')[0]
+    await bot.send(await share_fish(str(ev.user_id), str(ev.bot_id), gid(ev), token))
+@sv_fish.on_command('锁鱼', block=True)
+async def fish_lock(bot: Bot, ev: Event) -> None:
+    token = str(ev.text or '').strip().split(' ')[0]
+    await bot.send(await toggle_catch_lock(str(ev.user_id), str(ev.bot_id), gid(ev), token))
+@sv_fish.on_command('佩戴', block=True)
+async def fish_equip_title(bot: Bot, ev: Event) -> None:
+    await bot.send(await equip_title(str(ev.user_id), str(ev.bot_id), gid(ev), str(ev.text or '').strip()))
 @sv_fish.on_fullmatch(('成就', '我的成就', '钓鱼成就'), block=True)
 async def fish_achievement(bot: Bot, ev: Event) -> None:
     await bot.send(await achievement_panel(str(ev.user_id), str(ev.bot_id), gid(ev)))
@@ -86,17 +114,12 @@ async def fish_water(bot: Bot, ev: Event) -> None:
 async def fish_unlock_water(bot: Bot, ev: Event) -> None:
     raw = str(ev.text or '').strip()
     if not raw:
-        await bot.send(tip(f"解锁哪个钓点？发 `{cmd_text('钓点')}` 看价目，然后 `{cmd_text('解锁钓点 河湾')}"
-            f"`（默认花功德，结尾加「积分」就用积分）。", [[btn('看钓点', '钓点'), btn('回首页', '首页')]]))
+        await bot.send(tip(f"解锁哪个钓点？发 `{cmd_text('钓点')}` 看价目，然后 `{cmd_text('解锁钓点 河湾')}`（只收积分）。",
+            [[btn('看钓点', '钓点'), btn('回首页', '首页')]]))
         return
-    currency = 'merit'
-    if '积分' in raw:
-        currency = 'point'
-        raw = raw.replace('积分', '').strip()
-    elif '功德' in raw:
-        raw = raw.replace('功德', '').strip()
+    raw = raw.replace('积分', '').replace('功德', '').strip()
     water_key = WATER_ALIAS.get(raw.replace('钓点', '').strip(), '')
-    await bot.send(await unlock_water(str(ev.user_id), str(ev.bot_id), gid(ev), water_key, currency))
+    await bot.send(await unlock_water(str(ev.user_id), str(ev.bot_id), gid(ev), water_key))
 @sv_fish_water.on_command(('切池塘', '切河湾', '切月牙湖', '切外海', '切温泉', '切雾泽', '切深渊'))
 async def fish_switch(bot: Bot, ev: Event) -> None:
     name = ev.command.replace('切', '')
@@ -154,11 +177,10 @@ async def fish_craft_key(bot: Bot, ev: Event) -> None:
     await bot.send(await craft_key(str(ev.user_id), str(ev.bot_id), gid(ev), tier, times))
 def _parse_purchase(ev: Event) -> tuple[int, str, str]:
     raw = str(ev.text or '').strip()
-    use_merit = '功德' in raw
     digits = ''.join((ch for ch in raw if ch.isascii() and ch.isdigit()))[:9]
     count = int(digits) if digits else 1
     tier = tier_from_text(raw).key
-    return (count, 'merit' if use_merit else 'point', tier)
+    return (count, 'point', tier)
 @sv_fish_key.on_command('买鱼饵')
 async def fish_buy_bait(bot: Bot, ev: Event) -> None:
     count, currency, _tier = _parse_purchase(ev)

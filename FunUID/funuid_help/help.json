@@ -1,6 +1,6 @@
 {
   "钓鱼": {
-    "desc": "发 #钓鱼 抛竿，3~5 秒后提示上钩，30 秒内点中 🎣 才算钓上来（没有按钮的适配器：再发一次 #钓鱼 收竿）；7 个钓点、1340 条图鉴（鱼 + 物品，含珍品）；每天送 5 个鱼饵；渔汛符/抛竿券在钓到时自动生效",
+    "desc": "发 #钓鱼 抛竿，5～30 秒内随机鱼讯，随后六格回调中 30 秒内点中 🎣 才算钓到；7 个钓点、1040 条纯水产图鉴；消耗鱼饵、体力与鱼竿耐久，每天前 10 竿不额外收积分、之后每竿 5 积分；渔获按单条记录品质、重量、体长、月龄、性别，支持详情、出售、分享图与上锁；今日渔单完成奖励积分并提升未收集鱼种权重",
     "data": [
       {
         "name": "钓鱼",
@@ -73,78 +73,78 @@
         "need_admin": false
       },
       {
-        "name": "买鱼饵（功德）",
-        "eg": "#买鱼饵 功德",
+        "name": "钓鱼主页（体力/渔单/称号）",
+        "eg": "#钓鱼主页",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
-        "name": "图鉴 · 单水域",
-        "eg": "#图鉴 池塘",
+        "name": "今日渔单",
+        "eg": "#今日渔单",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
-        "name": "用抛竿券",
-        "eg": "#用券",
+        "name": "查看单条渔获",
+        "eg": "#查看鱼 1a2b3c4d",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
-        "name": "背包",
+        "name": "分享渔获图",
+        "eg": "#分享鱼 1a2b3c4d",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "上锁 / 解锁渔获",
+        "eg": "#锁鱼 1a2b3c4d",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "出售指定渔获",
+        "eg": "#出售 1a2b3c4d",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "鱼种资料",
+        "eg": "#鱼种资料 p02",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "佩戴称号",
+        "eg": "#佩戴 钓鱼新手",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "背包与渔获交互",
         "eg": "#背包",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
-        "name": "出售",
-        "eg": "#出售 鲫鱼 2",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "一键清仓",
+        "name": "一键出售未上锁渔获",
         "eg": "#出售 全部",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
-        "name": "用符（手动指定）",
-        "eg": "#用符",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "鱼竿",
-        "eg": "#鱼竿",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "成就",
-        "eg": "#成就",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "解锁钓点",
-        "eg": "#解锁钓点 河湾",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "图鉴（单档）",
-        "eg": "#图鉴 池塘 传说",
+        "name": "图鉴",
+        "eg": "#图鉴 池塘",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -152,7 +152,7 @@
     ]
   },
   "钥匙宝箱": {
-    "desc": "5 档钥匙/宝箱（普通→珍品，与图鉴品质同名）；3 把低档钥匙合成 1 把上一档；也可用积分/功德买",
+    "desc": "5 档钥匙/宝箱（普通→珍品）；3 把低档钥匙合成 1 把上一档；开箱奖励积分，买钥匙只用积分",
     "data": [
       {
         "name": "钥匙面板",
@@ -190,8 +190,8 @@
         "need_admin": false
       },
       {
-        "name": "买钥匙（功德）",
-        "eg": "#买钥匙 稀有 2 功德",
+        "name": "开箱结算积分",
+        "eg": "#开宝箱 稀有",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -199,7 +199,7 @@
     ]
   },
   "商店": {
-    "desc": "积分 / 功德都能花：鱼饵、碎片、香、钥匙、抛竿券、道具、纪念品",
+    "desc": "全部商品只收积分：鱼饵、碎片、香、钥匙、抛竿券、道具、纪念品；功德仅作摆设",
     "data": [
       {
         "name": "商店",
@@ -223,8 +223,8 @@
         "need_admin": false
       },
       {
-        "name": "按编号购买（功德）",
-        "eg": "#购买 3 1 功德",
+        "name": "按名称购买",
+        "eg": "#购买 线香 2",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -239,7 +239,7 @@
     ]
   },
   "电子木鱼": {
-    "desc": "一键一响；敲木鱼每天有功德上限（默认 200，可配置，只限敲击本身），上香要先在商店买香",
+    "desc": "一键一响；敲木鱼只增加摆设功德（每天默认 200 上限），功德可上榜但不参与任何结算；上香要先在商店用积分买香，香火里程碑改发积分",
     "data": [
       {
         "name": "木鱼",
@@ -493,7 +493,7 @@
     ]
   },
   "主页": {
-    "desc": "总入口、功德与积分余额、娱乐菜单",
+    "desc": "总入口、积分余额、摆设功德、娱乐菜单",
     "data": [
       {
         "name": "娱乐菜单（按钮版）",
@@ -577,18 +577,6 @@
       {
         "name": "菜谱分类",
         "eg": "#吃什么 分类",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      }
-    ]
-  },
-  "每日密码": {
-    "desc": "三角洲行动每日密码（数据来自 sjz-mrmm.api.xt-url.com）",
-    "data": [
-      {
-        "name": "每日密码",
-        "eg": "#每日密码",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false

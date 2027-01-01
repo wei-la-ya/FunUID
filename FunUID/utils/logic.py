@@ -1,7 +1,7 @@
 import time
 import random
 import hashlib
-from typing import Dict, Optional, Sequence
+from typing import AbstractSet, Dict, Optional, Sequence
 from datetime import datetime, timezone, timedelta
 
 from ..utils.data import (
@@ -72,8 +72,12 @@ def is_night(ts: Optional[float]=None) -> bool:
     return datetime.fromtimestamp(ts, TZ).hour in NIGHT_HOURS
 def night_multiplier(ts: Optional[float]=None) -> float:
     return multiplier_of('night', ts) if is_night(ts) else 1.0
+def point_multiplier(ts: Optional[float]=None) -> float:
+    """积分结算倍率：世界事件 × 夜间加成。"""
+    return multiplier_of('point', ts) * night_multiplier(ts)
 def merit_multiplier(ts: Optional[float]=None) -> float:
-    return multiplier_of('merit', ts) * night_multiplier(ts)
+    """功德仅供摆设展示，只保留夜间氛围倍率。"""
+    return night_multiplier(ts)
 RARITY_BOOST_POWER = {'common': 0.0, 'rare': 0.9, 'epic': 1.0, 'legend': 1.15, 'treasure': 1.15}
 LEGEND_PITY_CAP = 0.03
 def _tier_weights(pool: Sequence, boost: float) -> Dict[str, float]:
@@ -84,7 +88,8 @@ def _tier_weights(pool: Sequence, boost: float) -> Dict[str, float]:
         weight = base if power <= 0 else base * boost ** power
         totals[fish.rarity] = totals.get(fish.rarity, 0.0) + weight
     return totals
-def roll_fish(water: str, rare_boost: float=1.0) -> Optional[Fish]:
+def roll_fish(water: str, rare_boost: float=1.0, favor_new: bool=False, owned_ids: AbstractSet[str]=frozenset()
+    ) -> Optional[Fish]:
     pool = pool_of(water)
     if not pool or rare_boost <= 0:
         return None
@@ -108,7 +113,8 @@ def roll_fish(water: str, rare_boost: float=1.0) -> Optional[Fish]:
     tier_pool = [fish for fish in pool if fish.rarity == picked]
     if not tier_pool:
         return roll_fish(water, rare_boost)
-    weights = [float(rarity_of(fish.rarity).weight) for fish in tier_pool]
+    weights = [float(rarity_of(fish.rarity).weight) * (2.0 if favor_new and fish.id not in owned_ids else 1.0)
+        for fish in tier_pool]
     return random.choices(tier_pool, weights=weights, k=1)[0]
 def cast_merit(rarity: str, merit_multiplier: float=1.0, base: int=2) -> int:
     bonus = {'common': 1, 'rare': 3, 'epic': 8, 'legend': 25, 'treasure': 60}

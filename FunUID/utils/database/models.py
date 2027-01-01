@@ -385,6 +385,229 @@ class FunFishRecord(BaseModel, table=True):
         sold = min(stock, amount)
         row.sold += sold
         return (sold, True)
+
+
+class FunFishCatch(BaseModel, table=True):
+    __table_args__ = {'extend_existing': True}
+    group_id: str = Field(default='', title='捕获时所在群聊')
+    nickname: str = Field(default='', title='钓手昵称快照')
+    token: str = Field(default='', index=True, title='单条渔获编号')
+    fish_id: str = Field(default='', title='鱼种 ID')
+    water: str = Field(default='pond', title='捕获水域')
+    quality: float = Field(default=0.0, title='品质百分比')
+    weight_g: float = Field(default=0.0, title='重量（克）')
+    length_cm: float = Field(default=0.0, title='体长（厘米）')
+    age_months: int = Field(default=1, title='月龄')
+    stage: str = Field(default='成鱼', title='生长阶段')
+    sex: str = Field(default='', title='性别')
+    value: int = Field(default=1, title='出售价值（积分）')
+    locked: bool = Field(default=False, title='是否上锁')
+    sold: bool = Field(default=False, title='是否已出售')
+    caught_at: int = Field(default=0, title='捕获时间戳')
+
+    @classmethod
+    @with_session
+    async def record_catch(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, nickname: str,
+        fish_id: str, water: str, token: str, quality: float, weight_g: float, length_cm: float, age_months: int,
+        stage: str, sex: str, value: int, caught_at: int) -> tuple['FunFishCatch', 'FunFishRecord']:
+        stmt = select(FunFishRecord).where(FunFishRecord.user_id == user_id).where(FunFishRecord.bot_id == bot_id
+            ).where(FunFishRecord.fish_id == fish_id)
+        record, created = await _get_or_create_row(session, stmt, lambda: FunFishRecord(user_id=user_id, bot_id=bot_id,
+            group_id='', fish_id=fish_id, count=0))
+        if created:
+            record.count = 1
+        else:
+            record.count += 1
+        row = cls(user_id=user_id, bot_id=bot_id, group_id=group_id, nickname=nickname, token=token, fish_id=fish_id,
+            water=water, quality=quality, weight_g=weight_g, length_cm=length_cm, age_months=age_months, stage=stage,
+            sex=sex, value=value, caught_at=caught_at)
+        session.add(row)
+        await session.flush()
+        return (row, record)
+
+    @classmethod
+    @with_read_session
+    async def get_owned(cls, session: AsyncSession, user_id: str, bot_id: str, token: str) -> Optional[
+        'FunFishCatch']:
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.token == token)
+        return await _first_row(session, stmt)
+
+    @classmethod
+    @with_read_session
+    async def list_of(cls, session: AsyncSession, user_id: str, bot_id: str) -> List['FunFishCatch']:
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).order_by(desc(col(
+            cls.caught_at)), desc(col(cls.id)))
+        return list((await session.execute(stmt)).scalars().all())
+
+    @classmethod
+    @with_session
+    async def materialize_legacy(cls, session: AsyncSession, user_id: str, bot_id: str) -> None:
+        import secrets
+        from ..fish_meta import roll_catch_details
+        from ..data import FISH_BY_ID
+        records = list((await session.execute(select(FunFishRecord).where(FunFishRecord.user_id == user_id).where(
+            FunFishRecord.bot_id == bot_id))).scalars().all())
+        catches = list((await session.execute(select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id))
+            ).scalars().all())
+        unsold: Dict[str, int] = {}
+        for catch in catches:
+            if not catch.sold:
+                unsold[catch.fish_id] = unsold.get(catch.fish_id, 0) + 1
+        now = int(time.time())
+        added = False
+        for record in records:
+            fish = FISH_BY_ID.get(record.fish_id)
+            if fish is None:
+                continue
+            missing = record.count - record.sold - unsold.get(record.fish_id, 0)
+            for index in range(max(0, missing)):
+                detail = roll_catch_details(fish)
+                session.add(cls(user_id=user_id, bot_id=bot_id, group_id='', nickname='', token=secrets.token_hex(4),
+                    fish_id=fish.id, water=fish.water, quality=detail.quality, weight_g=detail.weight_g, length_cm=
+                    detail.length_cm, age_months=detail.age_months, stage=detail.stage, sex=detail.sex, value=detail.
+                    value, caught_at=now - index))
+                added = True
+        if added:
+            await session.flush()
+
+    @classmethod
+    @with_session
+    async def toggle_lock(cls, session: AsyncSession, user_id: str, bot_id: str, token: str) -> Optional[
+        'FunFishCatch']:
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.token == token)
+        row = await _first_row(session, stmt)
+        if row is None:
+            return None
+        row.locked = not row.locked
+        return row
+
+    @classmethod
+    @with_session
+    async def sell_one(cls, session: AsyncSession, user_id: str, bot_id: str, token: str) -> tuple[
+        Optional['FunFishCatch'], bool]:
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id).where(cls.token == token)
+        row = await _first_row(session, stmt)
+        if row is None or row.sold or row.locked:
+            return (row, False)
+        row.sold = True
+        record_stmt = select(FunFishRecord).where(FunFishRecord.user_id == user_id).where(FunFishRecord.bot_id ==
+            bot_id).where(FunFishRecord.fish_id == row.fish_id)
+        record = await _first_row(session, record_stmt)
+        if record is not None:
+            record.sold = min(record.count, record.sold + 1)
+        return (row, True)
+
+
+class FunFishProfile(BaseModel, table=True):
+    __table_args__ = {'extend_existing': True}
+    group_id: str = Field(default='', title='最近群号')
+    stamina: int = Field(default=260, title='当前体力')
+    stamina_at: int = Field(default=0, title='上次体力结算时间')
+    count_date: str = Field(default='', title='每日免费竿计数日期')
+    casts_today: int = Field(default=0, title='今日已抛竿数')
+    order_date: str = Field(default='', title='今日渔单日期')
+    order_water: str = Field(default='', title='今日渔单推荐钓点')
+    order_target_a: str = Field(default='', title='今日渔单目标一')
+    order_target_b: str = Field(default='', title='今日渔单目标二')
+    order_flags: int = Field(default=0, title='今日渔单进度标记')
+    order_rewarded: bool = Field(default=False, title='今日渔单奖励是否领取')
+    seen_date: str = Field(default='', title='当日鱼种去重日期')
+    seen_ids: str = Field(default='', title='当日已收集鱼种 ID')
+    best_date: str = Field(default='', title='今日最佳计分日期')
+    best_scores: str = Field(default='', title='今日最佳两竿渔获分')
+
+    @staticmethod
+    def _regenerate(row: 'FunFishProfile', now: int, cap: int, interval: int) -> None:
+        cap = max(1, cap)
+        if row.stamina_at <= 0:
+            row.stamina_at = now
+        if row.stamina >= cap:
+            row.stamina = cap
+            row.stamina_at = now
+            return
+        step = max(1, interval)
+        elapsed = now - row.stamina_at
+        if elapsed < step:
+            return
+        gained = elapsed // step
+        row.stamina = min(cap, row.stamina + int(gained))
+        row.stamina_at += int(gained) * step
+        if row.stamina >= cap:
+            row.stamina_at = now
+
+    @classmethod
+    async def _profile(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str) -> 'FunFishProfile':
+        stmt = select(cls).where(cls.user_id == user_id).where(cls.bot_id == bot_id)
+        row, _ = await _get_or_create_row(session, stmt, lambda: cls(user_id=user_id, bot_id=bot_id, group_id=group_id))
+        if group_id:
+            row.group_id = group_id
+        return row
+
+    @classmethod
+    @with_session
+    async def get_profile(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, now: int, cap: int,
+        interval: int, today: str) -> 'FunFishProfile':
+        row = await cls._profile(session, user_id, bot_id, group_id)
+        cls._regenerate(row, now, cap, interval)
+        if row.count_date != today:
+            row.count_date = today
+            row.casts_today = 0
+        return row
+
+    @classmethod
+    @with_session
+    async def consume_cast(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, now: int, cap: int,
+        interval: int, today: str) -> tuple['FunFishProfile', bool]:
+        row = await cls._profile(session, user_id, bot_id, group_id)
+        cls._regenerate(row, now, cap, interval)
+        if row.count_date != today:
+            row.count_date = today
+            row.casts_today = 0
+        if row.stamina <= 0:
+            return (row, False)
+        row.stamina -= 1
+        row.casts_today += 1
+        return (row, True)
+
+    @classmethod
+    @with_session
+    async def record_daily(cls, session: AsyncSession, user_id: str, bot_id: str, group_id: str, today: str,
+        water: str, target_a: str, target_b: str, fish_id: str, score: int) -> tuple['FunFishProfile', bool, List[int]]:
+        row = await cls._profile(session, user_id, bot_id, group_id)
+        if row.order_date != today:
+            row.order_date = today
+            row.order_water = water
+            row.order_target_a = target_a
+            row.order_target_b = target_b
+            row.order_flags = 0
+            row.order_rewarded = False
+        if row.seen_date != today:
+            row.seen_date = today
+            row.seen_ids = ''
+        seen = {item for item in row.seen_ids.split(',') if item}
+        seen.add(fish_id)
+        row.seen_ids = ','.join(sorted(seen))
+        flags = row.order_flags
+        if fish_id == target_a:
+            flags |= 1
+        if fish_id == target_b:
+            flags |= 2
+        if len(seen) >= 3:
+            flags |= 4
+        row.order_flags = flags
+        completed_now = flags == 7 and not row.order_rewarded
+        if completed_now:
+            row.order_rewarded = True
+        if row.best_date != today:
+            row.best_date = today
+            row.best_scores = ''
+        scores = [int(part) for part in row.best_scores.split(',') if part.isdigit()]
+        scores.append(max(0, int(score)))
+        scores = sorted(scores, reverse=True)[:2]
+        row.best_scores = ','.join(str(value) for value in scores)
+        return (row, completed_now, scores)
+
+
 class FunFishStat(BaseModel, table=True):
     __table_args__ = {'extend_existing': True}
     group_id: str = Field(default='', title='群号')
@@ -1834,6 +2057,8 @@ _ADMIN_SPECS = [
     ('FunUserProfileAdmin', 'FunUserProfile', 'FunUID 用户档案', 'fa fa-id-card'),
     ('FunMeritAdmin', 'FunMerit', 'FunUID 功德账本', 'fa fa-hand-o-up'),
     ('FunFishRecordAdmin', 'FunFishRecord', 'FunUID 钓鱼图鉴', 'fa fa-book'),
+    ('FunFishCatchAdmin', 'FunFishCatch', 'FunUID 单条渔获', 'fa fa-fish'),
+    ('FunFishProfileAdmin', 'FunFishProfile', 'FunUID 钓鱼成长', 'fa fa-line-chart'),
     ('FunKeyboxAdmin', 'FunKeybox', 'FunUID 钥匙宝箱', 'fa fa-key'),
     ('FunSuperpowerCommentAdmin', 'FunSuperpowerComment', 'FunUID 超能力评论', 'fa fa-comments'),
     ('FunPointAdmin', 'FunPoint', 'FunUID 积分', 'fa fa-star'),
