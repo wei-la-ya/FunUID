@@ -709,6 +709,8 @@ async def species_panel(user_id: str, bot_id: str, group_id: str, key: str) -> L
     rows = [
         ['图鉴编号', str(dex_number(fish.id))],
         ['稀有度', rarity_badge(fish.rarity)],
+        ['学名', f'*{fish.scientific}*' if fish.scientific else '—'],
+        ['别名', fish.alias or '—'],
         ['钓点', water_title(fish.water)],
         ['标准体重', format_weight(profile.weight_g)],
         ['标准体长', format_length(profile.length_cm)],
@@ -716,8 +718,8 @@ async def species_panel(user_id: str, bot_id: str, group_id: str, key: str) -> L
         ['参考售价', f'{profile.base_price} 积分（随品质浮动）'],
         ['我的记录', f'累计钓到 {count} 次'],
     ]
-    content = '\n'.join([f'## {fish.emoji} {fish.name}', '', f'> {fish.desc}', '', md_table(['项目', '资料'], rows,
-        ['left', 'right']), '', '> 每一条渔获的重量、体长、品质、月龄和性别独立生成。'])
+    content = '\n'.join([f'## {fish.emoji} {fish.name}', '', f'> {fish.desc}', '', f'💡 {fish.fact}', '',
+        md_table(['项目', '资料'], rows, ['left', 'right']), '', '> 每一条渔获的重量、体长、品质、月龄和性别独立生成。'])
     return panel(content, [[btn('看该钓点图鉴', f'图鉴 {_short_water(fish.water)}'), btn('抛竿', '抛竿')], [btn('钓鱼主页', '钓鱼主页'), btn('回首页', '首页')]])
 
 
@@ -1027,9 +1029,11 @@ async def dex_of_water(user_id: str, bot_id: str, group_id: str, water_key: str,
     image = await dex_card(title, f'收集 {shown_owned} / {len(picked)}　按稀有度分段', groups)
     caption = f'> 收集 **{shown_owned} / {len(picked)}**　黑色轮廓是还没钓到的　只收录鱼与水产'
     short = WATERS[water_key].name.split(' ')[-1]
-    rarity_buttons = [[btn(label, f'图鉴 {short} {word}') for label, word in (('普通', '普通'), ('稀有', '稀有'), (
-        '史诗', '史诗'))], [btn(label, f'图鉴 {short} {word}') for label, word in (('传说', '传说'), ('珍品', '珍品'), (
-        '全部', '全部'))]]
+    rarity_buttons = [
+        [btn(label, f'图鉴 {short} {label}') for label in ('常见', '少见', '稀有', '珍稀')],
+        [btn(label, f'图鉴 {short} {label}') for label in ('传说', '珍品', '神话', '遗珍')],
+        [btn('全部', f'图鉴 {short} 全部')],
+    ]
     return with_image(image, panel(caption, [*rarity_buttons, [btn('总览', '图鉴'), btn('抛竿', '抛竿'),
         btn('回首页', '首页')]]))
 
@@ -1079,7 +1083,7 @@ async def daily_order_panel(user_id: str, bot_id: str, group_id: str) -> List[Me
     scores = [int(part) for part in profile.best_scores.split(',') if part.isdigit()] if profile.best_date == today else []
     rows = [
         ['追钓普通目标', target_a.name, '✅ 已完成' if flags & 1 else '⬜ 待完成'],
-        ['追钓少见目标', target_b.name, '✅ 已完成' if flags & 2 else '⬜ 待完成'],
+        ['追钓稀有目标', target_b.name, '✅ 已完成' if flags & 2 else '⬜ 待完成'],
         ['当日收集', f'{min(3, len(seen))}/3 种', '✅ 已完成' if flags & 4 else '⬜ 待完成'],
     ]
     lines = ['## 📋 今日渔单', '', f"> 推荐钓点：{inline_md(water_title(order_water), WATER_SWITCH[order_water])}　任何钓点钓到目标都计数", '',

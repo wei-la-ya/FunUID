@@ -18,7 +18,8 @@ MUTED = (108, 122, 128)
 EDGE = (228, 222, 207)
 BG_TOP = (17, 38, 54)
 BG_BOTTOM = (27, 74, 84)
-CARD_LABELS = {'common': '普通', 'rare': '少见', 'epic': '珍稀', 'legend': '传说', 'treasure': '珍品'}
+CARD_LABELS = {'common': '常见', 'uncommon': '少见', 'rare': '稀有', 'epic': '珍稀', 'legend': '传说',
+    'treasure': '珍品', 'mythic': '神话', 'relic': '遗珍'}
 
 
 def _background() -> Image.Image:

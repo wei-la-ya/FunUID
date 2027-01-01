@@ -8,27 +8,33 @@ from .data import FISH_BY_ID, WATERS, Fish, SELL_PRICE, pool_of
 from .logic import TZ
 
 RARITY_BADGES: Dict[str, str] = {
-    'common': '⚪ 普通',
-    'rare': '🔵 少见',
+    'common': '⚪ 常见',
+    'uncommon': '🟢 少见',
+    'rare': '🔵 稀有',
     'epic': '🟣 珍稀',
     'legend': '🟠 传说',
     'treasure': '🟡 珍品',
+    'mythic': '🔴 神话',
+    'relic': '💎 遗珍',
 }
 RARITY_COLORS: Dict[str, tuple[int, int, int]] = {
     'common': (92, 116, 134),
+    'uncommon': (54, 152, 110),
     'rare': (43, 125, 198),
     'epic': (127, 78, 190),
     'legend': (218, 130, 35),
     'treasure': (206, 164, 47),
+    'mythic': (198, 68, 74),
+    'relic': (36, 170, 184),
 }
 WATER_TITLES: Dict[str, str] = {
     'pond': '江南水乡·村口鱼塘',
-    'river': '江南水乡·下游河湾',
-    'lake': '江南水乡·月牙湖',
+    'river': '长江流域·下游河湾',
+    'lake': '青藏高原·高原冰湖',
     'sea': '东海之滨·断崖外海',
-    'spring': '云岭山脉·硫磺温泉',
-    'mist': '南疆湿地·雾隐沼泽',
-    'abyss': '归墟海眼·无光深渊',
+    'spring': '云贵热泉·硫磺温泉',
+    'mist': '岭南湿地·雾隐沼泽',
+    'abyss': '西太平洋·无光深渊',
 }
 DEX_NUMBERS: Dict[str, int] = {fish_id: index for index, fish_id in enumerate(FISH_BY_ID, start=1)}
 
@@ -72,6 +78,9 @@ def species_profile(fish_id: str) -> SpeciesProfile:
     fish = FISH_BY_ID.get(fish_id)
     if fish is None:
         return SpeciesProfile(350.0, 28.0, 12, 10)
+    if fish.weight_g > 0 and fish.length_cm > 0:
+        price = fish.base_price or SELL_PRICE.get(fish.rarity, 10)
+        return SpeciesProfile(fish.weight_g, fish.length_cm, max(1, fish.maturity_months), price)
     base_id = base_fish_id(fish.id)
     if base_id == 'p02':
         return SpeciesProfile(6.5, 12.7, 6, 24)
@@ -148,7 +157,7 @@ def dex_number(fish_id: str) -> int:
 
 
 def daily_order(user_id: str, bot_id: str, today: str) -> tuple[str, Fish, Fish]:
-    """按日期和用户稳定选取今日目标：一个推荐钓点、一条普通鱼、一条少见鱼。"""
+    """按日期和用户稳定选取今日目标：一个推荐钓点、一条常见鱼、一条稀有鱼。"""
     digest = hashlib.sha256(f'{today}:{bot_id}:{user_id}'.encode()).digest()
     water_keys = list(WATERS)
     water = water_keys[digest[0] % len(water_keys)]

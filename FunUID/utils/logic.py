@@ -78,7 +78,8 @@ def point_multiplier(ts: Optional[float]=None) -> float:
 def merit_multiplier(ts: Optional[float]=None) -> float:
     """功德仅供摆设展示，只保留夜间氛围倍率。"""
     return night_multiplier(ts)
-RARITY_BOOST_POWER = {'common': 0.0, 'rare': 0.9, 'epic': 1.0, 'legend': 1.15, 'treasure': 1.15}
+RARITY_BOOST_POWER = {'common': 0.0, 'uncommon': 0.4, 'rare': 0.7, 'epic': 0.9, 'legend': 1.0, 'treasure': 1.1,
+    'mythic': 1.15, 'relic': 1.2}
 LEGEND_PITY_CAP = 0.03
 def _tier_weights(pool: Sequence, boost: float) -> Dict[str, float]:
     totals: Dict[str, float] = {}
@@ -97,14 +98,14 @@ def roll_fish(water: str, rare_boost: float=1.0, favor_new: bool=False, owned_id
     grand = sum(totals.values())
     if grand <= 0:
         return None
-    high = totals.get('legend', 0.0) + totals.get('treasure', 0.0)
+    high = sum(totals.get(key, 0.0) for key in ('legend', 'treasure', 'mythic', 'relic'))
     if high / grand > LEGEND_PITY_CAP:
         rest = grand - high
         if rest <= 0:
             pass
         else:
             scale = LEGEND_PITY_CAP * rest / ((1 - LEGEND_PITY_CAP) * high)
-            for key in ('legend', 'treasure'):
+            for key in ('legend', 'treasure', 'mythic', 'relic'):
                 if key in totals:
                     totals[key] *= scale
             grand = sum(totals.values())
