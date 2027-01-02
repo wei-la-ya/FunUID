@@ -97,6 +97,8 @@ for _row in CATALOG_ROWS:
 FISH: List[Fish] = list(BASE_FISH)
 FISH_BY_ID: Dict[str, Fish] = {fish.id: fish for fish in FISH}
 TOTAL_FISH: int = len(FISH)
+# 旧绘图工具仍引用该名称；运行时鱼类目录已不再追加通用杂物。
+ITEMS: List[Tuple[str, str, str, str]] = []
 
 
 def pool_of(water: str) -> List[Fish]:

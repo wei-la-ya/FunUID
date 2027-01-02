@@ -100,13 +100,64 @@ def call_image_api(prompt: str, model: str, key: str, base: str) -> Tuple[Image.
 
 
 def extract_icons(sheet: Image.Image, cols: int = COLS, rows: int = ROWS) -> List[Image.Image]:
-    # 复用现有实现的去白底、保留最大主体、方形留边逻辑。
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from gen_sprites import _slice
-    icons = _slice(sheet, cols, rows)
-    if len(icons) != cols * rows:
-        raise RuntimeError(f"裁切数量错误：{len(icons)}")
-    return icons
+    from gen_sprites import _blobs, _pad_square, _slice
+    rgba = sheet.convert("RGBA")
+    width, height = rgba.size
+    pixels = rgba.load()
+    seen = bytearray(width * height)
+    stack = []
+    for x in range(width):
+        for y in (0, height - 1):
+            if min(pixels[x, y][:3]) >= 238 and not seen[y * width + x]:
+                seen[y * width + x] = 1
+                stack.append((x, y))
+    for y in range(height):
+        for x in (0, width - 1):
+            if min(pixels[x, y][:3]) >= 238 and not seen[y * width + x]:
+                seen[y * width + x] = 1
+                stack.append((x, y))
+    while stack:
+        x, y = stack.pop()
+        r, g, b, _a = pixels[x, y]
+        pixels[x, y] = (r, g, b, 0)
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= nx < width and 0 <= ny < height and not seen[ny * width + nx]:
+                if min(pixels[nx, ny][:3]) >= 238:
+                    seen[ny * width + nx] = 1
+                    stack.append((nx, ny))
+    blobs = _blobs(rgba)
+    picked = []
+    for x0, y0, x1, y1, area, _cells in blobs:
+        bw, bh = x1 - x0 + 1, y1 - y0 + 1
+        if area < max(120, width * height * 0.00035):
+            continue
+        if (bw <= 3 and bh >= height * 0.25) or (bh <= 3 and bw >= width * 0.25):
+            continue
+        picked.append((x0, y0, x1, y1, area))
+    expected = cols * rows
+    if len(picked) == expected:
+        cell_w, cell_h = width / cols, height / rows
+        assigned = {}
+        ok = True
+        for blob in picked:
+            cx, cy = (blob[0] + blob[2]) / 2, (blob[1] + blob[3]) / 2
+            col, row = min(cols - 1, int(cx / cell_w)), min(rows - 1, int(cy / cell_h))
+            index = row * cols + col
+            if index in assigned:
+                ok = False
+                break
+            assigned[index] = blob
+        if ok and len(assigned) == expected:
+            icons = []
+            for index in range(expected):
+                x0, y0, x1, y1, _area = assigned[index]
+                # 用整个连通域裁切，不按格子边界硬切，保留嘴、须、尾和触腕。
+                piece = rgba.crop((max(0, x0 - 1), max(0, y0 - 1), min(width, x1 + 2), min(height, y1 + 2)))
+                icons.append(_pad_square(piece, margin=0.08).resize((ICON_SIZE, ICON_SIZE), Image.Resampling.LANCZOS))
+            return icons
+    # 模型漏画/粘连时保留旧方案，由调用方检查异常。
+    return _slice(sheet, cols, rows)[:expected]
 
 
 def icon_quality(icon: Image.Image) -> Tuple[float, int]:
@@ -138,17 +189,23 @@ def save_contact(batch: List, icons: List[Image.Image], tag: str, save_dir: Path
     canvas.save(save_dir / f"contact_{tag}.png")
 
 
-def process_water(water: str, extract_only: bool, force: bool, save_dir: Path, tail: bool = False) -> dict:
-    batch = water_batches()[water]
+def process_chunk(water: str, chunk_index: int, extract_only: bool, force: bool, save_dir: Path,
+    tail: bool = False) -> dict:
+    all_batch = water_batches()[water]
     if tail:
-        batch = batch[-6:]
+        batch = all_batch[-6:]
         cols, rows = 3, 2
-        tag = f"{water}_tail"
+        tag = f"{water}_tail_{batch[-1].id}"
     else:
+        batch = all_batch[chunk_index * PER_SHEET:(chunk_index + 1) * PER_SHEET]
         if len(batch) != PER_SHEET:
-            raise RuntimeError(f"{water} 应有 {PER_SHEET} 条，实际 {len(batch)}")
+            raise RuntimeError(f"{water} 第 {chunk_index + 1} 批不足 {PER_SHEET} 条")
         cols, rows = COLS, ROWS
-        tag = water
+        tag = water if chunk_index == 0 else f"{water}_{chunk_index + 1}"
+    targets_exist = all((OUT_DIR / f"{fish.id}.png").exists() for fish in batch)
+    if targets_exist and not force and not extract_only:
+        print(f"[{tag}] {len(batch)} 张目标图已存在，跳过（--force 可重做）")
+        return {"water": water, "tag": tag, "count": 0, "bad": [], "skipped": True}
     sheet_path = SHEET_DIR / f"{tag}.png"
     meta_path = SHEET_DIR / f"{tag}.json"
     if not sheet_path.exists():
@@ -205,14 +262,19 @@ def main() -> int:
         parser.error("请指定 --water 或 --all")
     if args.dry_run:
         for water in waters:
-            batch = water_batches()[water][-6:] if args.tail else water_batches()[water]
+            batch = water_batches()[water][-6:] if args.tail else water_batches()[water][:PER_SHEET]
             cols, rows = (3, 2) if args.tail else (COLS, ROWS)
             print(f"\n===== {water} =====\n{build_prompt(water, batch, cols, rows)}")
         return 0
     PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
     results = []
     for water in waters:
-        results.append(process_water(water, args.extract_only, args.force, PREVIEW_DIR, tail=args.tail))
+        if args.tail:
+            results.append(process_chunk(water, 0, args.extract_only, args.force, PREVIEW_DIR, tail=True))
+            continue
+        chunks = max(1, (len(water_batches()[water]) + PER_SHEET - 1) // PER_SHEET)
+        for chunk_index in range(chunks):
+            results.append(process_chunk(water, chunk_index, args.extract_only, args.force, PREVIEW_DIR))
     print(json.dumps(results, ensure_ascii=False))
     return 0
 
