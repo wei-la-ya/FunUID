@@ -120,10 +120,17 @@ async def fish_unlock_water(bot: Bot, ev: Event) -> None:
     raw = raw.replace('积分', '').replace('功德', '').strip()
     water_key = WATER_ALIAS.get(raw.replace('钓点', '').strip(), '')
     await bot.send(await unlock_water(str(ev.user_id), str(ev.bot_id), gid(ev), water_key))
-@sv_fish_water.on_command(('切池塘', '切河湾', '切月牙湖', '切外海', '切温泉', '切雾泽', '切深渊'))
+@sv_fish_water.on_command('切换水域')
 async def fish_switch(bot: Bot, ev: Event) -> None:
-    name = ev.command.replace('切', '')
-    water_key = WATER_ALIAS.get(name, 'pond')
+    name = str(ev.text or '').strip()
+    if not name:
+        await bot.send(await water_list(str(ev.user_id), str(ev.bot_id), gid(ev)))
+        return
+    water_key = WATER_ALIAS.get(name, '')
+    if not water_key:
+        await bot.send(tip(f"没有「{name}」这个水域。发 `{cmd_text('钓点')}` 查看可切换的钓点。",
+            [[btn('看钓点', '钓点'), btn('回首页', '首页')]]))
+        return
     await bot.send(await switch_water(str(ev.user_id), str(ev.bot_id), gid(ev), water_key))
 @sv_fish_dex.on_command('图鉴')
 async def fish_dex(bot: Bot, ev: Event) -> None:

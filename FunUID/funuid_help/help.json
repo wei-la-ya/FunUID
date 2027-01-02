@@ -4,147 +4,105 @@
     "data": [
       {
         "name": "钓鱼",
-        "eg": "#钓鱼",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "抛竿",
-        "eg": "#抛竿",
+        "eg": "钓鱼",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "钓鱼主页",
-        "eg": "#钓鱼主页",
+        "eg": "钓鱼主页",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "钓点",
-        "eg": "#钓点",
+        "eg": "钓点",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
-        "name": "切水域",
-        "eg": "#切河湾",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "图鉴",
-        "eg": "#图鉴",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "温泉",
-        "eg": "#切温泉",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "雾泽",
-        "eg": "#切雾泽",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "深渊",
-        "eg": "#切深渊",
+        "name": "切换水域",
+        "eg": "切换水域 河湾",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "买鱼饵",
-        "eg": "#买鱼饵 3",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "钓鱼主页（体力/渔单/称号）",
-        "eg": "#钓鱼主页",
+        "eg": "买鱼饵 3",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "今日渔单",
-        "eg": "#今日渔单",
+        "eg": "今日渔单",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "查看单条渔获",
-        "eg": "#查看鱼 1a2b3c4d",
+        "eg": "查看鱼 1a2b3c4d",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "分享渔获图",
-        "eg": "#分享鱼 1a2b3c4d",
+        "eg": "分享鱼 1a2b3c4d",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "上锁 / 解锁渔获",
-        "eg": "#锁鱼 1a2b3c4d",
+        "eg": "锁鱼 1a2b3c4d",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "出售指定渔获",
-        "eg": "#出售 1a2b3c4d",
+        "eg": "出售 1a2b3c4d",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "鱼种资料",
-        "eg": "#鱼种资料 p02",
+        "eg": "鱼种资料 p02",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "佩戴称号",
-        "eg": "#佩戴 钓鱼新手",
+        "eg": "佩戴 钓鱼新手",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "背包与渔获交互",
-        "eg": "#背包",
+        "eg": "背包",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "一键出售未上锁渔获",
-        "eg": "#出售 全部",
+        "eg": "出售 全部",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "图鉴",
-        "eg": "#图鉴 池塘",
+        "eg": "图鉴 池塘",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -156,42 +114,28 @@
     "data": [
       {
         "name": "钥匙面板",
-        "eg": "#钥匙",
+        "eg": "钥匙",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
-        "name": "开宝箱（默认普通）",
-        "eg": "#开宝箱",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "开稀有宝箱",
-        "eg": "#开宝箱 稀有",
+        "name": "开宝箱（可指定等级）",
+        "eg": "开宝箱 稀有",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "合成钥匙",
-        "eg": "#合成钥匙 木头",
+        "eg": "合成钥匙 木头",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "买钥匙（积分）",
-        "eg": "#买钥匙 稀有 2",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "开箱结算积分",
-        "eg": "#开宝箱 稀有",
+        "eg": "买钥匙 稀有 2",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -202,36 +146,22 @@
     "desc": "全部商品只收积分：鱼饵、碎片、香、钥匙、抛竿券、道具、纪念品；功德仅作摆设",
     "data": [
       {
-        "name": "商店",
-        "eg": "#商店",
+        "name": "商店（可加分类）",
+        "eg": "商店 材料",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
-        "name": "按分类看价目",
-        "eg": "#商店 材料",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "按编号购买（积分）",
-        "eg": "#购买 3",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "按名称购买",
-        "eg": "#购买 线香 2",
+        "name": "购买（编号或名称）",
+        "eg": "购买 3",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "行囊",
-        "eg": "#行囊",
+        "eg": "行囊",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -243,49 +173,42 @@
     "data": [
       {
         "name": "木鱼",
-        "eg": "#木鱼",
+        "eg": "木鱼",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "敲",
-        "eg": "#敲",
+        "eg": "敲",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "连敲十下",
-        "eg": "#连敲十下",
+        "eg": "连敲十下",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
-        "name": "上香（指定香）",
-        "eg": "#上香 沉香",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "上香",
-        "eg": "#上香",
+        "name": "上香（可指定香）",
+        "eg": "上香 沉香",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "功德榜",
-        "eg": "#功德榜",
+        "eg": "功德榜",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "功德全服榜",
-        "eg": "#功德全服榜",
+        "eg": "功德全服榜",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -297,21 +220,21 @@
     "data": [
       {
         "name": "今日超能力",
-        "eg": "#今日超能力",
+        "eg": "今日超能力",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "评论",
-        "eg": "#评论 我肯定按",
+        "eg": "评论 我肯定按",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "刷新今日超能力",
-        "eg": "#刷新今日超能力",
+        "eg": "刷新今日超能力",
         "need_ck": false,
         "need_sk": false,
         "need_admin": true
@@ -323,49 +246,49 @@
     "data": [
       {
         "name": "谐音梗挑战",
-        "eg": "#谐音梗挑战",
+        "eg": "谐音梗挑战",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "抢答",
-        "eg": "#抢答 好久不见",
+        "eg": "抢答 好久不见",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "查看答案",
-        "eg": "#查看答案",
+        "eg": "查看答案",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "排行榜",
-        "eg": "#谐音梗排行榜",
+        "eg": "谐音梗排行榜",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "我的战绩",
-        "eg": "#我的战绩",
+        "eg": "我的战绩",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "结束挑战",
-        "eg": "#结束挑战",
+        "eg": "结束挑战",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "本群排行",
-        "eg": "#本群谐音梗排行",
+        "eg": "本群谐音梗排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -377,56 +300,56 @@
     "data": [
       {
         "name": "今日小猪",
-        "eg": "#今日小猪",
+        "eg": "今日小猪",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "随机小猪",
-        "eg": "#随机小猪",
+        "eg": "随机小猪",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "猪圈",
-        "eg": "#猪圈",
+        "eg": "猪圈",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "烤猪",
-        "eg": "#烤猪",
+        "eg": "烤猪",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "烤群友",
-        "eg": "#烤群友 @某人",
+        "eg": "烤群友 @某人",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "加急生火",
-        "eg": "#加急生火 @某人",
+        "eg": "加急生火 @某人",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "昨日小猪",
-        "eg": "#昨日小猪",
+        "eg": "昨日小猪",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "小猪排行",
-        "eg": "#小猪排行",
+        "eg": "小猪排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -438,28 +361,28 @@
     "data": [
       {
         "name": "开始训练",
-        "eg": "#开始训练",
+        "eg": "开始训练",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "结束训练",
-        "eg": "#结束训练",
+        "eg": "结束训练",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "排行",
-        "eg": "#舒尔特排行",
+        "eg": "舒尔特排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "本群排行",
-        "eg": "#本群舒尔特排行",
+        "eg": "本群舒尔特排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -471,21 +394,21 @@
     "data": [
       {
         "name": "找守岸人",
-        "eg": "#找守岸人",
+        "eg": "找守岸人",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "战绩",
-        "eg": "#守岸人战绩",
+        "eg": "守岸人战绩",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "排行榜（按成功次数）",
-        "eg": "#守岸人排行",
+        "eg": "守岸人排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -497,56 +420,56 @@
     "data": [
       {
         "name": "娱乐菜单（按钮版）",
-        "eg": "#娱乐菜单",
+        "eg": "娱乐菜单",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "首页",
-        "eg": "#首页",
+        "eg": "首页",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "钱包",
-        "eg": "#钱包",
+        "eg": "钱包",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "积分榜",
-        "eg": "#积分榜",
+        "eg": "积分榜",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "我的积分",
-        "eg": "#我的积分",
+        "eg": "我的积分",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "帮助",
-        "eg": "#娱乐帮助",
+        "eg": "娱乐帮助",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "本群积分榜",
-        "eg": "#本群积分榜",
+        "eg": "本群积分榜",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "世界事件",
-        "eg": "#世界事件",
+        "eg": "世界事件",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -561,22 +484,8 @@
     "desc": "370 道菜 / 10 个分类随机推荐，带材料与做法（移植自 chi-plugin）",
     "data": [
       {
-        "name": "随机菜谱",
-        "eg": "#吃什么",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "按分类",
-        "eg": "#吃什么 肉菜",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "菜谱分类",
-        "eg": "#吃什么 分类",
+        "name": "吃什么（可加分类）",
+        "eg": "吃什么 肉菜",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -588,28 +497,21 @@
     "data": [
       {
         "name": "签到",
-        "eg": "#签到",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "打卡（别名）",
-        "eg": "#打卡",
+        "eg": "签到",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "签到排行",
-        "eg": "#签到排行",
+        "eg": "签到排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "连续签到排行",
-        "eg": "#连续签到排行",
+        "eg": "连续签到排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -621,7 +523,7 @@
     "data": [
       {
         "name": "小游戏菜单",
-        "eg": "#小游戏菜单",
+        "eg": "小游戏菜单",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -633,35 +535,35 @@
     "data": [
       {
         "name": "趣味测试",
-        "eg": "#趣味测试",
+        "eg": "趣味测试",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "按分类浏览",
-        "eg": "#趣味测试分类 性格与MBTI",
+        "eg": "趣味测试分类 性格与MBTI",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "随机测试",
-        "eg": "#趣味测试随机 旅行",
+        "eg": "趣味测试随机 旅行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "开始指定测试",
-        "eg": "#趣味测试开始 快速MBTI测试",
+        "eg": "趣味测试开始 快速MBTI测试",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "退出测试",
-        "eg": "#退出趣味测试",
+        "eg": "退出趣味测试",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -673,14 +575,14 @@
     "data": [
       {
         "name": "今日Doro结局",
-        "eg": "#今日Doro结局",
+        "eg": "今日Doro结局",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "同步Doro资源（主人）",
-        "eg": "#同步Doro资源",
+        "eg": "同步Doro资源",
         "need_ck": false,
         "need_sk": false,
         "need_admin": true
@@ -693,49 +595,49 @@
     "data": [
       {
         "name": "联系主人（设置待审推送地点）",
-        "eg": "#超能力联系主人",
+        "eg": "超能力联系主人",
         "need_ck": false,
         "need_sk": false,
         "need_admin": true
       },
       {
         "name": "同步配图（主人）",
-        "eg": "#同步谐音梗图",
+        "eg": "同步谐音梗图",
         "need_ck": false,
         "need_sk": false,
         "need_admin": true
       },
       {
         "name": "同步资源",
-        "eg": "#同步小猪资源",
+        "eg": "同步小猪资源",
         "need_ck": false,
         "need_sk": false,
         "need_admin": true
       },
       {
         "name": "待审",
-        "eg": "#待审核评论",
+        "eg": "待审核评论",
         "need_ck": false,
         "need_sk": false,
         "need_admin": true
       },
       {
         "name": "通过",
-        "eg": "#通过评论 3",
+        "eg": "通过评论 3",
         "need_ck": false,
         "need_sk": false,
         "need_admin": true
       },
       {
         "name": "拒绝",
-        "eg": "#拒绝评论 3",
+        "eg": "拒绝评论 3",
         "need_ck": false,
         "need_sk": false,
         "need_admin": true
       },
       {
         "name": "功能游玩次数统计",
-        "eg": "#功能统计",
+        "eg": "功能统计",
         "need_ck": false,
         "need_sk": false,
         "need_admin": true
@@ -743,18 +645,18 @@
     ]
   },
   "手性碳": {
-    "desc": "分子图找手性碳区域；群聊一局制所有人可答，积分归作答者；#手性碳答 代号 作答",
+    "desc": "分子图找手性碳区域；群聊一局制所有人可答，积分归作答者；用「手性碳答」提交代号。",
     "data": [
       {
         "name": "手性碳",
-        "eg": "#手性碳",
+        "eg": "手性碳",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "手性碳答",
-        "eg": "#手性碳答 B3,D3",
+        "eg": "手性碳答 B3,D3",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -762,25 +664,25 @@
     ]
   },
   "每日一题": {
-    "desc": "代码/学科四选一；#每日一题公式 用 LaTeX 渲染公式题；#答A~#答D 作答",
+    "desc": "代码/学科四选一；「每日一题公式」用 LaTeX 渲染公式题；「答A」至「答D」作答。",
     "data": [
       {
         "name": "每日一题",
-        "eg": "#每日一题",
+        "eg": "每日一题",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "每日一题公式",
-        "eg": "#每日一题公式",
+        "eg": "每日一题公式",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "答A~D",
-        "eg": "#答A",
+        "eg": "答A",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -788,25 +690,25 @@
     ]
   },
   "井字棋": {
-    "desc": "系统先手 ⚫、玩家后手 ⚪；点棋盘空格落子，或发 #井字棋1~9（1=左上，9=右下）；每人一局，一分钟没落子自动取消，每局冷却 30 秒",
+    "desc": "系统先手 ⚫、玩家后手 ⚪；点棋盘空格落子，或发「井字棋」加数字 1~9（1=左上，9=右下）；每人一局，一分钟没落子自动取消，每局冷却 30 秒",
     "data": [
       {
         "name": "开局",
-        "eg": "#井字棋",
+        "eg": "井字棋",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "落子",
-        "eg": "#井字棋 6",
+        "eg": "井字棋 6",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "提示（花积分）",
-        "eg": "#井字棋 提示",
+        "eg": "井字棋 提示",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -814,25 +716,25 @@
     ]
   },
   "五子棋": {
-    "desc": "15×15 标准盘，你执黑先手、系统执白后手；发 #五子棋 H8 落子（A–O / 1–15）；每人一局，三分钟没落子自动取消，每局冷却 60 秒",
+    "desc": "15×15 标准盘，你执黑先手、系统执白后手；发「五子棋 H8」落子（A–O / 1–15）；每人一局，三分钟没落子自动取消，每局冷却 60 秒",
     "data": [
       {
         "name": "开局",
-        "eg": "#五子棋",
+        "eg": "五子棋",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "落子",
-        "eg": "#五子棋 H8",
+        "eg": "五子棋 H8",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "提示（花积分）",
-        "eg": "#五子棋 提示",
+        "eg": "五子棋 提示",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -843,15 +745,8 @@
     "desc": "点按钮出剪刀 / 石头 / 布，系统后手出一个能赢你的；输了也给积分，每局冷却 10 秒",
     "data": [
       {
-        "name": "出手面板",
-        "eg": "#猜拳",
-        "need_ck": false,
-        "need_sk": false,
-        "need_admin": false
-      },
-      {
-        "name": "直接出手",
-        "eg": "#猜拳 石头",
+        "name": "出手（不带参数打开面板）",
+        "eg": "猜拳 石头",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -863,35 +758,35 @@
     "data": [
       {
         "name": "开局 / 重开",
-        "eg": "#2048",
+        "eg": "2048",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "移动",
-        "eg": "#2048 上",
+        "eg": "2048 上",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "排行",
-        "eg": "#2048排行",
+        "eg": "2048排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "本群排行",
-        "eg": "#本群2048排行",
+        "eg": "本群2048排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "撤销一步（花积分）",
-        "eg": "#2048 撤销",
+        "eg": "2048 撤销",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -899,46 +794,46 @@
     ]
   },
   "扫雷": {
-    "desc": "9×9 出图棋盘、10 颗雷；发 #扫雷 E5 翻开、#标旗 E5 标旗；首翻必安全，翻开全部非雷格通关；每人一局，按用时排行，每局冷却 30 秒",
+    "desc": "9×9 出图棋盘、10 颗雷；发「扫雷 E5」翻开、「标旗 E5」标旗；首翻必安全，翻开全部非雷格通关；每人一局，按用时排行，每局冷却 30 秒",
     "data": [
       {
         "name": "开局",
-        "eg": "#扫雷",
+        "eg": "扫雷",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "翻开",
-        "eg": "#扫雷 E5",
+        "eg": "扫雷 E5",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "标旗",
-        "eg": "#标旗 E5",
+        "eg": "标旗 E5",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "排行",
-        "eg": "#扫雷排行",
+        "eg": "扫雷排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "本群排行",
-        "eg": "#本群扫雷排行",
+        "eg": "本群扫雷排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "提示（花积分）",
-        "eg": "#扫雷 提示",
+        "eg": "扫雷 提示",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -946,32 +841,32 @@
     ]
   },
   "24点": {
-    "desc": "群聊限时抢答：出 4 个数，用加减乘除各用一次算出 24，发 #24点答 算式；先答对者得分，每题限时 100 秒",
+    "desc": "群聊限时抢答：出 4 个数，用加减乘除各用一次算出 24，发「24点答」加算式；先答对者得分，每题限时 100 秒",
     "data": [
       {
         "name": "出题",
-        "eg": "#24点",
+        "eg": "24点",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "抢答",
-        "eg": "#24点答 (1+2)*3*4",
+        "eg": "24点答 (1+2)*3*4",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "排行",
-        "eg": "#24点排行",
+        "eg": "24点排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "本群排行",
-        "eg": "#本群24点排行",
+        "eg": "本群24点排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -983,42 +878,42 @@
     "data": [
       {
         "name": "开局",
-        "eg": "#成语接龙",
+        "eg": "成语接龙",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "接龙",
-        "eg": "#接龙 一心一意",
+        "eg": "接龙 一心一意",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "提示",
-        "eg": "#接龙提示",
+        "eg": "接龙提示",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "结束本轮",
-        "eg": "#结束接龙",
+        "eg": "结束接龙",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "排行",
-        "eg": "#成语接龙排行",
+        "eg": "成语接龙排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
       },
       {
         "name": "本群排行",
-        "eg": "#本群成语接龙排行",
+        "eg": "本群成语接龙排行",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -1029,35 +924,35 @@
     "desc": "按星级、属性、武器、性别、定位、战斗特性猜共鸣者；群聊共用进度、私聊单独开局，每局默认 8 次有效机会，猜中得积分",
     "data": [
       {
-        "eg": "#猜鸣潮",
+        "eg": "猜鸣潮",
         "name": "开局 / 查看进度",
         "need_admin": false,
         "need_ck": false,
         "need_sk": false
       },
       {
-        "eg": "#我猜鸣潮是 椿",
+        "eg": "我猜鸣潮是 椿",
         "name": "提交猜测（支持别名/英文名）",
         "need_admin": false,
         "need_ck": false,
         "need_sk": false
       },
       {
-        "eg": "#结束猜鸣潮",
+        "eg": "结束猜鸣潮",
         "name": "结束并揭晓答案",
         "need_admin": false,
         "need_ck": false,
         "need_sk": false
       },
       {
-        "eg": "#猜鸣潮帮助",
+        "eg": "猜鸣潮帮助",
         "name": "玩法帮助",
         "need_admin": false,
         "need_ck": false,
         "need_sk": false
       },
       {
-        "eg": "#猜鸣潮战绩",
+        "eg": "猜鸣潮战绩",
         "name": "查看我的战绩",
         "need_admin": false,
         "need_ck": false,
@@ -1069,35 +964,35 @@
     "desc": "按地区、元素、武器、上线年份、生日月份、普通材料、天赋书七项线索猜原神角色；群聊共用进度、私聊单独开局，每局默认 10 次有效机会，猜中得积分",
     "data": [
       {
-        "eg": "#猜原神",
+        "eg": "猜原神",
         "name": "开局 / 查看进度",
         "need_admin": false,
         "need_ck": false,
         "need_sk": false
       },
       {
-        "eg": "#我猜原神是 瑶瑶",
+        "eg": "我猜原神是 瑶瑶",
         "name": "提交猜测（支持别名）",
         "need_admin": false,
         "need_ck": false,
         "need_sk": false
       },
       {
-        "eg": "#结束猜原神",
+        "eg": "结束猜原神",
         "name": "结束并揭晓答案",
         "need_admin": false,
         "need_ck": false,
         "need_sk": false
       },
       {
-        "eg": "#猜原神帮助",
+        "eg": "猜原神帮助",
         "name": "玩法帮助",
         "need_admin": false,
         "need_ck": false,
         "need_sk": false
       },
       {
-        "eg": "#猜原神战绩",
+        "eg": "猜原神战绩",
         "name": "查看我的战绩",
         "need_admin": false,
         "need_ck": false,
@@ -1109,7 +1004,7 @@
     "desc": "猜角色玩法入口菜单：集中收纳猜鸣潮与猜原神",
     "data": [
       {
-        "eg": "#猜角色菜单",
+        "eg": "猜角色菜单",
         "name": "打开猜角色菜单",
         "need_admin": false,
         "need_ck": false,

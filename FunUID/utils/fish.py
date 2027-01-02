@@ -40,8 +40,8 @@ HOOK = '🎣'
 SPLASH = '💦'
 TITLES = {'钓鱼新手': 'title_angler_newbie'}
 ACTIVE_TITLE = 'active_title_angler_newbie'
-WATER_SWITCH = {'pond': '切池塘', 'river': '切河湾', 'lake': '切月牙湖', 'sea': '切外海', 'spring': '切温泉',
-    'mist': '切雾泽', 'abyss': '切深渊'}
+WATER_SWITCH = {'pond': '切换水域 池塘', 'river': '切换水域 河湾', 'lake': '切换水域 月牙湖',
+    'sea': '切换水域 外海', 'spring': '切换水域 温泉', 'mist': '切换水域 雾泽', 'abyss': '切换水域 深渊'}
 _CAST_LAST: Dict[str, float] = {}
 CAST_FLAVOR: Dict[str, Tuple[str, ...]] = {
     'common': ('浮漂抖了两下就沉了，没什么悬念。', '拉力很轻，你甚至能单手收线。', '提上来的时候它还在甩尾巴，很有精神。'),
@@ -933,8 +933,10 @@ async def water_list(user_id: str, bot_id: str, group_id: str) -> List[Message]:
             continue
         short = _short_water(key)
         water_buttons.append([btn(f'解锁{short} {water.unlock_merit}', f'解锁钓点 {short}')])
-    return panel(content, [[btn('池塘', '切池塘'), btn('河湾', '切河湾'), btn('月牙湖', '切月牙湖')], [btn('外海',
-        '切外海'), btn('温泉', '切温泉'), btn('雾泽', '切雾泽'), btn('深渊', '切深渊')], *water_buttons[:2], [btn('回首页', '首页')]])
+    return panel(content, [[btn('池塘', WATER_SWITCH['pond']), btn('河湾', WATER_SWITCH['river']),
+        btn('月牙湖', WATER_SWITCH['lake'])], [btn('外海', WATER_SWITCH['sea']), btn('温泉', WATER_SWITCH['spring']),
+        btn('雾泽', WATER_SWITCH['mist']), btn('深渊', WATER_SWITCH['abyss'])], *water_buttons[:2],
+        [btn('回首页', '首页')]])
 
 
 async def switch_water(user_id: str, bot_id: str, group_id: str, water_key: str) -> List[Message]:
@@ -957,9 +959,8 @@ async def unlock_water(user_id: str, bot_id: str, group_id: str, water_key: str,
         return tip('没有这个钓点。', [[btn('看钓点', '钓点'), btn('回首页', '首页')]])
     unlocked = await unlocked_waters(user_id, bot_id, group_id)
     if is_water_unlocked(water_key, unlocked):
-        switch_cmds = {'pond': '切池塘', 'river': '切河湾', 'lake': '切月牙湖', 'sea': '切外海', 'spring': '切温泉',
-            'mist': '切雾泽', 'abyss': '切深渊'}
-        return tip(f'{water.name} 已经解锁了。', [[btn('切过去', switch_cmds.get(water.key, '切池塘')), btn('看钓点', '钓点')]])
+        return tip(f'{water.name} 已经解锁了。', [[btn('切过去', WATER_SWITCH.get(water.key, WATER_SWITCH['pond'])),
+            btn('看钓点', '钓点')]])
     price = max(0, water.unlock_merit)
     have = await _points_balance(user_id, bot_id, group_id)
     if have < price:
