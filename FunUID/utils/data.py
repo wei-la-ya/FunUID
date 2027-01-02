@@ -1,5 +1,5 @@
 from typing import Dict, List, Tuple, Optional
-from dataclasses import field, dataclass
+from dataclasses import field, dataclass, replace
 
 from .fish_catalog import ROWS as CATALOG_ROWS
 
@@ -21,6 +21,18 @@ RARITY: Dict[str, Rarity] = {
     'relic': Rarity('relic', '遗珍', 1, '💎💎💎💎💎💎💎💎'),
 }
 RARITY_LADDER: Tuple[str, ...] = ('common', 'uncommon', 'rare', 'epic', 'legend', 'treasure', 'mythic', 'relic')
+RARITY_VALUE: Dict[str, int] = {'common': 10, 'uncommon': 22, 'rare': 50, 'epic': 120, 'legend': 340,
+    'treasure': 950, 'mythic': 2600, 'relic': 7200}
+# 每个水域 48 种鱼的目标稀有度配比。浅水只产低阶，越深高阶占比越高。
+WATER_RARITY_PLAN: Dict[str, Dict[str, int]] = {
+    'pond': {'common': 24, 'uncommon': 15, 'rare': 6, 'epic': 2, 'legend': 1, 'treasure': 0, 'mythic': 0, 'relic': 0},
+    'river': {'common': 20, 'uncommon': 14, 'rare': 8, 'epic': 4, 'legend': 1, 'treasure': 1, 'mythic': 0, 'relic': 0},
+    'lake': {'common': 16, 'uncommon': 12, 'rare': 10, 'epic': 6, 'legend': 3, 'treasure': 1, 'mythic': 0, 'relic': 0},
+    'sea': {'common': 12, 'uncommon': 11, 'rare': 11, 'epic': 7, 'legend': 4, 'treasure': 2, 'mythic': 1, 'relic': 0},
+    'spring': {'common': 10, 'uncommon': 12, 'rare': 10, 'epic': 8, 'legend': 4, 'treasure': 2, 'mythic': 1, 'relic': 1},
+    'mist': {'common': 8, 'uncommon': 10, 'rare': 11, 'epic': 9, 'legend': 5, 'treasure': 2, 'mythic': 1, 'relic': 2},
+    'abyss': {'common': 4, 'uncommon': 6, 'rare': 8, 'epic': 10, 'legend': 8, 'treasure': 4, 'mythic': 4, 'relic': 4},
+}
 
 @dataclass(frozen=True)
 class Water:
@@ -31,11 +43,11 @@ class Water:
 WATERS: Dict[str, Water] = {
     'pond': Water('pond', '🏞️ 村口鱼塘', '淡水养殖塘，鲫、鲤、草、鲢最熟悉', 0),
     'river': Water('river', '🌊 下游河湾', '江流与河口交汇，急流鱼和洄游鱼都经过', 200),
-    'lake': Water('lake', '❄️ 高原冰湖', '冷水、高溶氧，鲑鳟与高原特有鱼类栖息', 800),
-    'sea': Water('sea', '🌅 断崖外海', '礁区与外海暖流相接，鱼群随季节洄游', 2000),
-    'spring': Water('spring', '♨️ 硫磺温泉', '地热暖水汇入溪流，热带鱼与耐热鱼种混居', 3500),
-    'mist': Water('mist', '🌫️ 雾隐沼泽', '浅水、泥滩和水草交错，湿地水产丰富', 6000),
-    'abyss': Water('abyss', '🌑 无光深渊', '阳光到不了的深海，发光生物与活化石栖息', 10000),
+    'lake': Water('lake', '❄️ 高原冰湖', '冷水、高溶氧，鲑鳟与高原特有鱼类栖息', 700),
+    'sea': Water('sea', '🌅 断崖外海', '礁区与外海暖流相接，鱼群随季节洄游', 1600),
+    'spring': Water('spring', '♨️ 硫磺温泉', '地热暖水汇入溪流，热带鱼与耐热鱼种混居', 3000),
+    'mist': Water('mist', '🌫️ 雾隐沼泽', '浅水、泥滩和水草交错，湿地水产丰富', 5000),
+    'abyss': Water('abyss', '🌑 无光深渊', '阳光到不了的深海，发光生物与活化石栖息', 8000),
 }
 
 @dataclass(frozen=True)
@@ -94,6 +106,20 @@ for _row in CATALOG_ROWS:
         rarity=_row[2], desc=_row[3], alias=_row[4], scientific=_row[5], fact=_row[6],
         weight_g=_row[7], length_cm=_row[8], maturity_months=_row[9], base_price=_row[10],
     ))
+
+for _water, _plan in WATER_RARITY_PLAN.items():
+    _indices = [index for index, fish in enumerate(BASE_FISH) if fish.water == _water]
+    if sum(_plan.values()) != len(_indices):
+        raise RuntimeError(f'{_water} 稀有度配比与鱼种数量不一致')
+    _ordered = sorted(_indices, key=lambda index: (RARITY_LADDER.index(BASE_FISH[index].rarity),
+        BASE_FISH[index].base_price, BASE_FISH[index].id))
+    _cursor = 0
+    for _rarity, _count in _plan.items():
+        for _index in _ordered[_cursor:_cursor + _count]:
+            _fish = BASE_FISH[_index]
+            _size = max(0.55, min(3.5, (_fish.length_cm / 30) ** 0.5))
+            BASE_FISH[_index] = replace(_fish, rarity=_rarity, base_price=max(1, round(RARITY_VALUE[_rarity] * _size)))
+        _cursor += _count
 FISH: List[Fish] = list(BASE_FISH)
 FISH_BY_ID: Dict[str, Fish] = {fish.id: fish for fish in FISH}
 TOTAL_FISH: int = len(FISH)
@@ -120,8 +146,7 @@ class ChestTier:
 CHEST_TIERS: List[ChestTier] = [ChestTier('wood', '普通', '🪵', 1, 2.0, 200), ChestTier('iron', '稀有', '⛓️', 2,
     3.0, 600), ChestTier('silver', '史诗', '🥈', 3, 5.0, 1800), ChestTier('gold', '传说', '🥇', 4, 8.0,
     5400), ChestTier('mythic', '珍品', '💠', 5, 12.0, 16000)]
-SELL_PRICE: Dict[str, int] = {'common': 10, 'uncommon': 20, 'rare': 45, 'epic': 110, 'legend': 320,
-    'treasure': 900, 'mythic': 2400, 'relic': 6800}
+SELL_PRICE: Dict[str, int] = RARITY_VALUE
 CHEST_BY_KEY: Dict[str, ChestTier] = {tier.key: tier for tier in CHEST_TIERS}
 RARITY_ALIAS: Dict[str, str] = {'普通': 'common', '常见': 'common', 'common': 'common', '少见': 'uncommon',
     'uncommon': 'uncommon', '稀有': 'rare', 'rare': 'rare', '史诗': 'epic', '珍稀': 'epic', 'epic': 'epic',

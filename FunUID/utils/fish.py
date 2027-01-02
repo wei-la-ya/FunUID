@@ -2,7 +2,7 @@ import asyncio
 import secrets
 import time
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
@@ -22,7 +22,7 @@ from ..utils.fish_meta import (dex_number, format_caught_at, format_length, form
     daily_order, rarity_badge, roll_catch_details, species_profile, water_title)
 from ..utils.lifecycle import TaskGroup
 from ..utils.list_card import Row, section_card
-from ..utils.logic import (dex_summary, event_line, is_water_unlocked, md_table, multiplier_of, num, roll_fish,
+from ..utils.logic import (dex_summary, event_line, is_water_unlocked, multiplier_of, num, roll_fish,
     today_key)
 from ..utils.msg import btn, cmd_text, hr, inline_md, panel, text_msg, tip, with_image
 from ..utils.playstat import track
@@ -706,20 +706,22 @@ async def species_panel(user_id: str, bot_id: str, group_id: str, key: str) -> L
     dex = await FunFishRecord.get_dex(user_id, bot_id, group_id)
     record = next((row for row in dex if row.fish_id == fish.id), None)
     count = record.count if record is not None else 0
-    rows = [
-        ['图鉴编号', str(dex_number(fish.id))],
-        ['稀有度', rarity_badge(fish.rarity)],
-        ['学名', f'*{fish.scientific}*' if fish.scientific else '—'],
-        ['别名', fish.alias or '—'],
-        ['钓点', water_title(fish.water)],
-        ['标准体重', format_weight(profile.weight_g)],
-        ['标准体长', format_length(profile.length_cm)],
-        ['成熟月龄', f'{profile.maturity_months} 月'],
-        ['参考售价', f'{profile.base_price} 积分（随品质浮动）'],
-        ['我的记录', f'累计钓到 {count} 次'],
+    details = [
+        ('图鉴编号', str(dex_number(fish.id))),
+        ('稀有度', rarity_badge(fish.rarity)),
+        ('学名', f'*{fish.scientific}*' if fish.scientific else '—'),
+        ('别名', fish.alias or '—'),
+        ('钓点', water_title(fish.water)),
+        ('标准体重', format_weight(profile.weight_g)),
+        ('标准体长', format_length(profile.length_cm)),
+        ('成熟月龄', f'{profile.maturity_months} 月'),
+        ('参考售价', f'{profile.base_price} 积分（随品质浮动）'),
+        ('我的记录', f'累计钓到 {count} 次'),
     ]
-    content = '\n'.join([f'## {fish.emoji} {fish.name}', '', f'> {fish.desc}', '', f'💡 {fish.fact}', '',
-        md_table(['项目', '资料'], rows, ['left', 'right']), '', '> 每一条渔获的重量、体长、品质、月龄和性别独立生成。'])
+    lines = [f'## {fish.emoji} {fish.name}', '', f'> {fish.desc}', '', f'💡 {fish.fact}', '']
+    lines.extend(f'• **{label}**：{value}' for label, value in details)
+    lines.extend(['', '> 每一条渔获的重量、体长、品质、月龄和性别独立生成。'])
+    content = '\n'.join(lines)
     return panel(content, [[btn('看该钓点图鉴', f'图鉴 {_short_water(fish.water)}'), btn('抛竿', '抛竿')], [btn('钓鱼主页', '钓鱼主页'), btn('回首页', '首页')]])
 
 
@@ -760,26 +762,28 @@ async def equip_title(user_id: str, bot_id: str, group_id: str, name: str) -> Li
 
 async def rod_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     inventory = await FunItem.list_of(user_id, bot_id, group_id)
-    rows: List[Sequence[str]] = []
     current = ''
+    lines = ['## 🎣 我的鱼竿', '']
     for rod in reversed(ROD_TIERS):
         have = inventory.get(rod.item, 0)
         if have > 0 and (not current):
             current = f'{rod.emoji} {rod.name}鱼竿（剩 **{have}** / {rod.durability} 竿，×{rod.boost:g}）'
-        rows.append([f'{rod.emoji} {rod.name}鱼竿', f'×{rod.boost:g}', f'{rod.durability} 竿', f'**{have}**' if have
-            else '—', f'{rod.price}'])
+        owned = f'已有 **{have}** 根' if have else '未拥有'
+        lines.append(f'{rod.emoji} **{rod.name}鱼竿**　稀有率 ×{rod.boost:g}　耐久 {rod.durability} 竿　价格 {rod.price} 积分　{owned}')
     if not current:
         current = f"徒手（没有加成，`{cmd_text('商店 鱼竿')}` 买一根）"
-    content = '\n'.join(['## 🎣 我的鱼竿', '', f'> 当前：{current}', '', md_table(['鱼竿', '稀有率', '耐久', '剩余',
-        '价格'], rows, ['left', 'right', 'right', 'right', 'right'])])
+    lines[2:2] = [f'> 当前：{current}', '']
+    content = '\n'.join(lines)
     return panel(content, [[btn('商店 鱼竿', '商店 鱼竿'), btn('抛一竿', '抛竿')], [btn('回首页', '首页')]])
 
 
 async def achievement_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     from ..utils.achievements import achievement_panel as build
     got, rows = await build(user_id, bot_id, group_id)
-    content = '\n'.join([f'## 🏅 成就（{got}）', '', md_table(['', '成就', '条件', '奖励'], rows, ['center', 'left',
-        'left', 'right'])])
+    lines = [f'## 🏅 成就（{got} / {len(rows)}）', '']
+    for mark, name, condition, reward in rows:
+        lines.append(f'{mark} **{name}**　{condition}　奖励 {reward}')
+    content = '\n'.join(lines)
     return panel(content, [[btn('抛一竿', '抛竿'), btn('看图鉴', '图鉴')], [btn('回首页', '首页')]])
 
 
@@ -913,16 +917,16 @@ async def water_list(user_id: str, bot_id: str, group_id: str) -> List[Message]:
     unlocked = await unlocked_waters(user_id, bot_id, group_id)
     dex = await FunFishRecord.get_dex(user_id, bot_id, group_id)
     owned_map: Dict[str, int] = {row.fish_id: row.count for row in dex}
-    rows: List[Sequence[str]] = []
+    lines = ['## 🗺️ 选择钓点', '']
     for key, water in WATERS.items():
         owned = sum((1 for fish in pool_of(key) if owned_map.get(fish.id, 0) > 0))
         if is_water_unlocked(key, unlocked):
-            status = dex_summary(key, owned)
+            status = f'图鉴 {owned}/{len(pool_of(key))}　{dex_summary(key, owned)}'
         else:
-            status = f'🔒 {num(water.unlock_merit)} 积分'
-        rows.append([inline_md(water_title(key), f'钓点 {_short_water(key)}'), status, water.desc])
-    content = '\n'.join(['## 🗺️ 选择钓点', '', md_table(['钓点', '进度', '说明'], rows, ['left', 'center', 'left']), '',
-        f'> 当前积分 **{num(points)}**　解锁钓点只使用积分'])
+            status = f'🔒 **{num(water.unlock_merit)} 积分**解锁'
+        lines.extend([f'**{inline_md(water_title(key), f"钓点 {_short_water(key)}")}**　{status}', f'> {water.desc}', ''])
+    lines.append(f'> 当前积分 **{num(points)}**　解锁钓点只使用积分')
+    content = '\n'.join(lines)
     water_buttons = []
     for key, water in WATERS.items():
         if key == 'pond' or is_water_unlocked(key, unlocked):
@@ -1063,11 +1067,19 @@ async def fish_panel(user_id: str, bot_id: str, group_id: str) -> List[Message]:
         f"收集3种 {'✅' if flags & 4 else '⬜'}（{min(3, len(seen))}/3）　推荐 {water_title(order_water)}")
     best_line = f'🏆 今日最佳：**{sum(scores)} 渔获分**' + (f'（{" + ".join(str(v) for v in scores)}）' if scores else '　还没有渔获')
     advice = '渔汛正盛，赶紧抛一竿' if rare_now > 1 else '每次咬钩时刻都在 5～30 秒内随机，盯紧六格里的 🎣'
-    content = '\n'.join(['## 🎣 钓鱼', '', md_table(['项目', '数值'], [['积分', f'**{num(points)}**'], [
-        '体力', f'**{profile.stamina}/{_stamina_cap()}**（每 {regen_minutes} 分钟回 1）'], ['今日免费', free_line], [
-        '称号', f'**{title}**'], ['图鉴', f'**{owned} / {TOTAL_FISH}**'], ['累计抛竿', f'{num(stat.total_casts)} 竿'], ['当前钓点', water_title(water)], ['鱼饵', f'**{stat.bait}** 个（每天送 {_daily_bait()} 个）'], ['抛竿券', _ticket_summary(inventory)], [
-        '渔汛符', f"**{inventory.get('charm_rare', 0)}** 张（`{cmd_text('用符')}` 用）" if inventory.get('charm_rare')
-        else '无']], ['left', 'right']), '', order_line, best_line, f'> 世界事件：稀有率 ×{rare_now:g}', f'> {advice}', hr(), f'> {event_line()}'])
+    charm_line = (f"**{inventory.get('charm_rare', 0)}** 张（`{cmd_text('用符')}` 用）"
+        if inventory.get('charm_rare') else '无')
+    content = '\n'.join([
+        '## 🎣 钓鱼', '',
+        f'> ⭐ 积分 **{num(points)}**　💪 体力 **{profile.stamina}/{_stamina_cap()}**（每 {regen_minutes} 分钟回 1）',
+        f'> 🎫 今日免费：{free_line}',
+        f'> 🏅 称号 **{title}**　📖 图鉴 **{owned} / {TOTAL_FISH}**',
+        f'> 📍 当前钓点：{water_title(water)}　🎣 累计 {num(stat.total_casts)} 竿',
+        f'> 🪱 鱼饵 **{stat.bait}** 个（每天送 {_daily_bait()} 个）　🎫 抛竿券：{_ticket_summary(inventory)}',
+        f'> 🎏 渔汛符：{charm_line}', '',
+        order_line, best_line, '',
+        f'> 世界事件：稀有率 ×{rare_now:g}', f'> {advice}', hr(), f'> {event_line()}',
+    ])
     return panel(content, [[btn('抛竿', '抛竿'), btn('今日渔单', '今日渔单'), btn('图鉴', '图鉴')], [btn('换钓点', '钓点'), btn('背包', '背包'), btn(
         '鱼竿', '鱼竿')], [btn('成就', '成就'), btn('买鱼饵', '买鱼饵'), btn('商店', '商店')], [btn('回首页', '首页')]])
 
@@ -1081,13 +1093,11 @@ async def daily_order_panel(user_id: str, bot_id: str, group_id: str) -> List[Me
     flags = profile.order_flags if profile.order_date == today else 0
     seen = {item for item in profile.seen_ids.split(',') if item} if profile.seen_date == today else set()
     scores = [int(part) for part in profile.best_scores.split(',') if part.isdigit()] if profile.best_date == today else []
-    rows = [
-        ['追钓普通目标', target_a.name, '✅ 已完成' if flags & 1 else '⬜ 待完成'],
-        ['追钓稀有目标', target_b.name, '✅ 已完成' if flags & 2 else '⬜ 待完成'],
-        ['当日收集', f'{min(3, len(seen))}/3 种', '✅ 已完成' if flags & 4 else '⬜ 待完成'],
-    ]
     lines = ['## 📋 今日渔单', '', f"> 推荐钓点：{inline_md(water_title(order_water), WATER_SWITCH[order_water])}　任何钓点钓到目标都计数", '',
-        md_table(['目标', '内容', '进度'], rows, ['left', 'left', 'right']), '',
+        f"{'✅' if flags & 1 else '⬜'} 追钓常见目标：**{target_a.name}**",
+        f"{'✅' if flags & 2 else '⬜'} 追钓稀有目标：**{target_b.name}**",
+        f"{'✅' if flags & 4 else '⬜'} 当日收集：**{min(3, len(seen))}/3 种**",
+        '',
         f"🏆 今日最佳：**{sum(scores)} 渔获分**" + (f"（{' + '.join(str(v) for v in scores)}）" if scores else '　还没有渔获'),
         f'🎁 三项目标全部完成后：奖励 **{_order_bonus()} 积分**，当天未收集鱼种的抽中权重提升至 **×2**。']
     if flags == 7:
@@ -1104,19 +1114,17 @@ async def keybox_panel(user_id: str, bot_id: str, group_id: str) -> List[Message
     today = today_key()
     pieces = box.pieces
     bar = '🔑' * min(pieces, need) + '🔒' * max(0, need - pieces)
-    key_rows = []
+    lines = ['## 🗝️ 钥匙与宝箱', '', f'碎片　**{bar}**　{pieces} / {need}（{need} 片 = 1 把普通钥匙）', '', '**钥匙**']
     for tier in CHEST_TIERS:
         count = inventory.get(key_item(tier), 0)
-        key_rows.append([f'{tier.emoji} {tier.name}钥匙', f'**{num(count)}** 把'])
-    ticket_rows = []
+        lines.append(f'{tier.emoji} {tier.name}钥匙：**{num(count)}** 把')
+    ticket_lines = []
     for tier in CHEST_TIERS:
         count = inventory.get(ticket_item(tier), 0)
         if count:
-            ticket_rows.append([f'{tier.name}抛竿券', f'**{count}** 张（×{tier.ticket_boost:g}）'])
-    lines = ['## 🗝️ 钥匙与宝箱', '', f'碎片　**{bar}**　{pieces} / {need}（{need} 片 = 1 把普通钥匙）', '',
-        md_table(['钥匙', '数量'], key_rows, ['left', 'right']), '']
-    if ticket_rows:
-        lines.extend([md_table(['抛竿券', '数量'], ticket_rows, ['left', 'right']), ''])
+            ticket_lines.append(f'{tier.name}抛竿券：**{count}** 张（×{tier.ticket_boost:g}）')
+    if ticket_lines:
+        lines.extend(['', '**抛竿券**', *ticket_lines])
     if box.last_drop != today:
         lines.append('> 今天还有一片碎片没领——去抛一竿，或者敲几下木鱼。')
     lines.append(f'> 累计开箱 **{num(box.opens)}** 次')
