@@ -115,10 +115,10 @@ def strip(fish_id: str, max_width: int=240, max_height: int=140, locked: bool=Fa
     bbox = image.getbbox()
     if bbox is None:
         return image
-    cropped = image.crop(bbox)
-    scale = min(max_width / cropped.width, max_height / cropped.height)
-    size = (max(1, int(round(cropped.width * scale))), max(1, int(round(cropped.height * scale))))
+    # 保留透明画布的边距，不能按鱼体裁到满幅；否则体型档会被重新统一放大。
+    scale = min(max_width / image.width, max_height / image.height)
+    size = (max(1, int(round(image.width * scale))), max(1, int(round(image.height * scale))))
     resample = Image.Resampling.NEAREST if scale >= 1 else Image.Resampling.LANCZOS
-    return cropped.resize(size, resample)
+    return image.resize(size, resample)
 def has_sprites() -> bool:
     return SPRITE_DIR.exists() and any(SPRITE_DIR.glob('*.png'))

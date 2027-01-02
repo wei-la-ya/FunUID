@@ -34,6 +34,7 @@ if str(PLUGIN_DIR) not in sys.path:
     sys.path.insert(0, str(PLUGIN_DIR))
 
 from FunUID.utils.data import BASE_FISH, WATERS  # noqa: E402
+from FunUID.utils.fish_meta import SIZE_TIER_GUIDES, size_tier_index, size_tier_label, size_tier_pixels  # noqa: E402
 
 OUT_DIR = PLUGIN_DIR / "resources" / "fish_sprites"
 PREVIEW_DIR = PLUGIN_DIR / ".preview" / "fish_generation"
@@ -53,7 +54,10 @@ def build_prompt(water: str, batch: List, cols: int = COLS, rows: int = ROWS) ->
     lines = []
     for index, fish in enumerate(batch, 1):
         visual = fish.desc.replace("。", "").replace("，", ", ").strip()
-        lines.append(f"{index}. {fish.scientific} ({fish.name}) — {visual}")
+        tier = size_tier_label(fish)
+        guide = SIZE_TIER_GUIDES[size_tier_index(fish)]
+        lines.append(f"{index}. [{tier} | {fish.length_cm:g}cm | {fish.weight_g:g}g | {guide}] "
+            f"{fish.scientific} ({fish.name}) — {visual}")
     listing = "\n".join(lines)
     return (
         f"Create a {cols} columns by {rows} rows pixel-art sprite sheet containing {len(batch)} DIFFERENT real aquatic species. "
@@ -67,6 +71,10 @@ def build_prompt(water: str, batch: List, cols: int = COLS, rows: int = ROWS) ->
         "limited natural palette, subtle scales/fins/shell texture, no anti-aliased smooth vector look.\n"
         "- Accurately preserve each real animal's recognizable silhouette, body proportions, fin shape, bill, barbels, "
         "antennae, claws, shell, spots or stripes. Do not make different species look like recolors of one generic fish.\n"
+        "- Each entry begins with its real body-size class, standard length and weight. Use that size class to guide "
+        "visual mass and proportions: micro species delicate and small, medium species ordinary table-fish size, "
+        "giant and colossal species powerful and imposing. Draw every sprite at a consistent readable working size "
+        "inside its own cell; final size-class scaling within the 64px icon is applied after extraction.\n"
         "- Side profile for fish, cetaceans, eels and crustaceans; three-quarter or top view only where appropriate "
         "for turtles, frogs, rays, octopus, squid and flatfish.\n"
         "- Every sprite is centered in its own cell, fully visible, with at least 18% pure-white margin on all sides. "
@@ -160,12 +168,33 @@ def extract_icons(sheet: Image.Image, cols: int = COLS, rows: int = ROWS) -> Lis
     return _slice(sheet, cols, rows)[:expected]
 
 
-def icon_quality(icon: Image.Image) -> Tuple[float, int]:
+def icon_quality(icon: Image.Image) -> Tuple[float, int, int, int]:
     rgba = icon.convert("RGBA")
     px = rgba.load()
     total = rgba.width * rgba.height
     opaque = sum(1 for y in range(rgba.height) for x in range(rgba.width) if px[x, y][3] > 40)
-    return opaque / total, rgba.getbbox()[2] - rgba.getbbox()[0] if rgba.getbbox() else 0
+    bbox = rgba.getbbox()
+    if bbox is None:
+        return 0.0, 0, 0, 0
+    width, height = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    margin = min(bbox[0], bbox[1], rgba.width - bbox[2], rgba.height - bbox[3])
+    return opaque / total, width, height, margin
+
+
+def apply_size_tier(icon: Image.Image, fish) -> Image.Image:
+    """归一化到 64 像素后，按真实体型档限制鱼体最大边长并居中。"""
+    rgba = icon.convert("RGBA")
+    bbox = rgba.getbbox()
+    if bbox is None:
+        return Image.new("RGBA", (ICON_SIZE, ICON_SIZE), (0, 0, 0, 0))
+    trimmed = rgba.crop(bbox)
+    target = max(1, size_tier_pixels(fish))
+    ratio = min(target / trimmed.width, target / trimmed.height)
+    size = (max(1, round(trimmed.width * ratio)), max(1, round(trimmed.height * ratio)))
+    scaled = trimmed.resize(size, Image.Resampling.LANCZOS)
+    canvas = Image.new("RGBA", (ICON_SIZE, ICON_SIZE), (0, 0, 0, 0))
+    canvas.alpha_composite(scaled, ((ICON_SIZE - size[0]) // 2, (ICON_SIZE - size[1]) // 2))
+    return canvas
 
 
 def save_contact(batch: List, icons: List[Image.Image], tag: str, save_dir: Path, cols: int = COLS) -> None:
@@ -184,13 +213,14 @@ def save_contact(batch: List, icons: List[Image.Image], tag: str, save_dir: Path
         y = row * (cell + label_h) + pad
         enlarged = icon.resize((ICON_SIZE * scale, ICON_SIZE * scale), Image.Resampling.NEAREST)
         canvas.paste(enlarged, (x, y), enlarged)
-        draw.text((col * cell + cell // 2, row * (cell + label_h) + cell + 2), f"{fish.id} {fish.name}",
+        draw.text((col * cell + cell // 2, row * (cell + label_h) + cell + 2),
+            f"{fish.id} {fish.name} {size_tier_label(fish)}",
             font=font, fill=(42, 51, 59), anchor="ma")
     canvas.save(save_dir / f"contact_{tag}.png")
 
 
 def process_chunk(water: str, chunk_index: int, extract_only: bool, force: bool, save_dir: Path,
-    tail: bool = False) -> dict:
+    tail: bool = False, redraw: bool = False) -> dict:
     all_batch = water_batches()[water]
     if tail:
         batch = all_batch[-6:]
@@ -203,12 +233,12 @@ def process_chunk(water: str, chunk_index: int, extract_only: bool, force: bool,
         cols, rows = COLS, ROWS
         tag = water if chunk_index == 0 else f"{water}_{chunk_index + 1}"
     targets_exist = all((OUT_DIR / f"{fish.id}.png").exists() for fish in batch)
-    if targets_exist and not force and not extract_only:
+    if targets_exist and not force and not extract_only and not redraw:
         print(f"[{tag}] {len(batch)} 张目标图已存在，跳过（--force 可重做）")
         return {"water": water, "tag": tag, "count": 0, "bad": [], "skipped": True}
     sheet_path = SHEET_DIR / f"{tag}.png"
     meta_path = SHEET_DIR / f"{tag}.json"
-    if not sheet_path.exists():
+    if not sheet_path.exists() or redraw:
         if extract_only:
             raise FileNotFoundError(sheet_path)
         key = os.environ.get("NEWAPI_KEY", "")
@@ -226,22 +256,25 @@ def process_chunk(water: str, chunk_index: int, extract_only: bool, force: bool,
         meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"[{tag}] 已生成 {sheet_path.name}，耗时 {meta['elapsed']}s，usage={meta.get('usage')}")
     sheet = Image.open(sheet_path).convert("RGB")
-    icons = extract_icons(sheet, cols, rows)
+    icons = [apply_size_tier(icon, fish) for fish, icon in zip(batch, extract_icons(sheet, cols, rows))]
     save_contact(batch, icons, tag, save_dir, cols)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     report = []
     seen = {}
     for fish, icon in zip(batch, icons):
-        ratio, width = icon_quality(icon)
+        ratio, width, height, margin = icon_quality(icon)
         digest = str(hash(icon.tobytes()))
         duplicate = digest in seen
         seen[digest] = fish.id
         target = OUT_DIR / f"{fish.id}.png"
         icon.save(target)
         report.append({"id": fish.id, "name": fish.name, "opaque_ratio": round(ratio, 3), "bbox_width": width,
-            "duplicate": duplicate})
+            "bbox_height": height, "margin": margin, "size_tier": size_tier_label(fish),
+            "target_px": size_tier_pixels(fish), "duplicate": duplicate})
     (save_dir / f"report_{tag}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    bad = [r for r in report if r["opaque_ratio"] < 0.08 or r["bbox_width"] < 20 or r["duplicate"]]
+    # 小体型鱼在 64px 画布中占比本来较低，按档位校验最大边、边距和空白，而不是沿用满幅阈值。
+    bad = [r for r in report if r["duplicate"] or r["opaque_ratio"] < 0.02 or r["margin"] < 1
+        or abs(max(r["bbox_width"], r["bbox_height"]) - r["target_px"]) > 2]
     print(f"[{tag}] 切出 {len(icons)} 张，疑似异常 {len(bad)} 张")
     for row in bad:
         print("  CHECK", row)
@@ -254,6 +287,7 @@ def main() -> int:
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--extract-only", action="store_true")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--redraw", action="store_true", help="忽略已有拼图，重新调用图像接口生成")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--tail", action="store_true", help="只重画该水域最后 6 种，用 3×2 大格避免长鱼被裁切")
     args = parser.parse_args()
@@ -270,11 +304,13 @@ def main() -> int:
     results = []
     for water in waters:
         if args.tail:
-            results.append(process_chunk(water, 0, args.extract_only, args.force, PREVIEW_DIR, tail=True))
+            results.append(process_chunk(water, 0, args.extract_only, args.force, PREVIEW_DIR, tail=True,
+                redraw=args.redraw))
             continue
         chunks = max(1, (len(water_batches()[water]) + PER_SHEET - 1) // PER_SHEET)
         for chunk_index in range(chunks):
-            results.append(process_chunk(water, chunk_index, args.extract_only, args.force, PREVIEW_DIR))
+            results.append(process_chunk(water, chunk_index, args.extract_only, args.force, PREVIEW_DIR,
+                redraw=args.redraw))
     print(json.dumps(results, ensure_ascii=False))
     return 0
 

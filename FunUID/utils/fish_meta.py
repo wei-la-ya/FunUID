@@ -37,6 +37,16 @@ WATER_TITLES: Dict[str, str] = {
     'abyss': '西太平洋·无光深渊',
 }
 DEX_NUMBERS: Dict[str, int] = {fish_id: index for index, fish_id in enumerate(FISH_BY_ID, start=1)}
+SIZE_TIER_LABELS = ('微型', '小型', '中型', '大型', '巨型', '超巨型')
+SIZE_TIER_SCALES = (0.44, 0.54, 0.66, 0.78, 0.88, 0.94)
+SIZE_TIER_GUIDES = (
+    'delicate and tiny, short and light-bodied',
+    'small and slim, clearly smaller than an average edible fish',
+    'medium-sized, normal table-fish proportions',
+    'large and substantial, longer and heavier than medium fish',
+    'giant, powerful and imposing but still compact inside one cell',
+    'colossal long or massive body, the largest class, but never touching cell borders',
+)
 
 
 @dataclass(frozen=True)
@@ -154,6 +164,20 @@ def format_caught_at(timestamp: int) -> str:
 
 def dex_number(fish_id: str) -> int:
     return DEX_NUMBERS.get(fish_id, 0)
+
+
+def size_tier_index(fish: Fish) -> int:
+    length_tier = 0 if fish.length_cm <= 8 else 1 if fish.length_cm <= 20 else 2 if fish.length_cm <= 45 else 3 if fish.length_cm <= 100 else 4 if fish.length_cm <= 250 else 5
+    weight_tier = 0 if fish.weight_g <= 10 else 1 if fish.weight_g <= 100 else 2 if fish.weight_g <= 1000 else 3 if fish.weight_g <= 20000 else 4 if fish.weight_g <= 200000 else 5
+    return max(length_tier, weight_tier)
+
+
+def size_tier_label(fish: Fish) -> str:
+    return SIZE_TIER_LABELS[size_tier_index(fish)]
+
+
+def size_tier_pixels(fish: Fish) -> int:
+    return round(64 * SIZE_TIER_SCALES[size_tier_index(fish)])
 
 
 def daily_order(user_id: str, bot_id: str, today: str) -> tuple[str, Fish, Fish]:
