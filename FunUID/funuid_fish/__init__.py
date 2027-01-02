@@ -62,10 +62,10 @@ async def fish_start(bot: Bot, ev: Event) -> None:
 async def fish_click(bot: Bot, ev: Event) -> None:
     if len(ev.regex_group) < 3:
         return
-    sid = ev.regex_group[0]
-    nonce = ev.regex_group[1]
-    raw_index = ev.regex_group[2]
-    if not raw_index.isdigit() or len(raw_index) > 10:
+    sid = str(ev.regex_group[0] or '')
+    nonce = str(ev.regex_group[1] or '')
+    raw_index = str(ev.regex_group[2] or '')
+    if not sid or not nonce or not raw_index.isdigit() or len(raw_index) > 10:
         return
     image, messages = await click(sid, nonce, int(raw_index), str(ev.user_id), str(ev.bot_id), group_chat=not
         is_private(ev), group_id=gid(ev))

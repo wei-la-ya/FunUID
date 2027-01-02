@@ -24,10 +24,10 @@ async def schulte_start(bot: Bot, ev: Event) -> None:
 async def schulte_click(bot: Bot, ev: Event) -> None:
     if len(ev.regex_group) < 3:
         return
-    sid = ev.regex_group[0]
-    nonce = ev.regex_group[1]
-    raw_num = ev.regex_group[2]
-    if not raw_num.isdigit() or len(raw_num) > 10:
+    sid = str(ev.regex_group[0] or '')
+    nonce = str(ev.regex_group[1] or '')
+    raw_num = str(ev.regex_group[2] or '')
+    if not sid or not nonce or not raw_num.isdigit() or len(raw_num) > 10:
         return
     image, messages = await click(sid, nonce, int(raw_num), str(ev.user_id), str(ev.bot_id), enforce_owner=not
         is_private(ev), group_id=gid(ev))

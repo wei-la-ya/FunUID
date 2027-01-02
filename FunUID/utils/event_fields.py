@@ -4,7 +4,8 @@ from gsuid_core.models import Event
 
 from .namefilter import mask_name
 
-_NAME_KEYS: Final[tuple[str, ...]] = ('card', 'nickname')
+# 与 Core 的展示名口径保持一致：群名片优先，其次平台昵称，最后兼容通用 name 字段。
+_NAME_KEYS: Final[tuple[str, ...]] = ('card', 'nickname', 'name')
 _GROUP_NAME_KEYS: Final[tuple[str, ...]] = ('group_name', 'group')
 def group_name(ev: Event) -> str:
     sender = ev.sender
